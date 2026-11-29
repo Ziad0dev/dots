@@ -9,7 +9,9 @@ Read-only, and it only ever talks to kiwix-serve.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -21,6 +23,15 @@ from fastapi import FastAPI, HTTPException, Query
 KIWIX = os.environ.get("KIWIX_URL", "http://127.0.0.1:8092/library").rstrip("/")
 ORIGIN = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(KIWIX))
 CONTENT = urllib.parse.urlparse(KIWIX).path + "/content/"
+MAX_BYTES = 2 << 20
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirects are not allowed", headers, fp)
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 app = FastAPI(
     title="Offline library",
@@ -68,9 +79,35 @@ def plain(html: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()
 
 
-def get(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return response.read()
+def get(url: str, *, html_only: bool = False) -> bytes:
+    with _OPENER.open(url, timeout=30) as response:
+        if html_only:
+            ctype = response.headers.get_content_type()
+            if ctype not in ("text/html", "application/xhtml+xml"):
+                raise HTTPException(415, f"unsupported article content type: {ctype}")
+        data = response.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise ValueError(f"response exceeded {MAX_BYTES} bytes")
+        return data
+
+
+def validate_article_path(path: str) -> str:
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in path):
+        raise HTTPException(400, "path must be a search_library result")
+    parts = urllib.parse.urlsplit(path)
+    if parts.scheme or parts.netloc or parts.query or parts.fragment:
+        raise HTTPException(400, "path must be a search_library result")
+    decoded = urllib.parse.unquote(parts.path)
+    if (
+        any(ord(c) < 0x20 or ord(c) == 0x7F for c in decoded)
+        or ".." in parts.path.split("/")
+        or ".." in decoded.split("/")
+        or not parts.path.startswith(CONTENT)
+        or not posixpath.normpath(parts.path).startswith(CONTENT)
+        or not posixpath.normpath(decoded).startswith(CONTENT)
+    ):
+        raise HTTPException(400, "path must be a search_library result")
+    return parts.path
 
 
 # Kiwix finds only articles that contain every word of the query, so words
@@ -137,6 +174,8 @@ def search_library(
 ) -> dict:
     """Full-text search across the offline library."""
     terms = keywords(query)
+    if not terms:
+        raise HTTPException(400, "query must contain at least one search term")
     results, seen, searched = [], set(), []
     # a long query matches little: fall back to its first three, then two, keywords
     for words in [terms] + [terms[:n] for n in (3, 2) if len(terms) > n]:
@@ -156,13 +195,14 @@ def read_article(
     max_chars: int = Query(8000, ge=500, le=40000, description="Cut the text after this many characters"),
 ) -> dict:
     """The text of one article, without markup."""
-    if not path.startswith(CONTENT):
-        raise HTTPException(400, "path must be a search_library result")
+    safe_path = validate_article_path(path)
     try:
-        text = plain(get(ORIGIN + path).decode("utf-8", "replace"))
+        text = plain(get(ORIGIN + safe_path, html_only=True).decode("utf-8", "replace"))
+    except HTTPException:
+        raise
     except Exception as error:
         raise HTTPException(502, f"the library did not answer: {error}") from error
-    return {"path": path, "text": text[:max_chars], "truncated": len(text) > max_chars}
+    return {"path": safe_path, "text": text[:max_chars], "truncated": len(text) > max_chars}
 
 
 if __name__ == "__main__":

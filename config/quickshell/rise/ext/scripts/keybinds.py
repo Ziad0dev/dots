@@ -64,8 +64,8 @@ def out(obj):
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
 
 
-def sha1(text):
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+def sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 # ── Lua source scanning ─────────────────────────────────────────────────────
@@ -844,7 +844,7 @@ def delete_pieces(src, call):
 
 def apply_pieces(text, pieces):
     ordered = sorted(pieces, key=lambda p: (p[0], p[1]))
-    for (a1, b1, _), (a2, _, _) in zip(ordered, ordered[1:]):
+    for (_a1, b1, _), (a2, _, _) in zip(ordered, ordered[1:], strict=False):
         if b1 > a2:
             raise ValueError("two changes touch the same bind")
     for a, b, new in reversed(ordered):
@@ -853,26 +853,28 @@ def apply_pieces(text, pieces):
 
 
 def validate_dispatcher(expr, locals_):
-    """Build the expression in the running Hyprland. An error message, or
-    None when it built (or Hyprland couldn't be asked)."""
-    prelude = "".join(f"local {k} = {lua_string(v)} " for k, v in locals_.items())
-    code = (prelude + "local ok, r = pcall(function() return (" + expr + "\n) end) "
-            "if not ok then return 'ERR ' .. tostring(r) end "
-            "if type(r) == 'function' then return 'OK function' end "
-            "return 'OK ' .. tostring(r)")
-    reply = hyprctl("repl", code)
-    if reply is None:
-        return None
-    reply = reply.strip()
-    if reply.startswith("OK HL.Dispatcher") or reply == "OK function":
-        return None
-    if reply.startswith("ERR "):
-        msg = re.sub(r"^\[string .*?\]:\d+:\s*", "", reply[4:])
-        missing = re.search(r"attempt to call a nil value \(field '(\w+)'\)", msg)
-        return f"there's no dispatcher called “{missing.group(1)}”" if missing else msg or "it failed to build"
-    if reply.startswith("OK"):
+    """Validate a dispatcher expression inside the sandboxed Lua probe
+    (never in the live compositor's REPL). Returns an error message, or
+    None when it builds a dispatcher or function."""
+    prelude = "".join(f"local {k} = {lua_string(v)}\n" for k, v in locals_.items())
+    snippet = prelude + "hl.bind('SUPER + A', (\n" + expr + "\n))\n"
+    with tempfile.TemporaryDirectory(prefix="qs-keybinds-val-") as tmp:
+        (Path(tmp) / "hyprland.lua").write_text(snippet, encoding="utf-8")
+        probe = run_probe(tmp)
+    if not probe.get("ok"):
+        msg = str(probe.get("error") or "it failed to build").strip().split("\n")[0]
+        msg = re.sub(r"^.*?hyprland\.lua:\d+:\s*", "", msg)
+        missing = re.search(r"hl\.dsp\.([\w.]+) is not a dispatcher", msg)
+        if missing:
+            return f"there's no dispatcher called “{missing.group(1)}”"
+        return msg or "it failed to build"
+    binds = probe.get("binds") or []
+    if not binds:
+        return "it failed to build"
+    path = (binds[0].get("dsp") or {}).get("path", "")
+    if not path or (path.startswith("<") and path != "<function>"):
         return "it doesn't take those arguments"
-    return None  # an unexpected reply: don't block on it
+    return None
 
 
 def backup(name, text):
@@ -998,7 +1000,13 @@ def apply(payload):
             shutil.copy(HYPR_DIR / rel, Path(tmp) / rel)
         for name, text in texts.items():
             (Path(tmp) / name).write_text(text, encoding="utf-8")
-            check = subprocess.run(["luac", "-p", "-o", os.devnull, str(Path(tmp) / name)], capture_output=True, text=True)
+            try:
+                check = subprocess.run(
+                    ["luac", "-p", "-o", os.devnull, str(Path(tmp) / name)],
+                    capture_output=True, text=True, timeout=15,
+                )
+            except subprocess.TimeoutExpired:
+                return {"ok": False, "error": f"checking {name} timed out"}
             if check.returncode != 0:
                 msg = check.stderr.strip().replace(str(Path(tmp)) + "/", "").replace("luac: ", "")
                 return {"ok": False, "error": f"that would break {name}: {msg}"}
@@ -1022,7 +1030,7 @@ def apply(payload):
     for name, text in texts.items():
         saved = backup(name, originals[name])
         write_in_place(HYPR_DIR / name, text)
-        changes.append({"file": name, "backup": saved, "hash": sha1(text)})
+        changes.append({"file": name, "backup": saved, "hash": sha256(text)})
     return {"ok": True, "changes": changes, "lines": {str(n): l for n, (_, l) in lines.items()}}
 
 
@@ -1039,14 +1047,14 @@ def restore(payload):
                 or bak.resolve().parent != BACKUP_DIR.resolve():
             return {"ok": False, "error": f"no backup to restore {name} from"}
         current = path.read_text(encoding="utf-8")
-        if r.get("hash") and sha1(current) != r["hash"]:
+        if r.get("hash") and sha256(current) != r["hash"]:
             return {"ok": False, "error": f"{name} has been changed since; not undoing over that"}
         todo.append((name, path, current, bak.read_text(encoding="utf-8")))
     changes = []
     for name, path, current, text in todo:
         saved = backup(name, current)
         write_in_place(path, text)
-        changes.append({"file": name, "backup": saved, "hash": sha1(text)})
+        changes.append({"file": name, "backup": saved, "hash": sha256(text)})
     return {"ok": True, "changes": changes}
 
 

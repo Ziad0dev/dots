@@ -114,7 +114,26 @@ Singleton {
             gateway = "";
             return;
         }
-        addressProc.exec(["nmcli", "-g", "IP4.ADDRESS,IP4.GATEWAY", "device", "show", wifiDevice]);
+        addressProc.exec(["nmcli", "-g", "IP4.ADDRESS,IP4.GATEWAY", "device", "show", "--", wifiDevice]);
+    }
+
+    // Backslash-aware split for `nmcli -g` colon-separated output (nmcli
+    // escapes literal colons and backslashes as \: and \\).
+    function splitNmcli(line: string): var {
+        const out = [];
+        let cur = "";
+        for (let i = 0; i < line.length; i++) {
+            if (line[i] === "\\" && i + 1 < line.length) {
+                cur += line[++i];
+            } else if (line[i] === ":") {
+                out.push(cur);
+                cur = "";
+            } else {
+                cur += line[i];
+            }
+        }
+        out.push(cur);
+        return out;
     }
 
     // The strongest access point of `ssid` on each band it's on, in band
@@ -148,28 +167,56 @@ Singleton {
             root._unpin = "";
 
             const ap = band !== "" ? reachOf(connection.name).find(r => r.band === band) : null;
-            if (ap && connection.saved) {
+            if (ap && connection.saved && (!password || password.length === 0)) {
                 // the profile as it is, on that access point this once
+                connectProc._stdinPayload = "";
+                connectProc.stdinEnabled = false;
                 connectProc.exec(["nmcli", "connection", "up", "id", connection.name, "ap", ap.bssid]);
                 return;
             }
-            const command = ["nmcli", "dev", "wifi", "connect", connection.name];
-            if (password && password.length > 0)
-                command.push("password", password);
+            if (password && password.length > 0) {
+                if (connection.saved) {
+                    // Pass the password over stdin into a 0600 temp passwd-file
+                    // cleaned up on exit so it never appears in process argv.
+                    const args = [
+                        "bash", "-c",
+                        "set -euo pipefail; pf=$(mktemp \"${XDG_RUNTIME_DIR:-/tmp}/nmcli-pw.XXXXXX\"); trap 'rm -f -- \"$pf\"' EXIT; chmod 600 -- \"$pf\"; IFS= read -r pw; printf '802-11-wireless-security.psk:%s\\n' \"$pw\" > \"$pf\"; shift; nmcli connection up id \"$1\" ${2:+ap \"$2\"} passwd-file \"$pf\"",
+                        "bash", "unused", connection.name, ap ? ap.bssid : ""
+                    ];
+                    connectProc._stdinPayload = password + "\n";
+                    connectProc.stdinEnabled = true;
+                    connectProc.exec(args);
+                } else {
+                    // Use `nmcli --ask` and deliver the password on stdin so it
+                    // stays off nmcli's argv.
+                    const command = ["nmcli", "--ask", "dev", "wifi", "connect", "--", connection.name];
+                    if (ap) {
+                        command.push("bssid", ap.bssid, "name", connection.name);
+                        root._unpin = connection.name;
+                    }
+                    connectProc._stdinPayload = password + "\n";
+                    connectProc.stdinEnabled = true;
+                    connectProc.exec(command);
+                }
+                return;
+            }
+            const command = ["nmcli", "dev", "wifi", "connect", "--", connection.name];
             if (ap) {
                 // a new profile made this way is tied to the access point;
                 // it's let go once up, so it isn't held to one band for good
                 command.push("bssid", ap.bssid, "name", connection.name);
                 root._unpin = connection.name;
             }
+            connectProc._stdinPayload = "";
+            connectProc.stdinEnabled = false;
             connectProc.exec(command);
         } else if (connection.type === "ethernet") {
-            ethConnectProc.exec(["nmcli", "connection", "up", connection.uuid]);
+            ethConnectProc.exec(["nmcli", "connection", "up", "uuid", connection.uuid]);
         }
     }
 
     function forget(name: string): void {
-        forgetProc.exec(["nmcli", "connection", "delete", name]);
+        forgetProc.exec(["nmcli", "connection", "delete", "id", name]);
     }
 
     // Takes down `connection`, else the active one.
@@ -178,9 +225,9 @@ Singleton {
         if (!c) return;
 
         if (c.type === "wifi") {
-            disconnectProc.exec(["nmcli", "connection", "down", c.name]);
+            disconnectProc.exec(["nmcli", "connection", "down", "id", c.name]);
         } else {
-            ethDisconnectProc.exec(["nmcli", "connection", "down", c.uuid]);
+            ethDisconnectProc.exec(["nmcli", "connection", "down", "uuid", c.uuid]);
         }
     }
 
@@ -219,6 +266,7 @@ Singleton {
     Process {
         id: wifiStatusProc
         running: true
+        stdinEnabled: false
         command: ["nmcli", "radio", "wifi"]
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
@@ -235,6 +283,7 @@ Singleton {
 
     Process {
         id: enableWifiProc
+        stdinEnabled: false
         onExited: {
             getWifiStatus();
             updateConnections();
@@ -243,6 +292,7 @@ Singleton {
 
     Process {
         id: rescanProc
+        stdinEnabled: false
         command: ["nmcli", "dev", "wifi", "list", "--rescan", "yes"]
         onExited: {
             root.lastScan = Date.now();
@@ -252,6 +302,14 @@ Singleton {
 
     Process {
         id: connectProc
+        property string _stdinPayload: ""
+        stdinEnabled: false
+        onStarted: {
+            if (_stdinPayload !== "")
+                write(_stdinPayload);
+            _stdinPayload = "";
+            stdinEnabled = false;
+        }
         stdout: StdioCollector { }
         stderr: StdioCollector {
             onStreamFinished: {
@@ -279,30 +337,36 @@ Singleton {
     // a profile made on one access point, let go of it (see connect())
     Process {
         id: unpinProc
+        stdinEnabled: false
     }
 
     Process {
         id: forgetProc
+        stdinEnabled: false
         onExited: updateConnections()
     }
 
     Process {
         id: disconnectProc
+        stdinEnabled: false
         onExited: updateConnections()
     }
 
     Process {
         id: ethConnectProc
+        stdinEnabled: false
         onExited: updateConnections()
     }
 
     Process {
         id: ethDisconnectProc
+        stdinEnabled: false
         onExited: updateConnections()
     }
 
     Process {
         id: addressProc
+        stdinEnabled: false
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
             onStreamFinished: {
@@ -317,13 +381,14 @@ Singleton {
     Process {
         id: getSavedNetworks
         running: true
+        stdinEnabled: false
         command: ["nmcli", "-g", "NAME,TYPE", "connection", "show"]
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n");
+                const lines = text.trim().split("\n").filter(l => l.length > 0);
                 const wifiConnections = lines
-                    .map(line => line.split(":"))
+                    .map(line => root.splitNmcli(line))
                     .filter(parts => parts[1] === "802-11-wireless")
                     .map(parts => parts[0]);
                 root.savedNetworks = wifiConnections;
@@ -339,17 +404,14 @@ Singleton {
     Process {
         id: getWifiNetworks
         running: true
+        stdinEnabled: false
         command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY,CHAN,BANDWIDTH,RATE,DEVICE", "d", "w", "list", "--rescan", "no"]
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
             onStreamFinished: {
-                const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-                const rep = new RegExp("\\\\:", "g");
-                const rep2 = new RegExp(PLACEHOLDER, "g");
-
                 const heard = text.trim().split("\n").filter(n => n.length > 0).map(n => {
-                    const net = n.replace(rep, PLACEHOLDER).split(":");
-                    const name = net[3]?.replace(rep2, ":") ?? "";
+                    const net = root.splitNmcli(n);
+                    const name = net[3] ?? "";
                     const frequency = parseInt(net[2]) || 0;
                     return {
                         type: "wifi",
@@ -358,7 +420,7 @@ Singleton {
                         frequency: frequency,
                         band: root.bandOf(frequency),
                         name: name,
-                        bssid: net[4]?.replace(rep2, ":") ?? "",
+                        bssid: net[4] ?? "",
                         security: net[5] ?? "",
                         channel: parseInt(net[6]) || 0,
                         bandwidth: parseInt(net[7]) || 20,
@@ -412,13 +474,14 @@ Singleton {
     Process {
         id: getEthConnections
         running: true
+        stdinEnabled: false
         command: ["nmcli", "-g", "NAME,UUID,TYPE,DEVICE,STATE", "connection", "show"]
         environment: ({ LANG: "C.UTF-8", LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n");
+                const lines = text.trim().split("\n").filter(l => l.length > 0);
                 const ethConns = lines
-                    .map(line => line.split(":"))
+                    .map(line => root.splitNmcli(line))
                     .filter(parts => parts[2] === "802-3-ethernet" || parts[2] === "gsm" || parts[2] === "bluetooth")
                     .map(parts => ({
                         type: "ethernet",

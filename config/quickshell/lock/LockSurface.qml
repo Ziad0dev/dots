@@ -65,6 +65,13 @@ Item {
     FrameBand { inset: root.frameThickness + 2; rounding: root.frameRounding; thickness: root.frameThickness; border.color: theme.frameEdge }   // the window-border colour, as on the bar
     FrameBand { inset: root.frameThickness; rounding: root.frameRounding; thickness: root.frameThickness; border.color: theme.bg }
 
+    // Return keyboard focus to the password box if the user clicks anywhere
+    // outside the interactive controls.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: passwordBox.forceActiveFocus()
+    }
+
     // weather, now playing, load and notifications at the sides (wide screens)
     LockCentre {
         anchors.fill: parent
@@ -147,6 +154,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Quickshell.env("USER") || ""
+                textFormat: Text.PlainText
                 color: theme.ink
                 font.family: theme.mono
                 font.pixelSize: 15
@@ -207,6 +215,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.context.errorText !== "" ? root.context.errorText : "incorrect password"
+                textFormat: Text.PlainText
                 color: theme.err
                 font.family: theme.mono
                 font.pixelSize: 12

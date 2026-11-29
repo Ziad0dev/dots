@@ -16,7 +16,6 @@
 (global-display-line-numbers-mode 1)
 (setq display-line-numbers-type 'relative)
 
-(load-theme 'modus-vivendi t)           ; built-in; swap when an oxocarbon port lands
 (add-to-list 'default-frame-alist '(alpha-background . 90)) ; pgtk-native transparency
 ;; (add-to-list 'default-frame-alist '(font . "YourMono-12"))
 
@@ -47,9 +46,8 @@
 (require 'envrc)
 (envrc-global-mode 1)
 
-;; was: (load-theme 'modus-vivendi t)
 (require 'autothemer)
-(add-to-list 'custom-theme-load-path "~/dots/config/emacs/themes/")
+(add-to-list 'custom-theme-load-path (locate-user-emacs-file "themes"))
 (load-theme 'oxocarbon t)
 ;;; --- Common Lisp / SLY -----------------------------------------------
 (require 'sly)

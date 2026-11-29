@@ -22,6 +22,23 @@ local function preview_stop()
   end
 end
 
+local function compile_once()
+  local file = vim.api.nvim_buf_get_name(0)
+  if file == "" then
+    vim.notify("Buffer has no file name", vim.log.levels.WARN, { title = "Typst" })
+    return
+  end
+  -- avoid shell expansion of `%` (breaks on spaces/metacharacters in filenames)
+  vim.system({ "typst", "compile", file }, { text = true }, vim.schedule_wrap(function(res)
+    if res.code ~= 0 then
+      local msg = vim.trim((res.stderr ~= "" and res.stderr) or res.stdout or "typst compile failed")
+      vim.notify(msg, vim.log.levels.ERROR, { title = "Typst" })
+    else
+      vim.notify("Compiled " .. vim.fn.fnamemodify(file, ":t"), vim.log.levels.INFO, { title = "Typst" })
+    end
+  end))
+end
+
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("reaper_typst", { clear = true }),
   pattern = "typst",
@@ -34,7 +51,7 @@ vim.api.nvim_create_autocmd("FileType", {
     end
     m("<leader>dp", preview_start, "Start preview")
     m("<leader>dP", preview_stop, "Stop preview")
-    m("<leader>dc", "<cmd>!typst compile %<cr>", "Compile once")
+    m("<leader>dc", compile_once, "Compile once")
     m("<leader>df", function()
       vim.lsp.buf.format({ name = "tinymist" })
     end, "Format")

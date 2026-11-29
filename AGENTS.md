@@ -14,7 +14,7 @@ page for the area you touch before changing it.
 - Don't commit or push unless asked. Leave changes in the working tree, and
   never rewrite git history without an explicit yes for that operation.
 - Never run `sudo`, a switch or a reboot yourself. When a change needs
-  deploying, ask the user to run `! nh os switch ~/dots`.
+  deploying, ask the user to run `nh os switch ~/dots`.
 - Confirm before anything hard to undo: deleting or moving the user's data
   (music, books, downloads, model stores), clearing caches the user built,
   force operations, killing the user's apps. Prefer reversible steps and keep
@@ -161,10 +161,11 @@ GitHub workflows:
 Review every change before reporting it, and review often during large ones:
 - Re-read the full diff (`git diff`, plus `git status` for new files) with
   fresh eyes, as a reviewer would.
-- For a non-trivial change, run the `/code-review` skill. For anything
-  touching secrets, permissions, polkit, the firewall, sandboxes, network
-  services or untrusted input, also run `/security-review`. Fix what they
-  find, or say why not.
+- For a non-trivial change, run a code review pass (or `/code-review` if
+  available). For anything touching secrets, permissions, polkit, the
+  firewall, sandboxes, network services or untrusted input, also run a
+  security review (or `/security-review` if available). Fix what they find,
+  or say why not.
 - Checklist:
   - Does it work on every host and profile that imports it (desktop, vm,
     installer, mac, standalone homes)?
@@ -203,9 +204,9 @@ Review every change before reporting it, and review often during large ones:
   the commands in a script file: systemd expands `${…}` in an inline command
   line. Your shell may run above normal priority, so `nice -n 19` alone isn't
   enough.
-- Wait for background work with a background `until` loop or Monitor, never a
-  foreground `sleep`. Use `pgrep` patterns that can't match your own command
-  (`flatpak ps` for Flatpak apps).
+- Wait for background work with a background `until` loop or your agent's
+  task/notification mechanism, never a foreground `sleep`. Use `pgrep`
+  patterns that can't match your own command (`flatpak ps` for Flatpak apps).
 - Debug with the journal (`journalctl -u <unit>`, `--user` for user units)
   and `coredumpctl` before guessing.
 

@@ -21,8 +21,11 @@ in
   # setting while it's empty and Tauon isn't running.
   home.activation.tauonPlaylistFolder = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     conf="$HOME/.var/app/com.github.taiko2k.tauonmb/data/TauonMusicBox/tauon.conf"
-    if [[ ! -v DRY_RUN ]] && [ -f "$conf" ] && ! ${pkgs.procps}/bin/pgrep -f com.github.taiko2k.tauonmb >/dev/null; then
-      ${pkgs.gnused}/bin/sed -i 's|^playlist_folder_path = ""|playlist_folder_path = "/mnt/media/playlists/Mixes"|' "$conf"
+    if [[ ! -v DRY_RUN ]] && [ -f "$conf" ] \
+      && ! ${pkgs.flatpak}/bin/flatpak ps --columns=application 2>/dev/null | ${pkgs.gnugrep}/bin/grep -qxF com.github.taiko2k.tauonmb \
+      && ${pkgs.gnugrep}/bin/grep -q '^playlist_folder_path = ""$' "$conf"; then
+      cp -p "$conf" "$conf.bak"
+      ${pkgs.gnused}/bin/sed -i 's|^playlist_folder_path = ""$|playlist_folder_path = "/mnt/media/playlists/Mixes"|' "$conf"
     fi
   '';
 
@@ -62,11 +65,10 @@ in
       (pinned "flathub" "org.texstudio.TeXstudio"
         "e93228a667a4f56e53718e4794073b62dac1268206c6830d95a91af62644a078"
       )
-      # Follow the latest Flathub build; the Nix package is intentionally omitted.
-      {
-        appId = "com.github.taiko2k.tauonmb";
-        origin = "flathub";
-      }
+      # The Nix package is intentionally omitted.
+      (pinned "flathub" "com.github.taiko2k.tauonmb"
+        "3f6f9d76a3debffd971cfd1a1bb1f10b63a65a0299d377ddfa1ec7c60b3274ed"
+      )
     ];
 
     # anything installed by hand is removed on the next switch, as before

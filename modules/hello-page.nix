@@ -12,8 +12,13 @@ let
   port = 8137;
 
   hardening = import ../lib/hardening.nix // {
+    # The state directory lives under /home/<user>/the-page; ProtectHome=true
+    # replaces /home/<user> with a root-owned mount point that blocks traversal
+    # by the non-root service user, so keep /home read-only and open only dir.
     ProtectHome = "read-only";
     ProtectSystem = "strict";
+    PrivateIPC = true;
+    UMask = "0077";
     # SQLite creates journal/WAL sidecars next to data.db. The service uses
     # this directory only for state; executable code and assets are in the store.
     ReadWritePaths = [ dir ];
@@ -22,6 +27,34 @@ let
       "~@privileged"
       "~@resources"
     ];
+  };
+
+  serveScript = pkgs.writeShellApplication {
+    name = "hello-page-serve";
+    runtimeInputs = with pkgs; [
+      tailscale
+      jq
+      coreutils
+    ];
+    text = ''
+      for _ in $(seq 1 30); do
+        # `status --json` exits 0 even while the backend is still NoState/Starting,
+        # and `serve` refuses to run until it's Running, so wait for that
+        state=$(tailscale status --json 2>/dev/null | jq -r '.BackendState // empty' || true)
+        case "$state" in
+          Running)
+            exec tailscale serve --bg --https 443 http://127.0.0.1:${toString port}
+            ;;
+          Stopped | NeedsLogin | NeedsMachineAuth)
+            echo "tailscale is $state; skipping serve"
+            exit 0
+            ;;
+        esac
+        sleep 2
+      done
+      echo "tailscaled never became ready" >&2
+      exit 1
+    '';
   };
 in
 {
@@ -38,7 +71,11 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
-    unitConfig.ConditionPathExists = "${dir}/data.db";
+    unitConfig = {
+      ConditionPathExists = "${dir}/data.db";
+      StartLimitIntervalSec = 60;
+      StartLimitBurst = 5;
+    };
 
     environment = {
       PORT = toString port;
@@ -49,7 +86,7 @@ in
     };
 
     serviceConfig = hardening // {
-      ExecStart = "${pkgs.python3}/bin/python3 ${source}/app.py";
+      ExecStart = "${pkgs.python3}/bin/python3 -I ${source}/app.py";
       WorkingDirectory = "${source}";
       User = user;
       Group = "users";
@@ -67,24 +104,17 @@ in
       "hello-page.service"
     ];
     wants = [ "tailscaled.service" ];
-    serviceConfig = {
+    restartIfChanged = false;
+    unitConfig.ConditionPathExists = "${dir}/data.db";
+    serviceConfig = import ../lib/hardening.nix // {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = pkgs.writeShellScript "hello-page-serve" ''
-        i=0
-        while [ $i -lt 60 ]; do
-          # `status --json` exits 0 even while the backend is still NoState/Starting,
-          # and `serve` refuses to run until it's Running, so wait for that
-          state=$(${pkgs.tailscale}/bin/tailscale status --json 2>/dev/null | ${pkgs.jq}/bin/jq -r .BackendState)
-          if [ "$state" = Running ]; then
-            exec ${pkgs.tailscale}/bin/tailscale serve --bg --https 443 http://127.0.0.1:${toString port}
-          fi
-          ${pkgs.coreutils}/bin/sleep 2
-          i=$((i + 1))
-        done
-        echo "tailscaled never became ready" >&2
-        exit 1
-      '';
+      TimeoutStartSec = "90s";
+      ProtectSystem = "strict";
+      PrivateIPC = true;
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      IPAddressDeny = "any";
+      ExecStart = lib.getExe serveScript;
     };
   };
 
@@ -104,6 +134,7 @@ in
       BACKUP_DIR = "${dir}/backups";
     };
     path = with pkgs; [
+      python3
       sqlite
       coreutils
       findutils
@@ -112,6 +143,8 @@ in
       Type = "oneshot";
       User = user;
       Group = "users";
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      IPAddressDeny = "any";
       ExecStart = "${pkgs.bash}/bin/bash ${source}/tools/backup.sh";
     };
   };

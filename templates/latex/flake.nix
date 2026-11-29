@@ -90,8 +90,7 @@
             packages = [
               tex
               pkgs.texlab
-              pkgs.zathura
-            ];
+            ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.zathura ];
             shellHook = ''
               echo "latexmk -pvc -pdf ${mainDoc}.tex   # continuous rebuild"
             '';

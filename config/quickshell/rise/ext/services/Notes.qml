@@ -242,8 +242,7 @@ QtObject {
     }
 
     function copy(text) {
-        console.log(text);
-        copyProc.exec([`/usr/bin/wl-copy`, text])
+        Quickshell.execDetached(["wl-copy", "--", text])
     }
 
     function executeNote(note) {
@@ -261,20 +260,28 @@ QtObject {
             return
         }
 
-        var finalCommand = command.replace(/\$text/g, note.text)
-            .replace(/\$note/g, note.text)
+        // IPC Toggle notes store a full command string with "$text" as the
+        // template; execute its tokens directly without a shell.
+        if (command.trim() === "$text" || command.trim() === "$note") {
+            var argv = String(note.text || "").trim().split(/\s+/).filter(function(s) { return s.length > 0 })
+            if (argv.length === 0) return
+            if (keepOpen) {
+                Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e"].concat(argv))
+            } else {
+                Quickshell.execDetached(argv)
+            }
+            return
+        }
 
-        var proc = Qt.createQmlObject(`
-        import Quickshell.Io
-        Process {}
-    `, root)
+        // Pass note text as positional "$1" instead of splicing into sh -c.
+        var finalCommand = command.replace(/"\$(?:text|note)"|\$(?:text|note)/g, '"$1"')
 
         if (keepOpen) {
             // Keep terminal open after command finishes
-            proc.exec(["ghostty", "--wait-after-command=true", "-e", "sh", "-c", finalCommand])
+            Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e", "sh", "-c", finalCommand, "sh", note.text])
         } else {
             // Run directly without a terminal — GUI apps won't get killed
-            proc.exec(["sh", "-c", finalCommand + " &"])
+            Quickshell.execDetached(["sh", "-c", finalCommand, "sh", note.text])
         }
     }
 
@@ -371,14 +378,6 @@ QtObject {
             }
         }
         return -1
-    }
-
-    property Process copyProc: Process {
-        id: copyProc
-    }
-
-    property Process terminalProc: Process {
-        id: terminalProc
     }
 
     Component.onCompleted: load()

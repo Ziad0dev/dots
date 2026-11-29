@@ -252,7 +252,7 @@ PanelWindow {
                     Image {
                         anchors.fill: parent
                         anchors.margins: cell.current ? 2 : 1
-                        source: "file://" + cell.path
+                        source: root.fileUrl(cell.path)
                         sourceSize.width: 440
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true

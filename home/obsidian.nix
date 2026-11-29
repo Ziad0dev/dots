@@ -165,7 +165,7 @@
     };
   };
 
-  home.file."Documents/notes/.obsidian/vimrc".text = ''
+  home.file."Documents/notes/.obsidian.vimrc".text = ''
     set clipboard=unnamed
     imap jk <Esc>
     exmap back obcommand app:go-back

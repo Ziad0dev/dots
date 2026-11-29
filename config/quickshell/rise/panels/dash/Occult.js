@@ -39,6 +39,9 @@ function minutesOf(s, fallback) {
 // sunrise/sunset as wttr.in strings; 06:00 / 18:00 when unknown
 function planetaryHour(date, sunrise, sunset) {
     var rise = minutesOf(sunrise, 360), set = minutesOf(sunset, 1080)
+    if (rise < 0 || set > 1440 || set <= rise || (1440 - set + rise) <= 0) {
+        rise = 360; set = 1080
+    }
     var now = date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60
     var weekday = date.getDay(), n
     if (now >= rise && now < set) {

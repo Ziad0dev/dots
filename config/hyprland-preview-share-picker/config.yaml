@@ -28,4 +28,4 @@ region:
   command: slurp -f '%o@%x,%y,%w,%h'
 
 hide_token_restore: false
-debug: true
+debug: false

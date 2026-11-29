@@ -30,7 +30,7 @@ ShellRoot {
     readonly property bool settingsReady: Services.LockScreen.ready && Services.DesktopTheme.ready
 
     function maybeEngage() {
-        if (capture.done && settingsReady)
+        if (settingsReady)
             engage();
     }
 
@@ -43,7 +43,6 @@ ShellRoot {
         Services.LockScreen.remember(themeId);
         lockCtx.configure(Services.LockScreen.theme(themeId));
         lockCtx.begin();
-        sessionLock.locked = true;
     }
 
     function release() {
@@ -55,16 +54,12 @@ ShellRoot {
     }
 
     onSettingsReadyChanged: maybeEngage()
+    Component.onCompleted: maybeEngage()
 
-    ScreenCapture {
-        id: capture
-        onFinished: root.maybeEngage()
-    }
-
-    // Hard cap: lock now, whatever is still loading.
+    // Hard cap: show the default theme if settings haven't finished loading.
     Timer {
         interval: 450
-        running: true
+        running: !root.engaged
         onTriggered: root.engage()
     }
 
@@ -81,13 +76,16 @@ ShellRoot {
 
     WlSessionLock {
         id: sessionLock
+        // Engage the Wayland session lock immediately so there is no
+        // pre-lock window (e.g. during suspend) where the desktop stays unlocked.
+        locked: true
 
         // `secure` follows the compositor: true once every screen is covered,
         // false if it refuses the lock (another locker holds it) or ends it.
         // Then there's nothing left to guard. (`locked` can't be watched for
         // this: Quickshell doesn't notify it when the compositor unlocks.)
         onSecureChanged: {
-            if (!secure && root.engaged && !root.releasing) {
+            if (!secure && !root.releasing) {
                 console.warn("lock: session lock refused or ended by the compositor, exiting");
                 Qt.quit();
             }
@@ -97,12 +95,15 @@ ShellRoot {
             id: lockSurface
             color: "black"
 
-            ThemeHost {
+            Loader {
                 anchors.fill: parent
-                ctx: lockCtx
-                themeId: root.themeId
-                shot: capture.urlFor(lockSurface.screen)
-                shown: lockSurface.visible
+                active: root.engaged
+                sourceComponent: ThemeHost {
+                    ctx: lockCtx
+                    themeId: root.themeId
+                    shot: ""
+                    shown: lockSurface.visible
+                }
             }
         }
     }

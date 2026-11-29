@@ -272,7 +272,7 @@ Scope {
                                 clip: true
                                 Image {
                                     width: parent.width; height: 78
-                                    source: "file://" + tcard.modelData.preview
+                                    source: win.t.fileUrl(tcard.modelData.preview)
                                     sourceSize: Qt.size(300, 156)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
@@ -309,7 +309,7 @@ Scope {
                                 clip: true
                                 Image {
                                     anchors.fill: parent; anchors.margins: wcard.current ? 2 : 0
-                                    source: "file://" + wcard.modelData
+                                    source: win.t.fileUrl(wcard.modelData)
                                     sourceSize: Qt.size(300, 168)
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true

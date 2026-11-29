@@ -41,7 +41,7 @@ Item {
     function localImage(url) {
         if (!url) return ""
         url = String(url)
-        if (url.indexOf("/") === 0) return "file://" + url
+        if (url.indexOf("/") === 0) return "file://" + url.split("/").map(encodeURIComponent).join("/")
         // Quickshell wraps unknown image hints as image://icon/<hint>; a URL
         // there is a remote image, not a theme icon
         if (url.indexOf("image://icon/") === 0 && url.indexOf(":", 13) >= 0) return ""

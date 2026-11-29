@@ -45,13 +45,13 @@ adb_ready() {
 }
 
 show_qr() {
-    local text="$1" dir
+    local text="$1"
     [ -n "$text" ] || die "Nothing to encode" "Copy something first, or: dots-phone qr TEXT"
-    dir=$(mktemp -d --tmpdir="${XDG_RUNTIME_DIR:-/tmp}" dots-qr.XXXXXX)
-    # the window rule floats imv windows whose title names dots-qr.png
-    qrencode --size 12 --margin 2 --output "$dir/dots-qr.png" -- "$text"
-    imv "$dir/dots-qr.png" || true
-    rm -rf -- "$dir"
+    qr_dir=$(mktemp -d --tmpdir="${XDG_RUNTIME_DIR:-/tmp}" dots-qr.XXXXXX)
+    trap 'rm -rf -- "${qr_dir:-}"' EXIT
+    # pipe on stdin so Wi-Fi passwords never appear in `ps`; window rule floats dots-qr.png
+    printf '%s' "$text" | qrencode --size 12 --margin 2 --output "$qr_dir/dots-qr.png"
+    imv "$qr_dir/dots-qr.png" || true
 }
 
 # WIFI: QR format; \ ; , : " are escaped
@@ -62,13 +62,16 @@ cmd="${1:-}"
 case "$cmd" in
     ring)
         id=$(kde_device)
+        [ -n "$id" ] || exit 0
         kdeconnect-cli --device "$id" --ring
         ;;
     send)
         id=$(kde_device)
+        [ -n "$id" ] || exit 0
         files=("$@")
         if [ ${#files[@]} -eq 0 ]; then
             picked=$(zenity --file-selection --multiple --separator=$'\n' --title "Send to phone" 2>/dev/null) || exit 0
+            [ -n "$picked" ] || exit 0
             mapfile -t files <<<"$picked"
         fi
         for f in "${files[@]}"; do
@@ -81,6 +84,7 @@ case "$cmd" in
         text=$(wl-paste --no-newline --type text 2>/dev/null || true)
         [ -n "$text" ] || die "The clipboard has no text"
         id=$(kde_device)
+        [ -n "$id" ] || exit 0
         kdeconnect-cli --device "$id" --share-text "$text"
         notify "Clipboard sent to phone"
         ;;
@@ -109,10 +113,10 @@ case "$cmd" in
         ;;
     qr) show_qr "${1:-$(wl-paste --no-newline --type text 2>/dev/null || true)}" ;;
     wifi-qr)
-        name=$(nmcli -t -f NAME,TYPE connection show --active | awk -F: '$2 == "802-11-wireless" { print $1; exit }')
+        name=$(nmcli -t -f TYPE,NAME connection show --active | awk -F: '$1 == "802-11-wireless" { sub(/^[^:]*:/, ""); print; exit }')
         [ -n "$name" ] || die "Not on Wi-Fi" "This computer has no active Wi-Fi connection to share"
-        ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name")
-        psk=$(nmcli --show-secrets -g 802-11-wireless-security.psk connection show "$name")
+        ssid=$(nmcli -g 802-11-wireless.ssid connection show -- "$name")
+        psk=$(nmcli --show-secrets -g 802-11-wireless-security.psk connection show -- "$name")
         if [ -n "$psk" ]; then
             show_qr "WIFI:T:WPA;S:$(wifi_escape "$ssid");P:$(wifi_escape "$psk");;"
         else

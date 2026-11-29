@@ -57,11 +57,6 @@ Item {
         onTriggered: { watchProc.running = false; watchProc.running = true }
     }
 
-    Process {
-        id: runProc
-        command: ["bash", "-c", "dots-launch-floating-terminal-with-presentation 'dots-upstream-watch status; echo; read -r _'"]
-    }
-
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText }
 
     MouseArea {
@@ -72,7 +67,7 @@ Item {
         onExited: { tip.hide() }
         onClicked: {
             tip.hide()
-            runProc.running = false; runProc.running = true
+            Quickshell.execDetached(["dots-launch-floating-terminal-with-presentation", "bash", "-c", "dots-upstream-watch status; echo; read -r _"])
         }
     }
 }

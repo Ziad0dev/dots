@@ -178,11 +178,34 @@ Item {
         imageHeight: gate.height
     }
 
+    // Once locked, show the wallpaper instead of the pre-lock desktop capture
+    // so private windows aren't exposed through the gatehouse bars.
+    Item {
+        width: 0
+        height: 0
+        clip: true
+
+        Image {
+            id: wallpaper
+            width: gate.width
+            height: gate.height
+            source: "file://" + Quickshell.env("HOME") + "/.cache/current_wallpaper"
+            sourceSize: Qt.size(Math.max(1, gate.width), Math.max(1, gate.height))
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+        }
+    }
+
+    readonly property bool useCapture: capture.ready && (intro.running || outro.running)
+    readonly property Item backdrop: useCapture ? capture.image : wallpaper
+    readonly property bool backdropReady: useCapture || wallpaper.status === Image.Ready
+
     ShaderEffect {
         anchors.fill: parent
-        visible: capture.ready
+        visible: gate.backdropReady
 
-        property variant source: capture.image
+        property variant source: gate.backdrop
         property real itemWidth: width
         property real itemHeight: height
         property real night: gate.night
@@ -199,7 +222,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "black"
-        visible: !capture.ready
+        visible: !gate.backdropReady
         opacity: Math.max(gate.night, gate.frame)
     }
 

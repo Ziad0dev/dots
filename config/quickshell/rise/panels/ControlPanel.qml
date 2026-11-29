@@ -187,7 +187,7 @@ PanelWindow {
                 Tile {
                     width: root.evenW((col.width - 8) / 2)
                     label: "Lock"
-                    onActivated: { root.controlVisible = false; Quickshell.execDetached(["loginctl", "lock-session"]) }
+                    onActivated: { root.controlVisible = false; Quickshell.execDetached(["dots-lock"]) }
                 }
                 Tile {
                     width: root.evenW((col.width - 8) / 2)

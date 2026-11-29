@@ -9,4 +9,6 @@ import QtQuick
 // and would blur during motion. Those stay on plain `Text {}` (distance-field).
 Text {
     renderType: Text.NativeRendering
+    // Prevent Qt's default AutoText from interpreting untrusted strings as HTML.
+    textFormat: Text.PlainText
 }

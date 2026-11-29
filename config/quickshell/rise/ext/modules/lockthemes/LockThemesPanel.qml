@@ -78,20 +78,21 @@ Item {
             open();
     }
 
-    // Waits out the close fade, so a capture never includes this panel.
-    function launch(command) {
-        close();
-        Quickshell.execDetached(["sh", "-c", "sleep 0.35; " + command]);
-    }
-
     function preview(id) {
-        if (Services.LockScreen.has(id))
-            launch("QS_LOCK_THEME=" + id + " exec quickshell -p \"$HOME/.config/quickshell/rise/ExtLockPreview.qml\"");
+        if (Services.LockScreen.has(id)) {
+            close();
+            // Waits out the close fade, so a capture never includes this panel.
+            Quickshell.execDetached([
+                "sh", "-c",
+                "sleep 0.35; QS_LOCK_THEME=\"$1\" exec quickshell -p \"$HOME/.config/quickshell/rise/ExtLockPreview.qml\"",
+                "sh", id
+            ]);
+        }
     }
 
     function lockNow() {
-        // rise: one lock screen at a time (the lock file hypridle's uses)
-        launch("exec flock -n \"$XDG_RUNTIME_DIR/dots-lock.lock\" quickshell -p \"$HOME/.config/quickshell/rise/ExtLock.qml\"");
+        close();
+        Quickshell.execDetached(["dots-lock"]);
     }
 
     // ── Scrim ─────────────────────────────────────────────────────────────────

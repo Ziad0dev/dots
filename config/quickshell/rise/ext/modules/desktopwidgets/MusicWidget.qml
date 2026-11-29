@@ -38,6 +38,7 @@ WidgetFrame {
             Text {
                 width: parent.width
                 text: root.has ? root.media.title : WidgetStyle.word("musicIdle", root.themeId)
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 // Broadsheet runs it as a headline.
                 font.family: root.st.frame === "clipping" ? root.st.display : root.st.font
@@ -50,6 +51,7 @@ WidgetFrame {
                 width: parent.width
                 visible: root.has
                 text: root.media.artist || root.media.currentPlayerName
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.family: root.st.font
                 font.pixelSize: 12

@@ -9,11 +9,11 @@ esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<<"$1"; }
 notify() { notify-send -a dots-songrec -h string:x-canonical-private-synchronous:dots-songrec "$@" || true; }
 
 sink_name() {
-    wpctl inspect @DEFAULT_AUDIO_SINK@ | sed -n '/node\.name = /{s/.*node\.name = "\(.*\)"/\1/p;q}'
+    wpctl inspect @DEFAULT_AUDIO_SINK@ | awk -F'"' '/node\.name = / && !found { print $2; found = 1 }'
 }
 
 source_name() {
-    wpctl inspect @DEFAULT_AUDIO_SOURCE@ | sed -n '/node\.name = /{s/.*node\.name = "\(.*\)"/\1/p;q}'
+    wpctl inspect @DEFAULT_AUDIO_SOURCE@ | awk -F'"' '/node\.name = / && !found { print $2; found = 1 }'
 }
 
 WAV=""

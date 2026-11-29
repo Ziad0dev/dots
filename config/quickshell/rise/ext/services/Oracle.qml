@@ -71,11 +71,14 @@ Singleton {
         streaming = true;
         error = "";
         const body = JSON.stringify({ model: model || "default", messages: history, stream: true });
-        // The body goes in as an argument ($2), so it needs no quoting. Only
-        // the `data:` lines are passed on: SSE puts a blank line after each,
-        // and SplitParser dropped the line after every blank one.
-        chatProc.command = ["bash", "-c", "set -o pipefail; curl -sN --fail-with-body -X POST \"$1/chat/completions\" -H 'Content-Type: application/json' --data-binary \"$2\" | grep --line-buffered '^data:'",
-            "bash", baseUrl, body];
+        // Send the JSON body over stdin (--data-binary @-) so long prompts
+        // never hit ARG_MAX or show up in process argv. Only `data:` lines
+        // are passed on: SSE puts a blank line after each, and SplitParser
+        // dropped the line after every blank one.
+        chatProc._payload = body;
+        chatProc.command = ["bash", "-c", "set -o pipefail; curl -sN --connect-timeout 10 --fail-with-body -X POST \"$1/chat/completions\" -H 'Content-Type: application/json' --data-binary @- | grep --line-buffered '^data:'",
+            "bash", baseUrl];
+        chatProc.stdinEnabled = true;
         chatProc.running = true;
     }
 
@@ -99,6 +102,7 @@ Singleton {
     // which backend is up, and their descriptions (once)
     Process {
         id: statusProc
+        stdinEnabled: false
         command: ["sh", "-c", "dots-llm status; for u in \"$@\"; do printf '%s\\t%s\\n' \"$u\" \"$(systemctl show -p Description --value \"$u.service\" 2>/dev/null)\"; done", "sh"].concat(root.units)
         stdout: StdioCollector {
             onStreamFinished: {
@@ -125,6 +129,7 @@ Singleton {
     // the backend's models: answering means it's loaded and listening
     Process {
         id: modelsProc
+        stdinEnabled: false
         command: ["curl", "-sf", "-m", "3", root.baseUrl + "/models"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -163,6 +168,14 @@ Singleton {
 
     Process {
         id: chatProc
+        property string _payload: ""
+        stdinEnabled: false
+        onStarted: {
+            if (_payload !== "")
+                write(_payload);
+            _payload = "";
+            stdinEnabled = false;
+        }
         stdout: SplitParser {
             onRead: line => {
                 if (!line.startsWith("data:"))

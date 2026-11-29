@@ -46,16 +46,18 @@ jobs:
           # this version was declined; its branch is still there, so skip it
           # (the next release gets a branch of its own).
           number=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
-          if [ -z "$number" ] && git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-            echo "superwhisper $VERSION was proposed before and closed; skipping"
+          closed=$(gh pr list --head "$branch" --state closed --json number --jq '.[0].number // empty')
+          if [ -z "$number" ] && [ -n "$closed" ]; then
+            echo "superwhisper $VERSION was proposed before and closed (#$closed); skipping"
             exit 0
           fi
           if [ -z "$number" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git switch -c "$branch"
-            git commit -am "superwhisper: $VERSION"
-            git push origin "$branch"
+            git add -- flakes/superwhisper/package.nix
+            git commit -m "superwhisper: $VERSION"
+            git push -f origin "$branch"
             notes="https://github.com/superultrainc/superwhisper-linux-releases/releases/tag/v$VERSION"
             url=$(gh pr create --base "$BASE" --head "$branch" --title "superwhisper: $VERSION" \
               --body "Superwhisper $VERSION ([release notes]($notes)). Both archives' SHA-256 and minisign signatures were verified against the pinned release key before the hashes changed.")

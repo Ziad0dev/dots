@@ -3,8 +3,10 @@
 ## Layout
 
 ```
-flake.nix       inputs, username, every output
-lib/            mk.nix (output builders), overlays, shared systemd hardening, nvidia fix
+flake.nix       flake inputs; delegates outputs to lib/outputs.nix
+default.nix     non-flake entrypoint backed by .tack/ pins; delegates to lib/outputs.nix
+.tack/          tack pin definitions (pins.toml), lock (pins.lock.json), and resolver (default.nix)
+lib/            outputs.nix (shared outputs), mk.nix (output builders), overlays, shared systemd hardening, nvidia fix
 pkgs/           local packages and store-owned service sources
 hosts/          nixos/ (the desktop), darwin/
 modules/        NixOS modules, one concern per file

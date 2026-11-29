@@ -319,7 +319,7 @@ PanelWindow {
                         Image {
                             anchors.fill: parent
                             anchors.margins: 1
-                            source: "file://" + parent.modelData
+                            source: root.fileUrl(parent.modelData)
                             sourceSize.width: 256
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
@@ -332,7 +332,7 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.utilitiesVisible = false
-                                Qt.openUrlExternally("file://" + parent.modelData)
+                                Qt.openUrlExternally(root.fileUrl(parent.modelData))
                             }
                         }
                     }

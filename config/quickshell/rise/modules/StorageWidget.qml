@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -65,8 +64,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "storageVisible" }
 
-    Process { id: diskTui; command: ["bash", "-c", "ghostty --class=com.dots.float.lg -e yazi /"] }
-
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
@@ -76,7 +73,10 @@ Item {
         onExited: tip.hide()
         onClicked: function (e) {
             tip.hide()
-            if (e.button === Qt.RightButton) { diskTui.running = false; diskTui.running = true; return }
+            if (e.button === Qt.RightButton) {
+                Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "yazi", "/"])
+                return
+            }
             root.popout.click("storageVisible")
         }
     }

@@ -1,5 +1,6 @@
 {
   pkgs,
+  inputs,
   username,
   hostname,
   ...
@@ -18,6 +19,7 @@
     shell = pkgs.fish;
   };
 
+  nixpkgs.overlays = import ../../lib/overlays.nix { inherit inputs; };
   nixpkgs.config.allowUnfree = true;
 
   nix.enable = true;

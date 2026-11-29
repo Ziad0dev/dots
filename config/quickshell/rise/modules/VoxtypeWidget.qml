@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -62,9 +61,6 @@ Item {
         }
     }
 
-    Process { id: modelProc;  command: ["bash", "-c", "dots-voxtype-model"] }
-    Process { id: configProc; command: ["bash", "-c", "dots-voxtype-config"] }
-
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText }
 
     MouseArea {
@@ -75,8 +71,7 @@ Item {
         onExited:  { tip.hide() }
         onClicked: (e) => {
             tip.hide()
-            if (e.button === Qt.RightButton) { configProc.running = false; configProc.running = true }
-            else                             { modelProc.running = false;  modelProc.running = true }
+            Quickshell.execDetached([e.button === Qt.RightButton ? "dots-voxtype-config" : "dots-voxtype-model"])
         }
     }
 }

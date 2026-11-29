@@ -11,6 +11,7 @@ set -g __fl_warn ${yellow_hex}
 set -g __fl_err ${red_hex}
 
 set -g __fl_root 0
+set -g __fl_last 0
 test (id -u) -eq 0; and set -g __fl_root 1
 
 set -g __fl_remote 0

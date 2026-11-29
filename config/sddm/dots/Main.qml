@@ -41,18 +41,27 @@ Item {
     function loadOverride() {
         try {
             var x = new XMLHttpRequest()
-            x.open("GET", "file:///var/lib/dots-theme/sddm.json", false)
+            x.onreadystatechange = function() {
+                if (x.readyState !== XMLHttpRequest.DONE)
+                    return
+                if (!x.responseText)
+                    return
+                try {
+                    var j = JSON.parse(x.responseText)
+                    // the file is user-writable: hex colours only, and the one
+                    // wallpaper dots-set-wallpaper renders (never a remote URL)
+                    var hex = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/
+                    if (hex.test(j.background)) cBg = j.background
+                    if (hex.test(j.foreground)) cFg = j.foreground
+                    if (hex.test(j.accent)) cAccent = j.accent
+                    if (hex.test(j.error)) cError = j.error
+                    if (hex.test(j.warn)) cWarn = j.warn
+                    if (j.wallpaper === "file:///var/lib/dots-theme/wallpaper.jpg") wallpaper = j.wallpaper
+                } catch (e) {
+                }
+            }
+            x.open("GET", "file:///var/lib/dots-theme/sddm.json", true)
             x.send()
-            var j = JSON.parse(x.responseText)
-            // the file is user-writable: hex colours only, and the one
-            // wallpaper dots-set-wallpaper renders (never a remote URL)
-            var hex = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/
-            if (hex.test(j.background)) cBg = j.background
-            if (hex.test(j.foreground)) cFg = j.foreground
-            if (hex.test(j.accent)) cAccent = j.accent
-            if (hex.test(j.error)) cError = j.error
-            if (hex.test(j.warn)) cWarn = j.warn
-            if (j.wallpaper === "file:///var/lib/dots-theme/wallpaper.jpg") wallpaper = j.wallpaper
         } catch (e) {
         }
     }

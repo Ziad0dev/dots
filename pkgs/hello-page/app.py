@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import base64
+import contextlib
 import errno
 import hashlib
 import hmac
@@ -9,6 +10,7 @@ import mimetypes
 import os
 import random
 import re
+import secrets
 import sqlite3
 import sys
 import threading
@@ -123,18 +125,26 @@ SCHEMA = (
 )
 
 
+@contextlib.contextmanager
 def db():
-    """Assert the schema on every connection: the file can be moved or replaced
-    under a running process, and an empty database should not take the page down."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
-    for statement in SCHEMA:
-        conn.execute(statement)
-    return conn
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db():
-    db().close()
+    with db() as conn:
+        for statement in SCHEMA:
+            conn.execute(statement)
+
+
+def utc_now_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def verse_state():
@@ -571,7 +581,7 @@ def fetch_aurora():
     now = datetime.now(timezone.utc)
     latest = None
     peak, peak_at = None, None
-    for time_tag, kp, observed, _scale in rows[1:]:
+    for time_tag, kp, _observed, _scale in rows[1:]:
         try:
             when = datetime.fromisoformat(time_tag).replace(tzinfo=timezone.utc)
             value = float(kp)
@@ -633,10 +643,48 @@ def sky_now(suns):
     return out
 
 
+_PROCESS_SECRET = secrets.token_bytes(32)
+ADMIN_SESSION_TTL = 7 * 24 * 3600  # 7 days
+_auth_lock = threading.Lock()
+_auth_ip_fails = {}  # ip -> (fail_count, blocked_until)
+_auth_global_fails = [0, 0.0]  # [fail_count, blocked_until]
+
+
+def signing_secret():
+    secret = str(CFG.get("cookie_secret", "") or "").strip()
+    if secret and secret != "change-me":
+        return secret.encode("utf-8")
+    pw = str(CFG.get("admin_password", "") or "").strip()
+    if pw and pw != "change-me":
+        return pw.encode("utf-8")
+    return _PROCESS_SECRET
+
+
 def cookie_value():
-    secret = CFG.get("cookie_secret", "") or CFG.get("admin_password", "")
-    mac = hmac.new(secret.encode(), b"guest", hashlib.sha256).digest()
+    mac = hmac.new(signing_secret(), b"guest", hashlib.sha256).digest()
     return base64.urlsafe_b64encode(mac).decode().rstrip("=")
+
+
+def make_admin_token(now=None):
+    exp = int((now if now is not None else time.time()) + ADMIN_SESSION_TTL)
+    payload = str(exp)
+    mac = hmac.new(signing_secret(), f"admin:{payload}".encode("utf-8"), hashlib.sha256).digest()
+    sig = base64.urlsafe_b64encode(mac).decode().rstrip("=")
+    return f"{payload}.{sig}"
+
+
+def verify_admin_token(token, now=None):
+    if not isinstance(token, str) or "." not in token:
+        return False
+    payload, _, sig = token.partition(".")
+    if not payload.isdigit():
+        return False
+    exp = int(payload)
+    if exp < int(now if now is not None else time.time()):
+        return False
+    mac = hmac.new(signing_secret(), f"admin:{payload}".encode("utf-8"), hashlib.sha256).digest()
+    expected = base64.urlsafe_b64encode(mac).decode().rstrip("=")
+    return same_secret(sig, expected)
 
 
 def guest_gate_on():
@@ -650,11 +698,56 @@ def same_secret(a, b):
     return hmac.compare_digest(str(a).encode("utf-8", "replace"), str(b).encode("utf-8", "replace"))
 
 
-def check_password(given):
+def admin_auth_enabled():
     wanted = str(CFG.get("admin_password", "") or "")
-    if not wanted:
+    return bool(wanted) and wanted != "change-me"
+
+
+def check_password(given):
+    if not admin_auth_enabled() or not isinstance(given, str):
         return False
-    return same_secret(given or "", wanted)
+    return same_secret(given, str(CFG.get("admin_password", "") or ""))
+
+
+def auth_blocked(ip):
+    now = time.monotonic()
+    with _auth_lock:
+        if now < _auth_global_fails[1]:
+            return True
+        entry = _auth_ip_fails.get(ip)
+        return bool(entry and now < entry[1])
+
+
+def record_auth_failure(ip):
+    now = time.monotonic()
+    with _auth_lock:
+        if len(_auth_ip_fails) > 1000:
+            expired = [k for k, v in _auth_ip_fails.items() if v[1] <= now]
+            for k in expired:
+                del _auth_ip_fails[k]
+        count = _auth_ip_fails.get(ip, (0, 0.0))[0] + 1
+        delay = min(300.0, 0.5 * (2 ** min(count - 1, 9)))
+        _auth_ip_fails[ip] = (count, now + delay)
+        _auth_global_fails[0] += 1
+        if _auth_global_fails[0] >= 5:
+            gdelay = min(60.0, 0.5 * (2 ** min(_auth_global_fails[0] - 5, 7)))
+            _auth_global_fails[1] = max(_auth_global_fails[1], now + gdelay)
+
+
+def record_auth_success(ip):
+    with _auth_lock:
+        _auth_ip_fails.pop(ip, None)
+        _auth_global_fails[0] = 0
+        _auth_global_fails[1] = 0.0
+
+
+def str_field(data, key, default=""):
+    val = data.get(key)
+    if val is None:
+        return default
+    if not isinstance(val, str):
+        return None
+    return val.strip()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -665,25 +758,30 @@ class Handler(BaseHTTPRequestHandler):
         if CFG.get("access_log"):
             sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
-    def send_json(self, obj, status=200):
+    def send_json(self, obj, status=200, extra_headers=None):
         body = json.dumps(obj).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
+        for name, value in extra_headers or ():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
     def send_file(self, path, cache=True):
         # Callers only pass names matched against a strict pattern, but serve
         # nothing outside static/ even if a future route forgets to.
+        # Use startswith(STATIC_REAL + os.sep) after realpath so both runtime
+        # checks and CodeQL's path-injection analysis see the boundary.
         path = os.path.realpath(path)
-        if os.path.commonpath([path, STATIC_REAL]) != STATIC_REAL or not os.path.isfile(path):
+        if not path.startswith(STATIC_REAL + os.sep) or not os.path.isfile(path):
             return self.send_error(404)
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("json") or "javascript" in ctype:
             ctype += "; charset=utf-8"
+        ctype = ctype.replace("\r", "").replace("\n", "")
         if not re.fullmatch(r"[\w.+/-]+(; charset=utf-8)?", ctype):  # never a CR/LF into a header
             ctype = "application/octet-stream"
         size = os.path.getsize(path)
@@ -734,16 +832,51 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0))
             if length < 0 or length > 65536:  # negative would make read() wait for EOF
                 return {}
-            return json.loads(self.rfile.read(length) or b"{}")
+            parsed = json.loads(self.rfile.read(length) or b"{}")
+            return parsed if isinstance(parsed, dict) else {}
         except Exception:
             return {}
 
-    def invited(self):
+    def cookie(self, wanted):
         raw = self.headers.get("Cookie", "")
         for part in raw.split(";"):
             name, _, value = part.strip().partition("=")
-            if name == "invited" and same_secret(value, cookie_value()):
-                return True
+            if name == wanted:
+                return value
+        return ""
+
+    def invited(self):
+        val = self.cookie("invited")
+        return bool(val) and same_secret(val, cookie_value())
+
+    def is_https(self):
+        return bool(CFG.get("https", True)) or self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+
+    def client_ip(self):
+        fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        return fwd or self.client_address[0]
+
+    def admin_session_valid(self):
+        return admin_auth_enabled() and verify_admin_token(self.cookie("admin_session"))
+
+    def require_admin(self, data):
+        """Accept a valid signed admin session cookie, or a password in the JSON body."""
+        if not admin_auth_enabled():
+            self.send_json({"ok": False, "error": "admin password not configured"}, 403)
+            return False
+        if self.admin_session_valid():
+            return True
+        ip = self.client_ip()
+        if auth_blocked(ip):
+            self.send_json({"ok": False, "error": "too many attempts, try again shortly"}, 429)
+            return False
+        pw = data.get("password")
+        if isinstance(pw, str) and pw and check_password(pw):
+            record_auth_success(ip)
+            return True
+        if pw is not None:
+            record_auth_failure(ip)
+        self.send_json({"ok": False, "error": "wrong password"}, 403)
         return False
 
     def do_GET(self):
@@ -769,7 +902,7 @@ class Handler(BaseHTTPRequestHandler):
             with _lock, db() as conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO visits VALUES (?, ?)",
-                    (her_today().isoformat(), datetime.now().isoformat(timespec="seconds")),
+                    (her_today().isoformat(), utc_now_iso()),
                 )
             touch_seen("her")
             return self.send_file(os.path.join(STATIC, "index.html"), cache=False)
@@ -832,14 +965,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         refresh_config()
         path = self.path.split("?")[0].rstrip("/")
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            return self.send_json({"ok": False, "error": "Content-Type must be application/json"}, 415)
         data = self.read_json()
 
-        # admin routes carry their own password; everything else needs the invite
+        # admin routes carry their own auth; everything else needs the invite
         if guest_gate_on() and not path.startswith("/api/admin/") and not self.invited():
             return self.send_error(404)
 
         if path == "/api/message":
-            body = (data.get("body") or "").strip()
+            body = str_field(data, "body")
             if not body:
                 return self.send_json({"ok": False, "error": "nothing to send"}, 400)
             now = datetime.now(timezone.utc)
@@ -859,25 +995,54 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True, "messages": thread(), "seen": seen_map()})
 
         if path == "/api/heart":
+            now = datetime.now(timezone.utc)
             with _lock, db() as conn:
                 recent = conn.execute(
                     "SELECT COUNT(*) c FROM hearts WHERE sent_at > ?",
-                    ((datetime.now() - timedelta(minutes=2)).isoformat(),),
+                    ((now - timedelta(minutes=2)).isoformat(timespec="seconds"),),
                 ).fetchone()["c"]
                 if recent >= 3:
                     return self.send_json({"ok": True, "throttled": True})
                 conn.execute(
                     "INSERT INTO hearts (sent_at) VALUES (?)",
-                    (datetime.now().isoformat(timespec="seconds"),),
+                    (now.isoformat(timespec="seconds"),),
                 )
             return self.send_json({"ok": send_heart()})
 
-        if path == "/api/admin/note":
-            if not check_password(data.get("password")):
-                time.sleep(0.5)
+        if path == "/api/admin/login":
+            if not admin_auth_enabled():
+                return self.send_json({"ok": False, "error": "admin password not configured"}, 403)
+            ip = self.client_ip()
+            if auth_blocked(ip):
+                return self.send_json({"ok": False, "error": "too many attempts, try again shortly"}, 429)
+            pw = data.get("password")
+            if not check_password(pw):
+                record_auth_failure(ip)
                 return self.send_json({"ok": False, "error": "wrong password"}, 403)
-            body = (data.get("body") or "").strip()
-            day = (data.get("day") or her_today().isoformat()).strip()
+            record_auth_success(ip)
+            cookie = (
+                f"admin_session={make_admin_token()}; Path=/api/admin; "
+                f"Max-Age={ADMIN_SESSION_TTL}; HttpOnly; SameSite=Strict"
+                + ("; Secure" if self.is_https() else "")
+            )
+            return self.send_json({"ok": True}, extra_headers=[("Set-Cookie", cookie)])
+
+        if path == "/api/admin/logout":
+            cookie = (
+                "admin_session=; Path=/api/admin; Max-Age=0; HttpOnly; SameSite=Strict"
+                + ("; Secure" if self.is_https() else "")
+            )
+            return self.send_json({"ok": True}, extra_headers=[("Set-Cookie", cookie)])
+
+        if path == "/api/admin/note":
+            if not self.require_admin(data):
+                return
+            body = str_field(data, "body")
+            day = str_field(data, "day", her_today().isoformat())
+            if body is None or day is None:
+                return self.send_json({"ok": False, "error": "bad input"}, 400)
+            if not day:
+                day = her_today().isoformat()
             try:
                 date.fromisoformat(day)
             except ValueError:
@@ -886,47 +1051,44 @@ class Handler(BaseHTTPRequestHandler):
                 if body:
                     conn.execute(
                         "INSERT OR REPLACE INTO notes VALUES (?, ?, ?)",
-                        (day, body[:4000], datetime.now().isoformat(timespec="seconds")),
+                        (day, body[:4000], utc_now_iso()),
                     )
                 else:
                     conn.execute("DELETE FROM notes WHERE day = ?", (day,))
             return self.send_json({"ok": True})
 
         if path == "/api/admin/reply":
-            if not check_password(data.get("password")):
-                time.sleep(0.5)
-                return self.send_json({"ok": False, "error": "wrong password"}, 403)
-            body = (data.get("body") or "").strip()
+            if not self.require_admin(data):
+                return
+            body = str_field(data, "body")
             if not body:
                 return self.send_json({"ok": False, "error": "nothing to send"}, 400)
-            now = datetime.now(timezone.utc)
+            now = utc_now_iso()
             with _lock, db() as conn:
                 conn.execute(
                     "INSERT INTO messages (who, body, at) VALUES ('him', ?, ?)",
-                    (body[:4000], now.isoformat(timespec="seconds")),
+                    (body[:4000], now),
                 )
                 conn.execute(
                     "UPDATE messages SET read_at = ? WHERE who = 'her' AND read_at IS NULL",
-                    (now.isoformat(timespec="seconds"),),
+                    (now,),
                 )
             touch_seen("him")
             return self.send_json({"ok": True, "messages": thread()})
 
         if path == "/api/admin/read":
-            if not check_password(data.get("password")):
-                time.sleep(0.5)
-                return self.send_json({"ok": False, "error": "wrong password"}, 403)
+            if not self.require_admin(data):
+                return
             with _lock, db() as conn:
                 conn.execute(
                     "UPDATE messages SET read_at = ? WHERE who = 'her' AND read_at IS NULL",
-                    (datetime.now(timezone.utc).isoformat(timespec="seconds"),),
+                    (utc_now_iso(),),
                 )
             return self.send_json({"ok": True})
 
         if path == "/api/admin/state":
-            if not check_password(data.get("password")):
-                time.sleep(0.5)
-                return self.send_json({"ok": False, "error": "wrong password"}, 403)
+            if not self.require_admin(data):
+                return
             with db() as conn:
                 notes = [
                     dict(r)
@@ -1006,14 +1168,37 @@ class Handler(BaseHTTPRequestHandler):
         return {"notes": notes, "verse": verse_state()}
 
 
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, server_address, RequestHandlerClass, max_workers=32):
+        self._sem = threading.BoundedSemaphore(max_workers)
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._sem.release()
+
+    def process_request(self, request, client_address):
+        self._sem.acquire()
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._sem.release()
+            raise
+
+
 def main():
     init_db()
     port = int(os.environ.get("PORT", CFG.get("port", 8080)))
     host = os.environ.get("HOST", CFG.get("host", "127.0.0.1"))
-    if CFG["admin_password"] == "change-me":
+    if not admin_auth_enabled():
         sys.stderr.write("!! admin_password is still the default, change it in config.json\n")
     try:
-        server = ThreadingHTTPServer((host, port), Handler)
+        server = BoundedThreadingHTTPServer((host, port), Handler)
     except OSError as err:
         if err.errno != errno.EADDRINUSE:
             raise
@@ -1022,7 +1207,7 @@ def main():
             f"  see what has it:  ss -lptn 'sport = :{port}'\n"
             f"  or use another:   env PORT={port + 1} python3 app.py\n"
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from None
 
     sys.stderr.write(f"listening on http://{host}:{port}  admin at /{CFG['admin_path']}\n")
     try:

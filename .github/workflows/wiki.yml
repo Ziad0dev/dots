@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: wiki
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -26,13 +26,15 @@ jobs:
           persist-credentials: false
 
       - name: Render
-        run: python3 .github/scripts/wiki.py docs "$RUNNER_TEMP/wiki" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        run: python3 -I .github/scripts/wiki.py docs "$RUNNER_TEMP/wiki" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
 
       - name: Publish
         env:
           TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
         run: |
-          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki-repo"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki-repo"
           cd "$RUNNER_TEMP/wiki-repo"
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -r "$RUNNER_TEMP/wiki/." .
@@ -44,4 +46,4 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "sync from ${GITHUB_SHA::7}"
-          git push
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push

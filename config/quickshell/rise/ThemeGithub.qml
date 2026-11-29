@@ -60,10 +60,11 @@ ThemeBarTools {
         }
         next[String(item.url || "")] = String(item.updatedAt || "")
         ghSeen = next
-        ghSeenSaveProc.command = ["bash", "-c", "cat > \"$1\"", "_", ghSeenPath]
+        ghSeenSaveProc.command = ["bash", "-c",
+            "p=$1; d=$(dirname \"$p\"); mkdir -p \"$d\"; tmp=$(mktemp \"$d/.gh-seen.XXXXXX\") || exit 1; printf '%s' \"$2\" > \"$tmp\" && mv -f \"$tmp\" \"$p\" || { rm -f \"$tmp\"; exit 1; }",
+            "_", ghSeenPath, JSON.stringify(next)]
         ghSeenSaveProc.running = false
         ghSeenSaveProc.running = true
-        ghSeenSaveProc.write(JSON.stringify(next))
         ghMarkThreadRead(item.threadId)
     }
 

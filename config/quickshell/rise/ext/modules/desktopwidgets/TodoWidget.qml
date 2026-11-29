@@ -68,6 +68,7 @@ WidgetFrame {
                 width: 250
                 elide: Text.ElideRight
                 text: task.modelData.text
+                textFormat: Text.PlainText
                 font.family: root.st.font
                 font.pixelSize: 14
                 font.strikeout: task.modelData.done

@@ -60,12 +60,10 @@ Item {
     readonly property bool themeKit: !!(st && (st.look.gtk || st.look.kvantum))
 
     function set(key, value) {
-        if (setProc.running) {
-            setProc.pending = [key, value];
-            return;
-        }
-        setProc.command = tab.cmd(["set", key, value]);
-        setProc.running = true;
+        // Detached so closing the lazily-unloaded Themes panel right after
+        // clicking doesn't kill dots-appearance mid-apply.
+        Quickshell.execDetached(tab.cmd(["set", key, value]));
+        refreshTimer.restart();
     }
 
     // rise: dots-appearance (home/desktop-tools.nix) is on the bar's PATH. The
@@ -78,28 +76,28 @@ Item {
         try { return JSON.parse(text); } catch (e) { return null; }
     }
 
+    Timer {
+        id: refreshTimer
+        interval: 350
+        onTriggered: {
+            stateProc.running = false;
+            stateProc.running = true;
+        }
+    }
+
     Process {
+        id: stateProc
+        stdinEnabled: false
         command: tab.cmd(["state"])
         running: true
         stdout: StdioCollector { onStreamFinished: tab.st = tab.parse(this.text) || tab.st }
     }
 
     Process {
+        stdinEnabled: false
         command: tab.cmd(["lists"])
         running: true
         stdout: StdioCollector { onStreamFinished: tab.lists = tab.parse(this.text) }
-    }
-
-    Process {
-        id: setProc
-        property var pending: null
-        stdout: StdioCollector { onStreamFinished: tab.st = tab.parse(this.text) || tab.st }
-        onExited: {
-            if (!pending) return;
-            const p = pending;
-            pending = null;
-            tab.set(p[0], p[1]);
-        }
     }
 
     // ── categories ───────────────────────────────────────────────────────────
@@ -207,8 +205,8 @@ Item {
             color: hovered ? Colors.surface_container_high : Colors.surface_container
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                setProc.command = tab.cmd(["reset"]);
-                setProc.running = true;
+                Quickshell.execDetached(tab.cmd(["reset"]));
+                refreshTimer.restart();
             }
 
             Row {

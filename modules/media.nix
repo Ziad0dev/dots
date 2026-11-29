@@ -8,10 +8,10 @@
 
 let
 
-  hardening = import ../lib/hardening.nix // {
-    ProtectSystem = "full";
-    ReadWritePaths = [ mediaRoot ];
-  };
+  # ProtectSystem = "full" (from lib/hardening.nix) already leaves /mnt/media
+  # writable without adding a ReadWritePaths entry that would fail with
+  # 226/NAMESPACE if the nofail automount is absent.
+  hardening = import ../lib/hardening.nix;
 
   mediaRoot = "/mnt/media";
 
@@ -136,7 +136,7 @@ in
     group = "media";
     openFirewall = false;
     # Prowlarr runs in the wg namespace and reaches the host over its bridge.
-    # The host firewall below limits access to that namespace only.
+    # The host firewall (modules/vpn.nix) limits access to that namespace only.
     settings.server.bindaddress = "0.0.0.0";
   };
 
@@ -148,7 +148,7 @@ in
     group = "media";
     openFirewall = false;
     # Prowlarr runs in the wg namespace and reaches the host over its bridge.
-    # The host firewall below limits access to that namespace only.
+    # The host firewall (modules/vpn.nix) limits access to that namespace only.
     settings.server.bindaddress = "0.0.0.0";
   };
 

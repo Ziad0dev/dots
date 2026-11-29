@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -186,11 +185,7 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "memVisible" }
 
-    Process { id: memTui; command: ["bash", "-c", "ghostty --class=com.dots.float.lg -e btop"] }
-
-
     MouseArea {
-
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
         hoverEnabled: true
@@ -198,6 +193,12 @@ Item {
         onEntered: tip.show()
         onExited: { tip.hide() }
         onClicked: function (e) {
-            if (e.button === Qt.RightButton) { memTui.running = false; memTui.running = true; return } tip.hide(); root.popout.click("memVisible") }
+            tip.hide()
+            if (e.button === Qt.RightButton) {
+                Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "btop"])
+                return
+            }
+            root.popout.click("memVisible")
+        }
     }
 }

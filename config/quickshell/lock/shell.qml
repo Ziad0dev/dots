@@ -2,11 +2,15 @@ import Quickshell
 import Quickshell.Wayland
 
 ShellRoot {
+    id: root
+    property bool releasing: false
+
     LockTheme { id: lockTheme }
 
     LockContext {
         id: lockContext
         onUnlocked: {
+            root.releasing = true
             lock.locked = false
             Qt.quit()
         }
@@ -15,6 +19,13 @@ ShellRoot {
     WlSessionLock {
         id: lock
         locked: true
+
+        onSecureChanged: {
+            if (!secure && !root.releasing) {
+                console.warn("lock: session lock refused or ended by the compositor, exiting")
+                Qt.quit()
+            }
+        }
 
         WlSessionLockSurface {
             LockSurface {

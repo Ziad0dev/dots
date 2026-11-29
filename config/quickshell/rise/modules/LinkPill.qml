@@ -9,7 +9,7 @@ Rectangle {
     required property var root
     property string label: ""
     property string url: ""
-    property var command: ["xdg-open", url]
+    property var command: null
     signal launched()
 
     implicitWidth: btnText.implicitWidth + 12
@@ -36,8 +36,13 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            Quickshell.execDetached(btn.command)
-            btn.launched()
+            if (btn.command) {
+                Quickshell.execDetached(btn.command)
+                btn.launched()
+            } else if (/^https?:\/\//i.test(btn.url)) {
+                Quickshell.execDetached(["xdg-open", btn.url])
+                btn.launched()
+            }
         }
     }
 }

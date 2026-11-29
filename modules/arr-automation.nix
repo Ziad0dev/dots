@@ -1,4 +1,9 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   sonarrData = "/var/lib/sonarr/.config/NzbDrone";
@@ -12,18 +17,13 @@ let
 
   sonarrUrl = "http://127.0.0.1:8989";
   radarrUrl = "http://127.0.0.1:7878";
-  prowlarrUrl = "http://192.168.15.1:9696";
+  prowlarrUrl = "http://${config.vpnNamespaces.wg.namespaceAddress}:9696";
 
   batchSize = 25;
 
-  sqlite = "${pkgs.sqlite}/bin/sqlite3 -cmd '.timeout 5000'";
-  curl = "${pkgs.curl}/bin/curl";
-  jq = "${pkgs.jq}/bin/jq";
-  grep = "${pkgs.gnugrep}/bin/grep";
-  ip = "${pkgs.iproute2}/bin/ip";
-
-  # Root (the databases belong to three different users), but sandboxed to
-  # their state dirs and localhost. recover additionally enters the wg netns.
+  # Root only to traverse and drop to each DB's owner (three different users);
+  # sandboxed to their state dirs and localhost. recover additionally enters
+  # the wg netns.
   stateDirs = [
     "-/var/lib/sonarr"
     "-/var/lib/radarr"
@@ -33,9 +33,9 @@ let
     ProtectSystem = "strict";
     ReadWritePaths = stateDirs;
     CapabilityBoundingSet = [
-      "CAP_DAC_OVERRIDE"
       "CAP_DAC_READ_SEARCH"
-      "CAP_FOWNER"
+      "CAP_SETUID"
+      "CAP_SETGID"
     ];
   };
   # ip netns exec: setns into wg, a private mount namespace and a fresh /sys
@@ -50,108 +50,165 @@ let
 
   blockedSql = "select count(*) from IndexerStatus where datetime(DisabledTill) > datetime('now');";
 
-  resetIndexerStatus = pkgs.writeShellScript "arr-reset-indexer-status" ''
-    for db in ${arrDbs}; do
-      [ -f "$db" ] || continue
-      ${sqlite} "$db" "delete from IndexerStatus;" || true
-    done
-  '';
+  resetIndexerStatus = pkgs.writeShellApplication {
+    name = "arr-reset-indexer-status";
+    runtimeInputs = with pkgs; [
+      coreutils
+      sqlite
+      util-linux
+    ];
+    text = ''
+      for db in ${arrDbs}; do
+        [ -f "$db" ] || continue
+        uid=$(stat -c %u "$db")
+        gid=$(stat -c %g "$db")
+        # Run as the DB owner so WAL/SHM files never become root-owned.
+        setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+          sqlite3 -cmd '.timeout 5000' "$db" "delete from IndexerStatus;" || true
+      done
+    '';
+  };
 
-  recoverIndexers = pkgs.writeShellScript "arr-recover-indexers" ''
-    set -u
+  recoverIndexers = pkgs.writeShellApplication {
+    name = "arr-recover-indexers";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      gnugrep
+      iproute2
+      sqlite
+      util-linux
+    ];
+    text = ''
+      blocked=0
+      for db in ${arrDbs}; do
+        [ -f "$db" ] || continue
+        uid=$(stat -c %u "$db")
+        gid=$(stat -c %g "$db")
+        n=$(setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+          sqlite3 -cmd '.timeout 5000' "$db" "${blockedSql}") || continue
+        blocked=$((blocked + n))
+      done
 
-    blocked=0
-    for db in ${arrDbs}; do
-      [ -f "$db" ] || continue
-      n=$(${sqlite} "$db" "${blockedSql}") || continue
-      blocked=$((blocked + n))
-    done
-
-    if [ "$blocked" -gt 0 ]; then
-      if ${ip} netns exec wg ${curl} -s -o /dev/null --max-time 15 https://indexers.prowlarr.com/; then
-        ${resetIndexerStatus}
-        echo "cleared backoff on $blocked indexers"
-      else
-        echo "$blocked indexers in backoff, wg namespace still can't reach out; leaving them"
-      fi
-    fi
-
-    health() {
-      key=$(${grep} -oP '(?<=<ApiKey>)[^<]+' "$2") || return 0
-      ${curl} -sf --max-time 10 -X POST \
-        -H @- <<<"X-Api-Key: $key" -H "Content-Type: application/json" \
-        -d '{"name":"CheckHealth"}' "$1/command" >/dev/null || true
-    }
-
-    health ${prowlarrUrl}/api/v1 ${prowlarrData}/config.xml
-    health ${sonarrUrl}/api/v3 ${sonarrData}/config.xml
-    health ${radarrUrl}/api/v3 ${radarrData}/config.xml
-  '';
-
-  backlogSearch = pkgs.writeShellScript "arr-backlog-search" ''
-    set -u
-
-    search() {
-      app=$1
-      url=$2
-      cfg=$3
-      cmd=$4
-      field=$5
-
-      [ -f "$cfg" ] || return 0
-      key=$(${grep} -oP '(?<=<ApiKey>)[^<]+' "$cfg") || return 0
-
-      ids=$(${curl} -sf --max-time 60 -H @- <<<"X-Api-Key: $key" \
-        "$url/api/v3/wanted/missing?pageSize=${toString batchSize}&sortDirection=descending&monitored=true" \
-        | ${jq} -c '[.records[].id]') || return 0
-
-      [ "$ids" = "[]" ] && return 0
-
-      ${curl} -sf --max-time 60 -X POST \
-        -H @- <<<"X-Api-Key: $key" -H "Content-Type: application/json" \
-        -d "{\"name\":\"$cmd\",\"$field\":$ids}" \
-        "$url/api/v3/command" >/dev/null || return 0
-
-      echo "$app: dispatched search for $(echo "$ids" | ${jq} length) items"
-    }
-
-    search sonarr ${sonarrUrl} ${sonarrData}/config.xml EpisodeSearch episodeIds
-    search radarr ${radarrUrl} ${radarrData}/config.xml MoviesSearch movieIds
-  '';
-
-  arrStatus = pkgs.writeShellScriptBin "arr-status" ''
-    set -u
-
-    [ "$(${pkgs.coreutils}/bin/id -u)" -eq 0 ] || exec /run/wrappers/bin/sudo "$0" "$@"
-
-    report() {
-      name=$1
-      url=$2
-      cfg=$3
-      api=$4
-      db=$5
-
-      if [ ! -r "$cfg" ]; then
-        echo "$name: cannot read config (try sudo)"
-        return
+      if [ "$blocked" -gt 0 ]; then
+        if ip netns exec wg curl -s -o /dev/null --max-time 15 https://indexers.prowlarr.com/; then
+          ${lib.getExe resetIndexerStatus}
+          echo "cleared backoff on $blocked indexers"
+        else
+          echo "$blocked indexers in backoff, wg namespace still can't reach out; leaving them"
+        fi
       fi
 
-      key=$(${grep} -oP '(?<=<ApiKey>)[^<]+' "$cfg")
+      health() {
+        key=$(grep -oP '(?<=<ApiKey>)[^<]+' "$2") || return 0
+        curl -sf --max-time 10 -X POST \
+          -H @- <<<"X-Api-Key: $key" -H "Content-Type: application/json" \
+          -d '{"name":"CheckHealth"}' "$1/command" >/dev/null || true
+      }
 
-      echo "== $name =="
-      ${curl} -sf --max-time 10 -H @- <<<"X-Api-Key: $key" "$url/$api/indexer" \
-        | ${jq} -r '.[] | "  \(.id) \(.name)  enabled=\(.enable // "-")  rss=\(.enableRss // "-") auto=\(.enableAutomaticSearch // "-") interactive=\(.enableInteractiveSearch // "-")"' \
-        || echo "  unreachable"
-      ${sqlite} -readonly "$db" \
-        "select '  BACKOFF id=' || ProviderId || ' till=' || DisabledTill || ' level=' || EscalationLevel from IndexerStatus where datetime(DisabledTill) > datetime('now');" \
-        | ${grep} . || echo "  no backoff"
-      echo
-    }
+      health ${prowlarrUrl}/api/v1 ${prowlarrData}/config.xml
+      health ${sonarrUrl}/api/v3 ${sonarrData}/config.xml
+      health ${radarrUrl}/api/v3 ${radarrData}/config.xml
+    '';
+  };
 
-    report prowlarr ${prowlarrUrl} ${prowlarrData}/config.xml api/v1 ${prowlarrDb}
-    report sonarr ${sonarrUrl} ${sonarrData}/config.xml api/v3 ${sonarrDb}
-    report radarr ${radarrUrl} ${radarrData}/config.xml api/v3 ${radarrDb}
-  '';
+  backlogSearch = pkgs.writeShellApplication {
+    name = "arr-backlog-search";
+    runtimeInputs = with pkgs; [
+      curl
+      gnugrep
+      jq
+    ];
+    text = ''
+      search() {
+        app=$1
+        url=$2
+        cfg=$3
+        cmd=$4
+        field=$5
+
+        [ -f "$cfg" ] || return 0
+        key=$(grep -oP '(?<=<ApiKey>)[^<]+' "$cfg") || return 0
+
+        ids=$(curl -sf --max-time 60 -H @- <<<"X-Api-Key: $key" \
+          "$url/api/v3/wanted/missing?pageSize=${toString batchSize}&sortDirection=descending&monitored=true" \
+          | jq -c '[(.records // [])[].id]') || return 0
+
+        [ -n "$ids" ] && [ "$ids" != "[]" ] || return 0
+
+        curl -sf --max-time 60 -X POST \
+          -H @- <<<"X-Api-Key: $key" -H "Content-Type: application/json" \
+          -d "{\"name\":\"$cmd\",\"$field\":$ids}" \
+          "$url/api/v3/command" >/dev/null || return 0
+
+        echo "$app: dispatched search for $(jq length <<<"$ids") items"
+      }
+
+      search sonarr ${sonarrUrl} ${sonarrData}/config.xml EpisodeSearch episodeIds
+      search radarr ${radarrUrl} ${radarrData}/config.xml MoviesSearch movieIds
+    '';
+  };
+
+  arrStatus = pkgs.writeShellApplication {
+    name = "arr-status";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+      gnugrep
+      jq
+      sqlite
+      util-linux
+    ];
+    text = ''
+      [ "$(id -u)" -eq 0 ] || exec /run/wrappers/bin/sudo "$0" "$@"
+
+      report() {
+        name=$1
+        url=$2
+        cfg=$3
+        api=$4
+        db=$5
+
+        if [ ! -r "$cfg" ]; then
+          echo "$name: cannot read config (try sudo)"
+          return 0
+        fi
+
+        key=$(grep -oP '(?<=<ApiKey>)[^<]+' "$cfg") || {
+          echo "$name: no API key in $cfg"
+          return 0
+        }
+
+        echo "== $name =="
+        curl -sf --max-time 10 -H @- <<<"X-Api-Key: $key" "$url/$api/indexer" \
+          | jq -r '.[] | "  \(.id) \(.name)  enabled=\(.enable // "-")  rss=\(.enableRss // "-") auto=\(.enableAutomaticSearch // "-") interactive=\(.enableInteractiveSearch // "-")"' \
+          || echo "  unreachable"
+
+        if [ -f "$db" ]; then
+          uid=$(stat -c %u "$db")
+          gid=$(stat -c %g "$db")
+          if out=$(setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+            sqlite3 -cmd '.timeout 5000' -readonly "$db" \
+            "select '  BACKOFF id=' || ProviderId || ' till=' || DisabledTill || ' level=' || EscalationLevel from IndexerStatus where datetime(DisabledTill) > datetime('now');"); then
+            if [ -n "$out" ]; then
+              printf '%s\n' "$out"
+            else
+              echo "  no backoff"
+            fi
+          else
+            echo "  db unreadable"
+          fi
+        else
+          echo "  no database"
+        fi
+        echo
+      }
+
+      report prowlarr ${prowlarrUrl} ${prowlarrData}/config.xml api/v1 ${prowlarrDb}
+      report sonarr ${sonarrUrl} ${sonarrData}/config.xml api/v3 ${sonarrDb}
+      report radarr ${radarrUrl} ${radarrData}/config.xml api/v3 ${radarrDb}
+    '';
+  };
 in
 {
   systemd.services.arr-reset-indexer-status = {
@@ -166,7 +223,7 @@ in
     serviceConfig = sandbox // {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${resetIndexerStatus}";
+      ExecStart = "${lib.getExe resetIndexerStatus}";
     };
   };
 
@@ -178,9 +235,10 @@ in
     ];
     serviceConfig = sandbox // {
       Type = "oneshot";
-      ExecStart = "${backlogSearch}";
-      # read-only: it only talks to the APIs
+      ExecStart = "${lib.getExe backlogSearch}";
+      # read-only: only reads config.xml and talks to the APIs
       ReadWritePaths = [ ];
+      CapabilityBoundingSet = [ "CAP_DAC_READ_SEARCH" ];
     };
   };
 
@@ -198,7 +256,7 @@ in
     after = [ "wg-resolv-options.service" ];
     serviceConfig = netnsSandbox // {
       Type = "oneshot";
-      ExecStart = "${recoverIndexers}";
+      ExecStart = "${lib.getExe recoverIndexers}";
     };
   };
 

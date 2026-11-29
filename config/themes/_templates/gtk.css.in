@@ -133,7 +133,7 @@ notebook > header {
    hover and the rename box keep the theme's look. */
 .nemo-window,
 .nemo-window.background {
-  background-color: alpha(${background}, 0.78);
+  background-color: alpha(${background}, ${glass_window});
   background-image: none;
 }
 .nemo-window .nemo-window-pane,

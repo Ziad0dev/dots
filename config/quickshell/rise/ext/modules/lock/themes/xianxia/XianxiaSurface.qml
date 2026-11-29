@@ -420,6 +420,7 @@ Item {
                         : c.capsLock ? "Caps Lock is on. Incantations are case-sensitive"
                         : c.lastLife ? "One incense stick remains. Another failure means " + Math.round(c.unlockTime / 60) + " minutes of seclusion"
                         : ""
+                    textFormat: Text.PlainText
                     font.family: Xian.serif
                     font.pixelSize: 14 * xian.sc
                     color: Xian.cinnabar

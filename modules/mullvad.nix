@@ -1,5 +1,36 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
+let
+  mullvadResolved = pkgs.writeShellApplication {
+    name = "mullvad-resolved";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+    ];
+    text = ''
+      iface=''${1:?usage: mullvad-resolved IFACE}
+      if [[ ! "$iface" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "mullvad-resolved: refusing invalid interface name: $iface" >&2
+        exit 2
+      fi
+      # resolved learns about the link a moment after udev does
+      found=0
+      for _ in $(seq 50); do
+        if resolvectl status -- "$iface" >/dev/null 2>&1; then
+          found=1
+          break
+        fi
+        sleep 0.2
+      done
+      if [ "$found" -ne 1 ]; then
+        echo "mullvad-resolved: interface $iface did not appear in resolved" >&2
+        exit 1
+      fi
+      resolvectl dnsovertls -- "$iface" no
+      resolvectl dnssec -- "$iface" allow-downgrade
+    '';
+  };
+in
 {
 
   services.mullvad-vpn = {
@@ -38,22 +69,13 @@
 
   systemd.services."mullvad-resolved@" = {
     description = "Relax resolved DoT/DNSSEC on the Mullvad tunnel %i";
-    path = [ pkgs.coreutils ];
-    serviceConfig = {
+    after = [ "systemd-resolved.service" ];
+    serviceConfig = import ../lib/hardening.nix // {
       Type = "oneshot";
-      ExecStart =
-        pkgs.writeShellScript "mullvad-resolved" ''
-          iface=$1
-          resolvectl=${pkgs.systemd}/bin/resolvectl
-          # resolved learns about the link a moment after udev does
-          for _ in $(seq 50); do
-            $resolvectl status "$iface" >/dev/null 2>&1 && break
-            sleep 0.2
-          done
-          $resolvectl dnsovertls "$iface" no
-          $resolvectl dnssec "$iface" allow-downgrade
-        ''
-        + " %i";
+      ProtectSystem = "strict";
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      IPAddressDeny = "any";
+      ExecStart = "${lib.getExe mullvadResolved} %i";
     };
   };
 

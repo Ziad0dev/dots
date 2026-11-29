@@ -73,7 +73,8 @@ in
     (lib.mkIf cfg.enable {
       sops = {
         defaultSopsFile = cfg.file;
-        age.keyFile = cfg.keyFile;
+        # sops-nix activates before impermanence bind-mounts files from /persist
+        age.keyFile = if config.dots.impermanence.enable then "/persist${cfg.keyFile}" else cfg.keyFile;
         # only the age key above; no host SSH keys exist on these machines
         age.sshKeyPaths = [ ];
         gnupg.sshKeyPaths = [ ];

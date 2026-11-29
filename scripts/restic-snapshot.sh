@@ -2,7 +2,13 @@
 set -euo pipefail
 
 staging=${1:?usage: dots-restic-snapshot STAGING_DIR}
+staging="${staging%/}"
+if [ -z "$staging" ] || [ "$staging" = "/" ]; then
+  echo "dots-restic-snapshot: refusing unsafe staging dir" >&2
+  exit 2
+fi
 work="${staging}.new"
+old="${staging}.old"
 units=(
   sonarr.service
   radarr.service
@@ -31,6 +37,10 @@ restart_services() {
 
 cleanup() {
   rm -rf -- "$work"
+  # Restore the previous staging tree if the swap failed mid-way.
+  if [ ! -e "$staging" ] && [ -e "$old" ]; then
+    mv -- "$old" "$staging" || true
+  fi
   restart_services
 }
 
@@ -43,11 +53,17 @@ done
 # Restic must never read a partial copy. Any stop/copy failure reaches this
 # trap, which restores only the services that were active before preparation.
 trap cleanup EXIT
-systemctl stop "${units[@]}"
+if ((${#active[@]})); then
+  systemctl stop "${active[@]}"
+fi
 
 rm -rf -- "$work"
 install -d -m 0700 "$work"
 for source in "${sources[@]}"; do
+  if [ ! -d "/var/lib/$source" ]; then
+    echo "dots-restic-snapshot: skipping missing /var/lib/$source" >&2
+    continue
+  fi
   destination="$work/${source##*/}"
   excludes=(
     --exclude='MediaCover/'
@@ -77,9 +93,14 @@ for source in "${sources[@]}"; do
 done
 
 # Replace the previous staging tree only after every source copied cleanly.
-rm -rf -- "$staging"
+rm -rf -- "$old"
+if [ -e "$staging" ]; then
+  mv -- "$staging" "$old"
+fi
 mv -- "$work" "$staging"
+rm -rf -- "$old"
 
+# Clear the trap before restarting so restart_services never runs twice.
+trap - EXIT
 # The upload, prune, and integrity check run after services are back online.
 restart_services
-trap - EXIT

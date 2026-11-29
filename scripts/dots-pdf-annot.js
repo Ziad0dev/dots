@@ -38,10 +38,22 @@ var COLORS = {
 
 function color(spec) {
   if (!spec) return COLORS.yellow;
-  if (COLORS[spec]) return COLORS[spec];
+  if (Object.prototype.hasOwnProperty.call(COLORS, spec)) return COLORS[spec];
   var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(spec);
   if (!m) throw new Error("unknown color: " + spec);
   return [parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255];
+}
+
+function num(v, name) {
+  var n = Number(v);
+  if (v === undefined || v === "" || !isFinite(n)) throw new Error("bad " + name + ": " + v);
+  return n;
+}
+
+function posNum(v, name) {
+  var n = num(v, name);
+  if (!(n > 0)) throw new Error(name + " must be > 0: " + v);
+  return n;
 }
 
 // "all" | "3" | "2-5" | "1,3,5-7" | "2-z"  ->  sorted 0-based page indexes
@@ -68,7 +80,7 @@ function pageOf(doc, n) {
 // bottom-left user space -> mupdf page space (top-left origin)
 function flipY(page, y) {
   var b = page.getBounds();
-  return b[3] - b[1] - Number(y);
+  return b[3] - b[1] - num(y, "y");
 }
 
 function open(inc) {
@@ -136,9 +148,10 @@ if (mode === "find") {
   finish(doc, true);
   print(n + " annotation(s)");
 } else if (mode === "note") {
+  if (args.length < 4) throw new Error("note requires: page x y text");
   doc = open(true);
   var p = pageOf(doc, args[0]);
-  var nx = Number(args[1]);
+  var nx = num(args[1], "x");
   var ny = flipY(p, args[2]);
   var note = p.createAnnotation("Text");
   note.setRect([nx, ny - 20, nx + 20, ny]);
@@ -148,11 +161,12 @@ if (mode === "find") {
   finish(doc, true);
   print("note added");
 } else if (mode === "freetext") {
+  if (args.length < 5) throw new Error("freetext requires: page x y size text");
   doc = open(true);
   var fp = pageOf(doc, args[0]);
-  var fx = Number(args[1]);
+  var fx = num(args[1], "x");
   var fy = flipY(fp, args[2]);
-  var size = Number(args[3]);
+  var size = posNum(args[3], "size");
   var text = args.slice(4).join(" ");
   var lines = text.split("\n");
   var longest = lines.reduce(function (m, l) { return Math.max(m, l.length); }, 1);
@@ -165,13 +179,16 @@ if (mode === "find") {
   finish(doc, true);
   print("text added");
 } else if (mode === "stamp") {
+  if (args.length < 5) throw new Error("stamp requires: page x y width image");
   doc = open(true);
   var sp = pageOf(doc, args[0]);
-  var sx = Number(args[1]);
+  var sx = num(args[1], "x");
   var sy = flipY(sp, args[2]);
-  var width = Number(args[3]);
+  var width = posNum(args[3], "width");
   var img = new Image(args[4]);
-  var height = (width * img.getHeight()) / img.getWidth();
+  var imgW = img.getWidth();
+  if (!(imgW > 0)) throw new Error("invalid image width: " + args[4]);
+  var height = (width * img.getHeight()) / imgW;
   var st = sp.createAnnotation("Stamp");
   st.setRect([sx, sy - height, sx + width, sy]);
   st.setStampImage(img);
@@ -208,10 +225,11 @@ if (mode === "find") {
   finish(doc, false);
   print(n + " region(s) redacted");
 } else if (mode === "redact-box") {
+  if (args.length < 2 || !args[1]) throw new Error("box must be x1,y1,x2,y2");
   doc = open(false);
   var bp = pageOf(doc, args[0]);
   var c = args[1].split(",").map(Number);
-  if (c.length !== 4 || c.some(isNaN)) throw new Error("box must be x1,y1,x2,y2");
+  if (c.length !== 4 || c.some(function (v) { return !isFinite(v); })) throw new Error("box must be x1,y1,x2,y2");
   var top = flipY(bp, c[3]);
   var bottom = flipY(bp, c[1]);
   var rb = bp.createAnnotation("Redact");

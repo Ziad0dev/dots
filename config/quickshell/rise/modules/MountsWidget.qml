@@ -74,12 +74,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText }
 
-    Process {
-        id: mountTui
-        command: ["bash", "-c",
-                  "ghostty --class=com.dots.float.md -e bash -c 'lsblk -f; echo; systemctl --failed --no-pager; exec fish'"]
-    }
-
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
@@ -90,8 +84,7 @@ Item {
         onClicked: function (e) {
             tip.hide()
             if (e.button === Qt.RightButton) { query.running = true; return }
-            mountTui.running = false
-            mountTui.running = true
+            Quickshell.execDetached(["ghostty", "--class=com.dots.float.md", "-e", "bash", "-c", "lsblk -f; echo; systemctl --failed --no-pager; exec fish"])
         }
     }
 }

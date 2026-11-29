@@ -144,6 +144,7 @@ Singleton {
     Process {
         id: loader
         running: true
+        stdinEnabled: false
         command: ["bash", Quickshell.shellDir + "/ext/scripts/find-apps.sh"]
 
         stdout: StdioCollector {
@@ -154,20 +155,20 @@ Singleton {
                     line = line.trim()
                     if (!line) continue
 
-                    const parts = line.split("|")
-
-                    if (parts.length >= 4) {
-                        // find-apps.sh emits exactly name|comment|icon|exec. The exec is
-                        // last and may itself contain "|" (sh -c 'a | b'): rejoin it
-                        // instead of letting the tail pose as extra fields.
-                        registry.registerApp(
-                            parts[0].trim(),
-                            parts[1].trim(),
-                            parts[2].trim(),
-                            parts.slice(3).join("|").trim(),
-                            "",
-                            ""
-                        )
+                    try {
+                        const obj = JSON.parse(line)
+                        if (obj && obj.name && obj.exec) {
+                            registry.registerApp(
+                                String(obj.name).trim(),
+                                String(obj.comment || "Application").trim(),
+                                String(obj.icon || "").trim(),
+                                String(obj.exec).trim(),
+                                String(obj.wmClass || "").trim(),
+                                String(obj.desktopId || "").trim()
+                            )
+                        }
+                    } catch (e) {
+                        // Ignore malformed lines from find-apps.sh
                     }
                 }
 

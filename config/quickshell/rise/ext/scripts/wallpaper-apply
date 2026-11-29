@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 # Everything a new wallpaper sets besides the picture on screen:
 #
 #     wallpaper-apply FILE
@@ -11,9 +12,10 @@
 # services/WallpaperEngine.qml runs it. (Ported from dhrruvsharma/shell; the
 # colour scheme is themectl's job here, not this script's.)
 
-file=$1
-[[ -f $file ]] || { echo "wallpaper-apply: '$file' not found" >&2; exit 1; }
-still=$("$(dirname "$0")/wallpaper-still" "$file") || { echo "wallpaper-apply: no still image for '$file'" >&2; exit 1; }
+[[ $# -ge 1 ]] || { echo "wallpaper-apply: missing file argument" >&2; exit 1; }
+file=$(realpath -- "$1")
+[[ -f "$file" ]] || { echo "wallpaper-apply: '$file' not found" >&2; exit 1; }
+still=$("$(dirname -- "$0")/wallpaper-still" "$file") || { echo "wallpaper-apply: no still image for '$file'" >&2; exit 1; }
 
-ln -sfn "$file" "$HOME/.cache/current_wallpaper_source"
-ln -sfn "$still" "$HOME/.cache/current_wallpaper"
+ln -sfn -- "$file" "$HOME/.cache/current_wallpaper_source"
+ln -sfn -- "$still" "$HOME/.cache/current_wallpaper"

@@ -377,6 +377,7 @@ Item {
                         : c.capsLock ? "caps lock is on"
                         : c.lastLife ? "one more crack and the gate closes for " + Math.round(c.unlockTime / 60) + " minutes"
                         : ""
+                    textFormat: Text.PlainText
                     font.pixelSize: 15 * sabi.sc
                     color: Wabi.shu
                 }

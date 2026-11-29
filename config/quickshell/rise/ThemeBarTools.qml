@@ -12,13 +12,6 @@ import "modules"
 ThemeTelemetry {
     id: theme
 
-    // outside text (host names, reminder text) shown in the shared tooltip,
-    // which auto-detects rich text: escape it so it stays plain
-    function plain(s) {
-        return String(s === undefined || s === null ? "" : s)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    }
-
     readonly property string barToolsStateDir:
         (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/dots"
 

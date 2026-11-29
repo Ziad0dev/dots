@@ -45,6 +45,7 @@ The boot menu keeps three generations (`configurationLimit = 3`, sized for the 2
 | `upall` | `nh os switch -u ` — bump every input, then switch |
 | `nh os switch -U chaotic` | Bump nixpkgs and the CachyOS bits together |
 | `flakeup` | `nix flake update --flake ~/dots`, no switch |
+| `tack update` | Bump `.tack/pins.lock.json` for non-flake `default.nix` builds (`tack look` previews drift) |
 
 `nixpkgs` follows `chaotic/nixpkgs`. `nix flake update nixpkgs` is therefore always a no-op — nixpkgs moves when chaotic moves.
 

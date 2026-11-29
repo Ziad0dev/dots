@@ -41,10 +41,24 @@
     # Encrypted ciphertext only; the age key stays outside the repo and store.
     file = ../../secrets/nixos.yaml;
   };
-  sops.secrets = lib.mkIf config.dots.secrets.enable {
-    restic-password.path = "/etc/restic/password";
-    soulseek-password.owner = username;
-  };
+  sops.secrets =
+    let
+      hasSecret =
+        k:
+        config.dots.secrets.enable
+        && lib.hasInfix "\n${k}:" ("\n" + builtins.readFile config.dots.secrets.file);
+      hasRcloneOAuth = hasSecret "rclone-gdrive-client-id" && hasSecret "rclone-gdrive-client-secret";
+    in
+    lib.mkIf config.dots.secrets.enable (
+      {
+        restic-password.path = "/etc/restic/password";
+        soulseek-password.owner = username;
+      }
+      // lib.optionalAttrs hasRcloneOAuth {
+        rclone-gdrive-client-id.owner = username;
+        rclone-gdrive-client-secret.owner = username;
+      }
+    );
 
   dots.recording.monitor = "DP-1";
   dots.sddm.theme = "demon";
@@ -142,7 +156,7 @@
 
   security.polkit.extraConfig = ''
     polkit.addRule(function(action, subject) {
-      if (subject.local && subject.active &&
+      if (subject.local && subject.active && subject.isInGroup("wheel") &&
           (action.id == "org.freedesktop.udisks2.filesystem-mount" ||
            action.id == "org.freedesktop.udisks2.filesystem-unmount-others" ||
            action.id == "org.freedesktop.udisks2.eject-media" ||
@@ -222,6 +236,7 @@
 
   programs.agents.enable = true;
   programs.agents.pi.enable = true;
+  programs.agents.antigravity.enable = true;
 
   nixpkgs.overlays = import ../../lib/overlays.nix { inherit inputs; };
   nixpkgs.config.allowUnfree = true;
@@ -324,11 +339,35 @@
 
   programs.git.enable = true;
   programs.dconf.enable = true;
-  home-manager.users.${username} = { lib, ... }: {
-    home.activation.createUserDataDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      $DRY_RUN_CMD mkdir -p "$HOME/Games" "$HOME/Pictures/wallpapers"
-    '';
-  };
+  home-manager.users.${username} =
+    { lib, ... }:
+    {
+      home.activation.createUserDataDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        $DRY_RUN_CMD mkdir -p "$HOME/Games" "$HOME/Pictures/wallpapers"
+      '';
+
+      # keygrips pam-gnupg unlocks at login (modules/secrets.nix): the key behind
+      # ~/.password-store, signing + encryption subkey (gpg -K --with-keygrip)
+      xdg.configFile."pam-gnupg".text = ''
+        7BFB01517BE646B32D48809CF89185090C0758FF
+        48756139F39069A57E5F22BA9B1B35A89B46B7B9
+      '';
+
+      services.udiskie.settings.device_config = [
+        {
+          id_uuid = "6087-5FAB";
+          ignore = true;
+        }
+        {
+          id_uuid = "2A0B-58D1";
+          ignore = true;
+        }
+        {
+          id_uuid = "323cb5ac-cf65-4c5a-8276-f7eebe12cda9";
+          ignore = true;
+        }
+      ];
+    };
 
   system.stateVersion = "24.05";
 }

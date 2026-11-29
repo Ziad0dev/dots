@@ -8,6 +8,9 @@ import qs.ext.services as Services
 // whatever Text gives you. Set font.family to opt out.
 Text {
     color: Colors.on_surface
+    // Treat external/dynamic strings as plain text by default so HTML-like
+    // content (window titles, Bluetooth names, MPRIS tags) can't inject markup.
+    textFormat: Text.PlainText
     // rise: in the grimoire look (no desktop theme), headings (19px and up)
     // are blackletter. The size is read once: reading it inside the family's
     // binding is a binding loop (both live in `font`).

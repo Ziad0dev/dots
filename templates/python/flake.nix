@@ -36,38 +36,41 @@
           );
         in
         {
-          default = pkgs.mkShell {
-            packages = [
-              python
-              pkgs.ruff
-              pkgs.pyright
-              pkgs.uv
-            ];
+          default = pkgs.mkShell (
+            {
+              packages = [
+                python
+                pkgs.ruff
+                pkgs.pyright
+                pkgs.uv
+              ];
 
-            env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
-              pkgs.stdenv.cc.cc.lib
-              pkgs.zlib
-              pkgs.openssl
+              shellHook = ''
+                # Auto-provision .envrc so `direnv allow` is the only step.
+                if [ ! -f .envrc ]; then
+                  echo "use flake" > .envrc
+                  echo "created .envrc — run: direnv allow"
+                fi
 
-            ];
+                # Venv layered on the nix python, for tier-2 packages only.
+                # Delete this block (and pkgs.uv above) if tier 1 covers you.
+                if [ ! -x .venv/bin/python ]; then
+                  rm -rf .venv
+                  ${pkgs.uv}/bin/uv venv --python ${python}/bin/python .venv >/dev/null
+                fi
+                source .venv/bin/activate
 
-            shellHook = ''
-              # Auto-provision .envrc so `direnv allow` is the only step.
-              if [ ! -f .envrc ]; then
-                echo "use flake" > .envrc
-                echo "created .envrc — run: direnv allow"
-              fi
-
-              # Venv layered on the nix python, for tier-2 packages only.
-              # Delete this block (and pkgs.uv above) if tier 1 covers you.
-              if [ ! -d .venv ]; then
-                ${pkgs.uv}/bin/uv venv --python ${python}/bin/python .venv >/dev/null
-              fi
-              source .venv/bin/activate
-
-              echo "python $(python --version | cut -d' ' -f2) | $(ruff --version) | venv: .venv"
-            '';
-          };
+                echo "python $(python --version | cut -d' ' -f2) | $(ruff --version) | venv: .venv"
+              '';
+            }
+            // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+              env.LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+                pkgs.stdenv.cc.cc.lib
+                pkgs.zlib
+                pkgs.openssl
+              ];
+            }
+          );
         }
       );
     };

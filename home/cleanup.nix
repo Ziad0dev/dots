@@ -12,6 +12,8 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Unit.Description = "Remove unused user flatpak runtimes";
     Service = {
       Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
       ExecStart = "${pkgs.flatpak}/bin/flatpak uninstall --user --unused -y --noninteractive";
     };
   };

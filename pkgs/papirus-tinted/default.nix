@@ -26,23 +26,25 @@ runCommand "papirus-tinted"
     };
   }
   ''
+    mkdir -p "$out/share/icons"
+
     # Papirus' default folder colour is blue: folder.svg -> folder-blue.svg,
     # user-home.svg -> user-blue-home.svg, …
     tint() {
       local variant=$1 color=$2 base=Papirus-$1 name=Papirus-$1-$2
       local src=${papirus}/$base dst=$out/share/icons/$name dirs= scaled= d f t new real
-      for d in $(sed -n 's/^\(Scaled\)\?Directories=//p' $src/index.theme | tr , '\n' | grep '/places$'); do
-        real=$(readlink -f $src/$d)
+      for d in $(sed -n 's/^\(Scaled\)\?Directories=//p' "$src/index.theme" | tr , '\n' | grep '/places$'); do
+        real=$(readlink -f "$src/$d")
         [ -d "$real" ] || continue
-        mkdir -p $dst/$d
-        for f in $real/*; do
+        mkdir -p "$dst/$d"
+        for f in "$real"/*; do
           [ -L "$f" ] || continue
           t=$(readlink "$f")
           case $t in */*) continue ;; *-blue*) ;; *) continue ;; esac
           new=''${t/-blue/-$color}
           [ -e "$real/$new" ] && ln -s "$real/$new" "$dst/$d/''${f##*/}"
         done
-        rmdir $dst/$d 2>/dev/null && continue
+        rmdir "$dst/$d" 2>/dev/null && continue
         case $d in *@2x/*) scaled=$scaled,$d ;; *) dirs=$dirs,$d ;; esac
       done
       [ -n "$dirs$scaled" ] || { echo "no folders tinted for $name" >&2; exit 1; }
@@ -57,8 +59,8 @@ runCommand "papirus-tinted"
         awk -v want="$dirs$scaled," '
           /^\[/ { d = substr($0, 2, length($0) - 2); keep = index(want, "," d ",") > 0 }
           keep
-        ' $src/index.theme
-      } > $dst/index.theme
+        ' "$src/index.theme"
+      } > "$dst/index.theme"
     }
 
     ${lib.concatMapStrings one tints}

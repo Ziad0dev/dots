@@ -6,6 +6,14 @@
 }:
 let
   script = "${config.xdg.configHome}/quickshell/rise/scripts/github-inbox";
+
+  refresh = pkgs.writeShellApplication {
+    name = "dots-github-inbox";
+    text = ''
+      # stderr (gh/API errors) goes to journalctl --user -u dots-github-inbox
+      ${pkgs.bash}/bin/bash ${lib.escapeShellArg script} >/dev/null || true
+    '';
+  };
 in
 {
   home.packages = with pkgs; [
@@ -14,10 +22,13 @@ in
   ];
 
   systemd.user.services.dots-github-inbox = {
-    Unit.Description = "Refresh the GitHub inbox cache read by the Quickshell bar";
+    Unit = {
+      Description = "Refresh the GitHub inbox cache read by the Quickshell bar";
+      ConditionPathExists = script;
+    };
     Service = {
       Type = "oneshot";
-      ExecStart = "${pkgs.bash}/bin/bash -c '[ -x ${script} ] && ${script} >/dev/null 2>&1 || true'";
+      ExecStart = "${refresh}/bin/dots-github-inbox";
       Environment = [
         "PATH=${
           lib.concatStringsSep ":" [

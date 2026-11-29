@@ -4,6 +4,7 @@ let
   baseOpts = [
     "nofail"
     "x-systemd.automount"
+    "x-systemd.device-timeout=5s"
     "x-systemd.idle-timeout=600"
     "X-mount.mkdir"
   ];
@@ -34,6 +35,7 @@ in
       "nofail"
       "noatime"
       "x-systemd.automount"
+      "x-systemd.device-timeout=5s"
       "x-systemd.idle-timeout=600"
       "X-mount.mkdir"
       "x-gvfs-show"

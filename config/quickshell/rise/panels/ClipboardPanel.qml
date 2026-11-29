@@ -90,9 +90,8 @@ PanelWindow {
     // a picked emoji / kaomoji goes on the clipboard as it is
     function copyText(it) {
         if (!it) return
-        actionProc.command = ["wl-copy", "--", it.text]
-        actionProc.running = false
-        actionProc.running = true
+        // execDetached so closing this lazily-loaded panel doesn't kill wl-copy
+        Quickshell.execDetached(["wl-copy", "--", it.text])
         close()
     }
     onShownChanged: sel = Math.min(sel, Math.max(0, shown.length - 1))
@@ -115,11 +114,13 @@ PanelWindow {
             var line = lines[i]
             var tab = line.indexOf("\t")
             if (tab <= 0) continue
+            var id = line.slice(0, tab)
+            if (!/^\d+$/.test(id)) continue
             var preview = line.slice(tab + 1)
             var m = preview.match(imageRe)
             out.push({
                 line: line,
-                id: line.slice(0, tab),
+                id: id,
                 text: m ? "image · " + m[1] + " · " + m[2] : preview,
                 image: m !== null,
                 ext: m ? (m[1] === "jpg" ? "jpeg" : m[1]) : ""
@@ -132,18 +133,14 @@ PanelWindow {
 
     function copy(it) {
         if (!it) return
-        actionProc.command = ["bash", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "_", it.line]
-        actionProc.running = false
-        actionProc.running = true
+        Quickshell.execDetached(["bash", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "_", it.line])
         close()
     }
 
     function remove(it) {
         if (!it) return
-        actionProc.command = ["bash", "-c", "printf '%s\\n' \"$1\" | cliphist delete; rm -f \"$2\"", "_", it.line,
-                              it.image ? thumbPath(it) : ""]
-        actionProc.running = false
-        actionProc.running = true
+        Quickshell.execDetached(["bash", "-c", "printf '%s\\n' \"$1\" | cliphist delete; [ -n \"$2\" ] && rm -f -- \"$2\"", "_", it.line,
+                                 it.image ? thumbPath(it) : ""])
         items = items.filter(function(x) { return x.id !== it.id })
     }
 
@@ -154,9 +151,7 @@ PanelWindow {
             return
         }
         confirmWipe = false
-        actionProc.command = ["bash", "-c", "cliphist wipe; rm -rf \"$1\"", "_", thumbDir]
-        actionProc.running = false
-        actionProc.running = true
+        Quickshell.execDetached(["bash", "-c", "cliphist wipe; rm -rf -- \"$1\"", "_", thumbDir])
         items = []
     }
 
@@ -185,7 +180,13 @@ PanelWindow {
         id: thumbProc
         command: ["bash", "-c",
             "dir=$1; shift; mkdir -p \"$dir\" && chmod 700 \"$dir\"; " +
-            "while [ $# -ge 3 ]; do [ -s \"$dir/$2.$3\" ] || printf '%s\\n' \"$1\" | cliphist decode > \"$dir/$2.$3\"; shift 3; done",
+            "while [ $# -ge 3 ]; do " +
+            "  out=\"$dir/$2.$3\"; " +
+            "  if [ ! -s \"$out\" ]; then " +
+            "    tmp=$(mktemp \"$dir/.thumb.XXXXXX\") || break; " +
+            "    if printf '%s\\n' \"$1\" | cliphist decode > \"$tmp\" && [ -s \"$tmp\" ]; then mv -f \"$tmp\" \"$out\"; else rm -f \"$tmp\"; fi; " +
+            "  fi; shift 3; " +
+            "done",
             "_", win.thumbDir].concat(win.thumbArgs())
         onExited: win.thumbTick++
     }
@@ -200,7 +201,6 @@ PanelWindow {
         return args
     }
 
-    Process { id: actionProc; command: ["true"] }
     Timer { id: wipeConfirmTimer; interval: 3000; onTriggered: win.confirmWipe = false }
 
     MouseArea {
@@ -395,7 +395,7 @@ PanelWindow {
                         asynchronous: true
                         cache: false
                         sourceSize.width: 192
-                        source: modelData.image ? "file://" + win.thumbPath(modelData) + "?" + win.thumbTick : ""
+                        source: modelData.image ? root.fileUrl(win.thumbPath(modelData)) + "?" + win.thumbTick : ""
                     }
                 }
 

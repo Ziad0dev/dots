@@ -878,7 +878,8 @@ Item {
         imageHeight: paper.height
     }
 
-    // Without a capture (a thumbnail), the paper prints the wallpaper.
+    // Once locked (and in thumbnails), the paper prints the wallpaper instead
+    // of keeping the pre-lock desktop screenshot visible on screen.
     Item {
         width: 0
         height: 0
@@ -888,7 +889,7 @@ Item {
             id: wallpaper
             width: paper.width
             height: paper.height
-            source: capture.ready ? "" : "file://" + Quickshell.env("HOME") + "/.cache/current_wallpaper"
+            source: "file://" + Quickshell.env("HOME") + "/.cache/current_wallpaper"
             sourceSize: Qt.size(Math.max(1, paper.width), Math.max(1, paper.height))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -899,12 +900,13 @@ Item {
     Item {
         id: photo
         readonly property real t: paper.photoIn
-        readonly property Item picture: capture.ready ? capture.image : wallpaper
+        readonly property bool useCapture: capture.ready && (intro.running || outro.running)
+        readonly property Item picture: useCapture ? capture.image : wallpaper
         x: paper.photoSlot.x * t
         y: paper.photoSlot.y * t
         width: paper.width + (paper.photoSlot.width - paper.width) * t
         height: paper.height + (paper.photoSlot.height - paper.height) * t
-        visible: capture.ready || wallpaper.status === Image.Ready
+        visible: useCapture || wallpaper.status === Image.Ready
 
         // The default shader draws `source` as it is.
         ShaderEffect {

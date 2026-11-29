@@ -4,7 +4,6 @@
 #   /var/lib/secrets/lkml-tracker.env   GITHUB_TOKEN=...
 {
   pkgs,
-  username,
   ...
 }:
 
@@ -15,6 +14,7 @@ let
   hardening = import ../lib/hardening.nix // {
     ProtectHome = true;
     ProtectSystem = "strict";
+    PrivateIPC = true;
     SystemCallFilter = [
       "@system-service"
       "~@privileged"
@@ -28,14 +28,22 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    unitConfig = {
+      StartLimitIntervalSec = 60;
+      StartLimitBurst = 5;
+    };
 
-    environment.PYTHONDONTWRITEBYTECODE = "1";
+    environment = {
+      PYTHONDONTWRITEBYTECODE = "1";
+      HOME = "/var/cache/lkml-tracker";
+      XDG_CACHE_HOME = "/var/cache/lkml-tracker";
+    };
 
     serviceConfig = hardening // {
-      ExecStart = "${pkgs.python3}/bin/python3 ${source}/tracker.py --host 127.0.0.1 --port ${toString port}";
+      ExecStart = "${pkgs.python3}/bin/python3 -I ${source}/tracker.py --host 127.0.0.1 --port ${toString port}";
       WorkingDirectory = "${source}";
-      User = username;
-      Group = "users";
+      DynamicUser = true;
+      CacheDirectory = "lkml-tracker";
       Restart = "always";
       RestartSec = 5;
       EnvironmentFile = "-/var/lib/secrets/lkml-tracker.env";

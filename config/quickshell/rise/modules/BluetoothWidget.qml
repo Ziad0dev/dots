@@ -109,11 +109,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "bluetoothVisible" }
 
-    Process { id: clickRunner; command: ["bash", "-c", root.launchBtCmd] }
-
-    Process { id: btTui; command: ["bash", "-c", "ghostty --class=com.dots.float.sm -e bluetui"] }
-
-
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -121,10 +116,11 @@ Item {
         onEntered: tip.show()
         onExited: { tip.hide() }
         onClicked: (e) => {
-            if (e.button === Qt.RightButton) { btTui.running = false; btTui.running = true; return }
             tip.hide()
-            if (e.button === Qt.RightButton) { clickRunner.running = false; clickRunner.running = true }
-            else root.popout.click("bluetoothVisible")
+            if (e.button === Qt.RightButton)
+                Quickshell.execDetached(["ghostty", "--class=com.dots.float.sm", "-e", "bluetui"])
+            else
+                root.popout.click("bluetoothVisible")
         }
     }
 }

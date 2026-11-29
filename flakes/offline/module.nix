@@ -63,32 +63,35 @@ let
       inherit (cfg.sync) downloadLimit;
       kiwix = {
         inherit (cfg.kiwix) enable;
-        inherit library books;
-        inherit (cfg.kiwix) shelf;
+        library = if cfg.kiwix.enable then library else null;
+        books = optionals cfg.kiwix.enable books;
+        shelf = if cfg.kiwix.enable then cfg.kiwix.shelf else null;
       };
       maps = {
-        inherit (cfg.maps) enable dir refreshDays;
+        inherit (cfg.maps) enable refreshDays;
+        dir = if cfg.maps.enable then cfg.maps.dir else null;
       };
       docs = {
-        inherit (cfg.docs) enable dir;
+        inherit (cfg.docs) enable;
+        dir = if cfg.docs.enable then cfg.docs.dir else null;
         files = catalog.docs // cfg.docs.extra;
       };
       apps = {
         inherit (cfg.apps)
           enable
-          dir
           abi
           fdroid
           direct
           ;
+        dir = if cfg.apps.enable then cfg.apps.dir else null;
       };
       navigation = {
         inherit (cfg.navigation)
           enable
-          dir
           regions
           languages
           ;
+        dir = if cfg.navigation.enable then cfg.navigation.dir else null;
         listen = "tcp://127.0.0.1:${toString cfg.navigation.routingPort}";
       };
       archive = {
@@ -143,6 +146,37 @@ let
   userJob = sandbox // {
     ProtectSystem = "full";
   };
+
+  # Quote an argument for systemd ExecStart= (escape quotes, backslashes and % specifiers).
+  systemdArg =
+    s:
+    ''"${
+      lib.replaceStrings
+        [
+          "\\"
+          "\""
+          "%"
+        ]
+        [
+          "\\\\"
+          "\\\""
+          "%%"
+        ]
+        s
+    }"'';
+
+  # Run rsync's receiving side as the data owner so root only reads the model
+  # stores and a symlinked destination cannot redirect root writes.
+  archiveReceiver = pkgs.writeShellApplication {
+    name = "offline-archive-receiver";
+    runtimeInputs = [ pkgs.util-linux ];
+    text = ''
+      shift
+      exec setpriv --reuid=${lib.escapeShellArg cfg.user} --regid=${lib.escapeShellArg cfg.group} --init-groups -- "$@"
+    '';
+  };
+
+  caddyBind = lib.optionalString (cfg.lan.interfaces == [ ]) "bind 127.0.0.1";
 
   # what the user may start and stop without sudo
   units = [
@@ -521,31 +555,36 @@ in
         # plain `handle` blocks only: Caddy tries them longest path first and
         # the catch-all last (handle_path sorts apart from handle)
         virtualHosts."http://:${toString cfg.hub.port}".extraConfig = ''
-          redir /maps /maps/
+          ${caddyBind}
           redir /cyberchef /cyberchef/
-          handle /library* {
-            reverse_proxy 127.0.0.1:${toString cfg.kiwix.port}
-          }
-          handle /maps/data/* {
-            uri strip_prefix /maps/data
-            root * ${cfg.maps.dir}
-            file_server
-          }
-          handle /maps/* {
-            uri strip_prefix /maps
-            root * ${offline.offline-maps-viewer}
-            file_server
-          }
+          ${lib.optionalString cfg.kiwix.enable ''
+            handle /library* {
+              reverse_proxy 127.0.0.1:${toString cfg.kiwix.port}
+            }
+          ''}
+          ${lib.optionalString cfg.maps.enable ''
+            redir /maps /maps/
+            handle /maps/data/* {
+              uri strip_prefix /maps/data
+              root * ${builtins.toJSON cfg.maps.dir}
+              file_server
+            }
+            handle /maps/* {
+              uri strip_prefix /maps
+              root * ${builtins.toJSON "${offline.offline-maps-viewer}"}
+              file_server
+            }
+          ''}
           handle /cyberchef/* {
             uri strip_prefix /cyberchef
-            root * ${pkgs.cyberchef}/share/cyberchef
+            root * ${builtins.toJSON "${pkgs.cyberchef}/share/cyberchef"}
             file_server
           }
           ${lib.optionalString cfg.docs.enable ''
             redir /docs /docs/
             handle /docs/* {
               uri strip_prefix /docs
-              root * ${cfg.docs.dir}
+              root * ${builtins.toJSON cfg.docs.dir}
               file_server browse
             }
           ''}
@@ -553,7 +592,7 @@ in
             redir /apps /apps/
             handle /apps/* {
               uri strip_prefix /apps
-              root * ${cfg.apps.dir}
+              root * ${builtins.toJSON cfg.apps.dir}
               # phones offer to install, rather than save, a file with this type
               header *.apk Content-Type application/vnd.android.package-archive
               file_server browse
@@ -574,15 +613,15 @@ in
             }
           ''}
           handle /status.json {
-            root * ${stateDir}
+            root * ${builtins.toJSON stateDir}
             file_server
           }
           handle /config.json {
-            root * ${hubConfig}
+            root * ${builtins.toJSON "${hubConfig}"}
             file_server
           }
           handle {
-            root * ${offline.offline-hub}
+            root * ${builtins.toJSON "${offline.offline-hub}"}
             file_server
           }
         '';
@@ -595,7 +634,7 @@ in
         polkit.addRule(function(action, subject) {
           var units = ${builtins.toJSON units};
           if (action.id == "org.freedesktop.systemd1.manage-units"
-              && subject.user == "${cfg.user}"
+              && subject.user == ${builtins.toJSON cfg.user}
               && units.indexOf(action.lookup("unit")) >= 0) {
             return polkit.Result.YES;
           }
@@ -685,6 +724,10 @@ in
         description = "Library tools for Open WebUI: search and read the Kiwix library";
         wantedBy = [ "multi-user.target" ];
         after = [ "kiwix-serve.service" ];
+        unitConfig = {
+          StartLimitIntervalSec = 300;
+          StartLimitBurst = 5;
+        };
         environment = {
           KIWIX_URL = "http://127.0.0.1:${toString cfg.kiwix.port}/library";
           HOST = "127.0.0.1";
@@ -730,10 +773,11 @@ in
           ExecStart = [
             "${offline.offline-sync}/bin/offline-sync archive"
           ]
-          # model stores belong to their services: copied as root, then owned by the user
+          # model stores belong to their services: root reads them, while the
+          # receiver drops to the data owner before writing the destination
           ++ lib.mapAttrsToList (
             source: destination:
-            "+${pkgs.rsync}/bin/rsync -a --delete --mkpath --chown=${cfg.user}:${cfg.group} ${source}/ ${destination}/"
+            "+${pkgs.rsync}/bin/rsync -a --delete --mkpath -e ${archiveReceiver}/bin/offline-archive-receiver --rsync-path=${pkgs.rsync}/bin/rsync ${systemdArg "${source}/"} ${systemdArg "archive:${destination}/"}"
           ) cfg.archive.models;
           TimeoutStartSec = "infinity";
         };
@@ -778,10 +822,21 @@ in
         server = {
           after = [ "network.target" ];
           wantedBy = [ "multi-user.target" ];
+          unitConfig = {
+            StartLimitIntervalSec = 300;
+            StartLimitBurst = 5;
+          };
           serviceConfig = userJob // {
             User = cfg.user;
             Group = cfg.group;
             ProtectHome = true;
+            ProtectProc = "invisible";
+            CapabilityBoundingSet = [ "" ];
+            RestrictAddressFamilies = [
+              "AF_INET"
+              "AF_INET6"
+              "AF_UNIX"
+            ];
             Restart = "on-failure";
             RestartSec = 10;
             # they answer people, unlike the background jobs
@@ -797,7 +852,13 @@ in
             RequiresMountsFor = [ cfg.navigation.dir ];
             ConditionPathExists = "${cfg.navigation.dir}/valhalla/valhalla.json";
           };
-          serviceConfig.ExecStart = "${offline.valhalla}/bin/valhalla_service ${cfg.navigation.dir}/valhalla/valhalla.json 2";
+          serviceConfig = {
+            # libzmq's ip_resolver calls getifaddrs() over AF_NETLINK at startup
+            RestrictAddressFamilies = server.serviceConfig.RestrictAddressFamilies ++ [
+              "AF_NETLINK"
+            ];
+            ExecStart = "${offline.valhalla}/bin/valhalla_service ${systemdArg "${cfg.navigation.dir}/valhalla/valhalla.json"} 2";
+          };
         };
 
         systemd.services.offline-search = lib.recursiveUpdate server {
@@ -809,7 +870,7 @@ in
           environment.JAVA_OPTS = "-Xmx1g";
           serviceConfig.ExecStart = lib.concatStringsSep " " [
             "${offline.offline-photon}/bin/offline-photon serve"
-            "-data-dir ${cfg.navigation.dir}/photon"
+            "-data-dir ${systemdArg "${cfg.navigation.dir}/photon"}"
             "-listen-ip 127.0.0.1"
             "-listen-port ${toString cfg.navigation.searchPort}"
           ];
@@ -822,7 +883,8 @@ in
     # page, which over plain HTTP only this machine's own browser is.
     (mkIf cfg.meshtastic.enable {
       services.caddy.virtualHosts."http://:${toString cfg.meshtastic.port}".extraConfig = ''
-        root * ${pkgs.meshtastic-web}
+        ${caddyBind}
+        root * ${builtins.toJSON "${pkgs.meshtastic-web}"}
         try_files {path} /index.html
         file_server
       '';

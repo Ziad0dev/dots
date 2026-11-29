@@ -136,8 +136,12 @@ def save(f, text):
     may be reading the file another is replacing."""
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, f)
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, f)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def cached(key, ttl, fn):
@@ -233,7 +237,7 @@ def cmd_new(args):
         if sys.stderr.isatty():
             print(f"\r\033[K{i}/{len(artists)} {name[:50]}", end="", file=sys.stderr)
         try:
-            groups = cached("rg:" + mbid, args.max_age * 3600, lambda: release_groups(mbid))
+            groups = cached("rg:" + mbid, args.max_age * 3600, lambda mbid=mbid: release_groups(mbid))
         except musicbrainzngs.MusicBrainzError as e:
             print(f"\n{name}: {e}", file=sys.stderr)
             continue
@@ -310,7 +314,10 @@ def recent_listens(days):
                 c[3] += 1
             if not got:
                 return list(counts.values())
-            upto = got[-1]["listened_at"]
+            nxt = got[-1]["listened_at"]
+            if nxt >= upto:
+                return list(counts.values())
+            upto = nxt
             time.sleep(0.2)
     try:
         return cached(f"recent:{user}:{days}", 6 * 3600, fetch)
@@ -329,7 +336,7 @@ def cmd_weekly(args):
         try:
             made = cached(f"createdfor:{user}", 6 * 3600, lambda: get_json(
                 LB + f"user/{urllib.parse.quote(user)}/playlists/createdfor", token))
-        except OSError as e:        # offline: an empty section, not a traceback
+        except (OSError, ValueError, KeyError) as e:  # offline: an empty section, not a traceback
             print(e, file=sys.stderr)
             made = {}
 
@@ -345,11 +352,14 @@ def cmd_weekly(args):
             try:
                 full = cached("playlist:" + mbid, 7 * 86400,
                               lambda: get_json(LB + "playlist/" + mbid, token))["playlist"]
-            except OSError as e:
+            except (OSError, ValueError, KeyError) as e:
                 print(e, file=sys.stderr)
                 full = {}
-            db = sqlite3.connect(f"file:{LIBRARY}?mode=ro", uri=True)
-            have = {(norm(a), norm(t)) for a, t in db.execute("select artist, title from items")}
+            if LIBRARY.exists():
+                db = sqlite3.connect(f"file:{LIBRARY}?mode=ro", uri=True)
+                have = {(norm(a), norm(t)) for a, t in db.execute("select artist, title from items")}
+            else:
+                have = set()
             out["title"] = full.get("title", "")
             for t in full.get("track", []):
                 ident = t.get("identifier", "")
@@ -528,9 +538,9 @@ def cmd_spotify(args):
             for r in part:
                 history[(r.get("ts"), r.get("spotify_track_uri")
                        or r.get("master_metadata_track_name"), r.get("ms_played"))] = r
-        lists += [p for part in export_json(src, r"/Playlist\d+\.json$")
+        lists += [p for part in export_json(src, r"(?:^|/)Playlist\d+\.json$")
                   for p in part.get("playlists", [])]
-        for lib in export_json(src, r"/YourLibrary\.json$"):
+        for lib in export_json(src, r"(?:^|/)YourLibrary\.json$"):
             library = lib
     if not (history or lists or library):
         sys.exit("no Streaming_History_Audio_*.json, Playlist*.json or YourLibrary.json in "
@@ -551,6 +561,8 @@ def stores(artist, album):
 def missing(limit, min_plays=0):
     """The albums the library lacks that were played at least min_plays
     times, saved, or have three liked songs; the ones that mattered most first."""
+    if not LIBRARY.exists():
+        sys.exit(f"no beets library at {LIBRARY}")
     db = sqlite3.connect(f"file:{LIBRARY}?mode=ro", uri=True)
     owned = {(norm(a), edition(b)) for a, b in db.execute(
         "select albumartist, album from albums union select artist, album from items")}
@@ -724,8 +736,11 @@ def m3u_name(name, taken):
 def write_m3u(f, title, rows):
     """True if it changed. Tauon reloads a playlist whose file changed size;
     an unchanged one is left alone, mtime and all."""
-    text = "\n".join(["#EXTM3U", f"#PLAYLIST:{title}"] + [
-        f"#EXTINF:{r[5] or -1},{r[3]} - {r[4]}\n{r[2]}" for r in rows]) + "\n"
+    def clean(s):
+        return str(s).replace("\r", " ").replace("\n", " ")
+
+    text = "\n".join(["#EXTM3U", f"#PLAYLIST:{clean(title)}"] + [
+        f"#EXTINF:{r[5] or -1},{clean(r[3])} - {clean(r[4])}\n{clean(r[2])}" for r in rows]) + "\n"
     try:
         if f.read_text(encoding="utf-8") == text:
             return False
@@ -920,7 +935,9 @@ def cmd_playlists(args):
                  "(the streaming history and/or the account data)")
     # the import hook and the daily timer can meet; two runs would make every
     # Jellyfin playlist twice
-    lock = open(Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "music-scout-playlists.lock", "w")
+    lock_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or CACHE)
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    lock = open(lock_dir / "music-scout-playlists.lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX)
     shelf = Shelf()
     out = Path(args.out) if args.out else PLAYLISTS
@@ -982,7 +999,7 @@ def cmd_foryou(args):
     # more albums owned and more plays, more say; an unplayed shelf still counts
     seeds = {m: (n, albums.get(m, 1) ** 0.5 * (0.5 + taste(n))) for m, n in artists.items()}
     # the most-played artists the library lacks are taste too
-    for key, (name, pts, _) in sorted(played.items(), key=lambda kv: -kv[1][1])[:args.seeds]:
+    for key, (name, _pts, _) in sorted(played.items(), key=lambda kv: -kv[1][1])[:args.seeds]:
         if key in names:
             continue
         try:

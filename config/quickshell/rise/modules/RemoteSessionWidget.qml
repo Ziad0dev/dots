@@ -26,7 +26,7 @@ Item {
         id: tip; root: rootMod.root; owner: rootMod
         text: "Remote login: " + root.remoteSessions.map(function (s) {
             return s.user + (s.host !== "-" ? " from " + s.host : "") + " (" + s.service + ")"
-        }).map(function (t) { return root.plain(t) }).join(", ")
+        }).join(", ")
     }
 
     MouseArea {

@@ -5,7 +5,7 @@ PREV="$STATE/mono-previous-sink"
 notify() { notify-send -a dots-mono -h string:x-canonical-private-synchronous:dots-mono "$@" || true; }
 
 sink_name() {
-    wpctl inspect @DEFAULT_AUDIO_SINK@ | sed -n '/node\.name = /{s/.*node\.name = "\(.*\)"/\1/p;q}'
+    wpctl inspect @DEFAULT_AUDIO_SINK@ | awk -F'"' '/node\.name = / && !found { print $2; found = 1 }'
 }
 
 node_id() {

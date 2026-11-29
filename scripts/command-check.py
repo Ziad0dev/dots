@@ -56,7 +56,7 @@ WRAPPERS = {
     "uwsm-app": (set(), 0),
 }
 PARTIAL = "\0"  # marks an argv element that is a literal followed by an expression
-STRING = r'"((?:[^"\\]|\\.)*)"'
+STRING = r"""(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')"""
 ARRAY = re.compile(r"(?:\bcommand\s*:\s*|\.command\s*=\s*|execDetached\s*\(\s*)\[")
 LUA_CALL = re.compile(r"\b(?:exec_cmd|util\.sh)\s*\(\s*(?:" + STRING + r"|\[\[(.*?)\]\])", re.S)
 
@@ -187,9 +187,9 @@ def array_at(src: str, start: int) -> list:
         if not e:
             continue
         if m and m.end() == len(e):
-            out.append(unescape(m.group(1)))
+            out.append(unescape(m.group(1) if m.group(1) is not None else m.group(2)))
         elif m:
-            out.append(unescape(m.group(1)) + PARTIAL)
+            out.append(unescape(m.group(1) if m.group(1) is not None else m.group(2)) + PARTIAL)
         else:
             out.append(None)
     return out
@@ -200,7 +200,12 @@ def programs(text: str, lua: bool) -> list[tuple[int, str]]:
     if lua:
         for m in LUA_CALL.finditer(text):
             line = text.count("\n", 0, m.start()) + 1
-            script = unescape(m.group(1)) if m.group(1) is not None else m.group(2)
+            if m.group(1) is not None:
+                script = unescape(m.group(1))
+            elif m.group(2) is not None:
+                script = unescape(m.group(2))
+            else:
+                script = m.group(3)
             out += [(line, w) for w in first_words(script)]
         return out
     for m in ARRAY.finditer(text):

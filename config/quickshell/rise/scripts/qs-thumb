@@ -7,29 +7,47 @@
 # here is the Q16-HDRI build (16 bytes per pixel), ~1 GB for the same file, and
 # three of those in parallel pushed the whole session into swap — so it is only
 # the fallback, memory-capped.
-set -u
-src=$1
-dst=$2
+set -uo pipefail
+src=${1:-}
+dst=${2:-}
 box=${3:-512x512}
-bw=${box%x*}
-bh=${box#*x}
+[[ -n $src && -n $dst ]] || exit 1
+[[ $box =~ ^([0-9]+)x([0-9]+)$ ]] || exit 1
+bw=${BASH_REMATCH[1]}
+bh=${BASH_REMATCH[2]}
+(( bw > 0 && bh > 0 )) || exit 1
+
+# Resolve to absolute paths so leading '-' or ImageMagick 'coder:' prefixes cannot be injected.
+src=$(realpath -e -- "$src") || exit 1
+dst_dir=$(dirname -- "$dst")
+mkdir -p -- "$dst_dir" || exit 1
+dst_dir=$(realpath -e -- "$dst_dir") || exit 1
+dst="$dst_dir/$(basename -- "$dst")"
 
 # video wallpapers: thumbnail a grabbed (cached) frame instead
 case ${src,,} in
 *.mp4 | *.webm | *.mkv | *.mov | *.m4v)
-    src=$("$(dirname "$0")/../ext/scripts/wallpaper-still" "$src") || exit 1
+    src=$("$(dirname -- "$0")/../ext/scripts/wallpaper-still" "$src") || exit 1
+    src=$(realpath -e -- "$src") || exit 1
     ;;
 esac
 
+tmp=$(mktemp "$dst_dir/.qs-thumb.XXXXXX.jpg") || exit 1
+trap 'rm -f -- "$tmp"' EXIT
+
 if command -v vipsthumbnail >/dev/null 2>&1 && command -v vipsheader >/dev/null 2>&1; then
-    w=$(vipsheader -f width "$src" 2>/dev/null || echo 0)
-    h=$(vipsheader -f height "$src" 2>/dev/null || echo 0)
-    if [ "$w" -gt 0 ] && [ "$h" -gt 0 ]; then
+    w=$(vipsheader -f width -- "$src" 2>/dev/null || echo 0)
+    h=$(vipsheader -f height -- "$src" 2>/dev/null || echo 0)
+    if [[ $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] && (( w > 0 && h > 0 )); then
         # "cover": bound the side that reaches the box last, leave the other unbounded
-        if [ $((w * bh)) -ge $((h * bw)) ]; then size=100000x$bh; else size=${bw}x100000; fi
-        vipsthumbnail "$src" --size "$size" -o "${dst}[Q=82,keep=none]" 2>/dev/null && exit 0
+        if (( w * bh >= h * bw )); then size=100000x$bh; else size=${bw}x100000; fi
+        if vipsthumbnail --size "$size" -o "${tmp}[Q=82,keep=none]" -- "$src" 2>/dev/null && [ -s "$tmp" ]; then
+            mv -f -- "$tmp" "$dst" && exit 0
+        fi
     fi
 fi
 
-exec magick -limit memory 256MiB -limit map 512MiB -define jpeg:size=$((bw * 2))x$((bh * 2)) \
-    "${src}[0]" -auto-orient -strip -thumbnail "${box}^" -quality 82 "$dst"
+magick -limit memory 256MiB -limit map 512MiB -define "jpeg:size=$((bw * 2))x$((bh * 2))" \
+    "${src}[0]" -auto-orient -strip -thumbnail "${box}^" -quality 82 "$tmp" &&
+    [ -s "$tmp" ] &&
+    mv -f -- "$tmp" "$dst"

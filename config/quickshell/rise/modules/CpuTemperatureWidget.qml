@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -67,8 +66,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "thermalVisible" }
 
-    Process { id: tempTui; command: ["bash", "-c", "ghostty --class=com.dots.float.lg -e btop"] }
-
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
@@ -78,7 +75,10 @@ Item {
         onExited: tip.hide()
         onClicked: function (e) {
             tip.hide()
-            if (e.button === Qt.RightButton) { tempTui.running = false; tempTui.running = true; return }
+            if (e.button === Qt.RightButton) {
+                Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "btop"])
+                return
+            }
             root.popout.click("thermalVisible")
         }
     }

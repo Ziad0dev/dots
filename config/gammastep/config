@@ -11,6 +11,8 @@ gamma-night=0.9
 
 location-provider=manual
 
+; Fixed 2700 K is passed on the command line (-t 2700:2700 in home/quickshell-rise.nix),
+; so coordinates aren't used for colour temperature; keep them neutral in this public repo.
 [manual]
-lat=59.3293
-lon=18.0686
+lat=0.0
+lon=0.0

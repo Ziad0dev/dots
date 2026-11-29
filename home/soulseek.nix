@@ -19,13 +19,19 @@ let
     ps.musicbrainzngs
   ]);
 
+  # User-owned lock directory: never fall back to world-writable /tmp.
+  lockDir = ''
+    lock_dir="''${XDG_RUNTIME_DIR:-${config.xdg.stateHome}/dots}"
+    mkdir -p "$lock_dir"
+  '';
+
   album-doctor = pkgs.writeShellApplication {
     name = "album-doctor";
     runtimeInputs = [
       pkgs.soulseek-rs
       pkgs.yt-dlp
     ];
-    text = ''exec ${python}/bin/python3 ${../scripts/album-doctor.py} "$@"'';
+    text = ''exec ${python}/bin/python3 -I ${../scripts/album-doctor.py} "$@"'';
   };
 
   # new releases from library artists, and similar artists (the bar's media
@@ -34,7 +40,7 @@ let
     name = "music-scout";
     text = ''
       export MUSIC_SCOUT_PLAYLISTS="''${MUSIC_SCOUT_PLAYLISTS:-${playlists}}"
-      exec ${python}/bin/python3 ${../scripts/music-scout.py} "$@"
+      exec ${python}/bin/python3 -I ${../scripts/music-scout.py} "$@"
     '';
   };
 
@@ -90,7 +96,8 @@ let
       pkgs.coreutils
     ];
     text = ''
-      lock="''${XDG_RUNTIME_DIR:-/tmp}/slsk-import.lock" # one beets run at a time
+      ${lockDir}
+      lock="$lock_dir/slsk-import.lock" # one beets run at a time
       lib="${config.xdg.dataHome}/beets/library.db"
       exec 9>"$lock"
       flock 9
@@ -101,10 +108,19 @@ let
       # files, which would mark a folder untagged and re-import a library album
       mapfile -t files < <(beet unimported | grep -v '^${config.programs.beets.settings.directory}/playlists/' |
         grep -viE '${clutter}' | grep -vE '/\.[^/]*$|~$')
-      # files grouped by folder in one pass
+      # files grouped by folder in one pass; never include the library root
+      # itself, or a stray file there would collapse the whole library into one
+      # `beet import` target
+      music_root="${config.programs.beets.settings.directory}"
       declare -A byDir=()
       for f in "''${files[@]}"; do
-        [ -n "$f" ] && byDir["''${f%/*}"]+="$f"$'\n'
+        [ -n "$f" ] || continue
+        dir="''${f%/*}"
+        if [ "$dir" = "$music_root" ]; then
+          echo "stray file at library root (skipped; move into an album folder): $f" >&2
+          continue
+        fi
+        byDir["$dir"]+="$f"$'\n'
       done
       # `beet import DIR` walks subfolders too, so a folder inside one already
       # listed is covered by it; its files are checked with the parent's
@@ -150,7 +166,7 @@ let
 
       echo "== lyrics"
       beet lyrics || true
-      ${python}/bin/python3 ${../scripts/music-lyrics.py} "$lib"
+      ${python}/bin/python3 -I ${../scripts/music-lyrics.py} "$lib"
     '';
   };
 
@@ -164,8 +180,13 @@ let
       pkgs.gnugrep
       pkgs.coreutils
       pkgs.flac
+      pkgs.util-linux
     ];
     text = ''
+      ${lockDir}
+      # one beets run at a time; also protects staging from concurrent imports
+      exec 9>"$lock_dir/slsk-import.lock"
+      flock 9
       report="$HOME/music-fill-report.txt"
 
       clean() {
@@ -182,12 +203,12 @@ let
         sleep 30
       done
       clean
-      beet import -q -g ${staging} || true
+      beet import -q -g ${staging} </dev/null || true
 
       echo "== pass 2: youtube music"
       album-doctor --go --ytmusic "$@" || true
       clean
-      beet import -q -g ${staging} || true
+      beet import -q -g ${staging} </dev/null || true
 
       music-scout playlists --quiet || true
 
@@ -214,7 +235,7 @@ let
       pkgs.libnotify
     ];
     text = ''
-      src="$1"
+      src="''${1:-}"
       [ -d "$src" ] || exit 0
       app="''${IMPORT_APP:-Nicotine+}"
       log="${config.xdg.stateHome}/slsk-import.log"
@@ -248,7 +269,8 @@ let
       }
 
       # one beets run at a time; the library is a single sqlite db
-      exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/slsk-import.lock"
+      ${lockDir}
+      exec 9>"$lock_dir/slsk-import.lock"
       flock 9
       # -g: Nicotine+ names a folder by its last path part, so two albums'
       # "Disc 1" can land in one folder; split it by the files' album tags.
@@ -307,11 +329,16 @@ let
     ];
     text = ''
       downloads="''${1:-$HOME/Downloads}"
-      exec 9>"''${XDG_RUNTIME_DIR:-/tmp}/music-buy-import.lock"
+      ${lockDir}
+      exec 9>"$lock_dir/music-buy-import.lock"
       flock -n 9 || exit 0
 
+      work=""
+      trap 'if [ -n "''${work:-}" ]; then rm -rf -- "$work"; fi' EXIT
+      mkdir -p ${staging}
+
       sleep 3   # let the browser finish renaming its partial file
-      find "$downloads" -maxdepth 1 -type f -iname '*.zip' -print0 | while IFS= read -r -d "" zip; do
+      while IFS= read -r -d "" zip; do
         # only archives that are mostly music; a game mod with a few sound
         # files, or anything else in Downloads, is left alone
         files="$(unzip -Z1 "$zip" 2>/dev/null | grep -v '/$' || true)"
@@ -331,12 +358,13 @@ let
           # bought twice, or re-downloaded: keep both, or it would import forever
           [ -e "$kept" ] && kept="$kept.$(date +%s)"
           mv -- "$zip" "$kept"
-          IMPORT_APP="Music purchases" slsk-import "$work/$name" </dev/null
+          IMPORT_APP="Music purchases" slsk-import "$work/$name" </dev/null || true
         else
           notify-send -a "Music purchases" "Couldn't unpack $name" "left in $downloads" || true
         fi
         rm -rf -- "$work"
-      done
+        work=""
+      done < <(find "$downloads" -maxdepth 1 -type f -iname '*.zip' -print0)
     '';
   };
 in
@@ -363,9 +391,12 @@ in
     Unit = {
       Description = "Import bought albums from Downloads into beets";
       RequiresMountsFor = [ "/mnt/media" ];
+      ConditionPathExists = "/mnt/media/music";
     };
     Service = {
       Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
       ExecStart = "${music-buy-import}/bin/music-buy-import";
     };
   };
@@ -376,9 +407,12 @@ in
     Unit = {
       Description = "Refresh the playlists made from the Spotify export";
       RequiresMountsFor = [ "/mnt/media" ];
+      ConditionPathExists = "/mnt/media/music";
     };
     Service = {
       Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
       ExecStart = "${music-scout}/bin/music-scout playlists --quiet";
     };
   };
@@ -534,6 +568,7 @@ in
     Unit = {
       Description = "Soulseek session shared by every soulseek-rs command";
       RequiresMountsFor = [ "/mnt/media" ];
+      ConditionPathExists = "/run/secrets/soulseek-password";
       StartLimitIntervalSec = 3600;
       StartLimitBurst = 6;
     };

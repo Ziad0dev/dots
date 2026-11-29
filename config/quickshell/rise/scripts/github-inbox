@@ -10,7 +10,7 @@ while (( $# > 0 )); do
   case "$1" in
   --mark-read)
     rm -f "$cache"
-    [[ -n ${2:-} ]] && gh api --method PATCH "notifications/threads/$2" >/dev/null 2>&1
+    [[ ${2:-} =~ ^[0-9]+$ ]] && gh api --method PATCH "notifications/threads/$2" >/dev/null 2>&1
     exit 0
     ;;
   --mentions)
@@ -32,11 +32,14 @@ done
 # planted FIFO, symlink, or oversized file from stalling or flooding us.
 read_bounded() { dd if="$1" iflag=nofollow,nonblock bs=64k count=32 status=none 2>/dev/null; }
 
-if [[ -f $cache && ! -L $cache && $(($(date +%s) - $(stat -c %Y "$cache"))) -lt 60 ]]; then
-  cached=$(read_bounded "$cache")
-  if [[ -n $cached ]] && jq -e . <<<"$cached" >/dev/null 2>&1; then
-    printf '%s\n' "$cached"
-    exit 0
+if [[ -f $cache && ! -L $cache ]]; then
+  mtime=$(stat -c %Y -- "$cache" 2>/dev/null || echo 0)
+  if [[ $mtime =~ ^[0-9]+$ ]] && (( $(date +%s) - mtime < 60 )); then
+    cached=$(read_bounded "$cache")
+    if [[ -n $cached ]] && jq -e . <<<"$cached" >/dev/null 2>&1; then
+      printf '%s\n' "$cached"
+      exit 0
+    fi
   fi
 fi
 
@@ -85,7 +88,7 @@ def item: {
 
 # Rows are click-to-open: anything whose URL is not github.com is dropped so
 # a poisoned upstream document cannot plant a phishing link.
-def ghOnly: map(select(.url | startswith("https://github.com/")));
+def ghOnly: map(select((.url // "") | startswith("https://github.com/")));
 
 # Only Issue/PR subject URLs map onto web URLs by string surgery; other
 # subject types must fall back to the repo page.
@@ -134,5 +137,7 @@ printf '%s\n' "$out"
 # Temp file + atomic rename: never open the predictable path for writing
 # (a FIFO would block, a symlink would redirect the write).
 if tmp=$(mktemp "$cache.XXXXXX" 2>/dev/null); then
-  printf '%s\n' "$out" >"$tmp" && mv -f "$tmp" "$cache" || rm -f "$tmp"
+  if ! { printf '%s\n' "$out" >"$tmp" && mv -f "$tmp" "$cache"; }; then
+    rm -f "$tmp"
+  fi
 fi

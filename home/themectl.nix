@@ -14,7 +14,6 @@ let
       with pkgs;
       [
         coreutils
-        dconf
         findutils
         gawk # kvantum_compat merges the Kvantum config
         gettext
@@ -22,14 +21,17 @@ let
         gnused
         jq
         matugen
-        procps
         util-linux # flock: one themectl writer at a time
       ]
-      # only reached through `systemctl --user` in the app reloads
-      ++ lib.optional stdenv.hostPlatform.isLinux systemd;
+      # Linux-only reload helpers (dconf/GTK, procps pkill/pgrep, systemctl --user)
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        dconf
+        procps
+        systemd
+      ];
     # live: the checkout's themes; pure: the ones in the store
     text = ''
-      DOTS_DIR="''${DOTS_DIR:-${cfg.src}}"
+      export DOTS_DIR="''${DOTS_DIR:-${cfg.src}}"
     ''
     + builtins.readFile ../scripts/themectl.sh;
   };

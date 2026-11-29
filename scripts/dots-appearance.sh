@@ -156,7 +156,7 @@ previews() {
         parent=$(sed -n 's/^Inherits=\([^,]*\).*/\1/p' "$dir/index.theme" 2>/dev/null | head -n1)
         [ -n "$parent" ] && [ -d "${dir%/*}/$parent" ] && search+=("${dir%/*}/$parent")
         found=$(find -L "${search[@]}" -type f \( -name '*.svg' -o -name '*.png' \) 2>/dev/null |
-            grep -E "/($(IFS='|'; echo "${want[*]}"))\.(svg|png)$" |
+            { grep -E "/($(IFS='|'; echo "${want[*]}"))\.(svg|png)$" || true; } |
             awk -v own="$dir/" '{ s = ($0 ~ /scalable|\/48|@2x|\/64/) ? 0 : 1; if (index($0, own) != 1) s += 2; print s "\t" $0 }' |
             sort -t$'\t' -k1,1n | cut -f2-)
         local list=()
@@ -164,7 +164,8 @@ previews() {
             f=$(grep -m1 -E "/$n\.(svg|png)$" <<<"$found" || true)
             [ -n "$f" ] && list+=("$f")
         done
-        printf '%s\n' "${list[@]}" | jq -R . | jq -sc 'map(select(. != ""))' >"$out"
+        printf '%s\n' "${list[@]}" | jq -R . | jq -sc 'map(select(. != ""))' >"$out.tmp.$$" &&
+            mv -f "$out.tmp.$$" "$out"
     fi
     cat "$out"
 }
@@ -206,9 +207,9 @@ cmd_lists() {
     # (Noto Sans Bengali, …) stay behind fontconfig's fallback
     local fonts monos
     local junk='Material|Icons|Emoji|Symbols|SignWriting|Unifont|Font Awesome|^Noto (Sans|Serif|Kufi|Naskh|Nastaliq|Rashi|Music|Znamenny|Traditional|Fangsong) (?!Mono$|Display$|CJK)'
-    fonts=$(fc-list --format '%{family[0]}\n' 2>/dev/null | grep -v '^$' | grep -vP "$junk" | sort -fu | jq -R . | jq -sc .)
+    fonts=$(fc-list --format '%{family[0]}\n' 2>/dev/null | { grep -v '^$' || true; } | { grep -vP "$junk" || true; } | sort -fu | jq -R . | jq -sc .)
     monos=$( { fc-list ':spacing=100' --format '%{family[0]}\n'; fc-list ':spacing=90' --format '%{family[0]}\n'; } 2>/dev/null |
-        grep -v '^$' | grep -vP "$junk" | sort -fu | jq -R . | jq -sc .)
+        { grep -v '^$' || true; } | { grep -vP "$junk" || true; } | sort -fu | jq -R . | jq -sc .)
     local picks='{}' k
     for k in "${!PICKS[@]}"; do
         picks=$(jq -c --arg k "$k" --arg v "${PICKS[$k]}" '.[$k] = ($v | split("|"))' <<<"$picks")
@@ -230,7 +231,7 @@ cmd_lists() {
 }
 
 # ── apply ────────────────────────────────────────────────────────────────────
-gv() { printf "'%s'" "${1//\'/\\\'}"; }   # a GVariant string
+gv() { local s=${1//\\/\\\\}; printf "'%s'" "${s//\'/\\\'}"; }   # a GVariant string
 
 # home-manager used to own these as store links; replace with a real file
 writable() { [ -L "$1" ] && rm -f "$1"; mkdir -p "$(dirname "$1")"; }
@@ -344,7 +345,7 @@ cmd_apply() {
 }
 
 cmd_set() {
-    local k=$1 v=${2:-} c
+    local k=${1:-} v=${2:-} c
     valid_key "$k"
     case $k in
     *_size) [ -z "$v" ] || [[ $v =~ ^[0-9]{1,3}$ ]] || die "$k must be a number" ;;

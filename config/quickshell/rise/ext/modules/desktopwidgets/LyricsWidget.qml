@@ -22,6 +22,7 @@ WidgetFrame {
         width: 360
         elide: Text.ElideRight
         text: root.playing ? root.media.title + (root.media.artist ? "  ·  " + root.media.artist : "") : "Nothing playing"
+        textFormat: Text.PlainText
         font.family: root.st.font
         font.pixelSize: 13
         font.weight: Font.Medium

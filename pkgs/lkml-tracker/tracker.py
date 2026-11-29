@@ -38,6 +38,8 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# python3 -I omits the script directory from sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lkml
 
 USER_AGENT = "lkml-tracker/0.2 (+https://github.com/Ziad0dev/LKML)"
@@ -62,10 +64,16 @@ TTL = {"system": 60, "kernel": 900, "channels": 600, "lkml": 1200, "kernel-prs":
        "zig": 1800, "ziggit": 900, "tinygrad": 1800}
 
 
+MAX_RESPONSE_BYTES = 16 << 20
+
+
 def get(url, headers=None):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read()
+        raw = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError(f"response from {url} exceeded {MAX_RESPONSE_BYTES} bytes")
+        return raw
 
 
 def get_json(url, headers=None):
@@ -186,12 +194,21 @@ def parse_prs(search):
 
 
 def parse_discourse(latest, base=DISCOURSE, categories=None):
-    return [{
-        "title": t["title"], "url": f"{base}/t/{t['slug']}/{t['id']}", "posts": t["posts_count"],
-        "views": t["views"], "likes": t.get("like_count", 0), "last_posted": t.get("last_posted_at") or "",
-        "created": t.get("created_at") or "", "pinned": t.get("pinned", False),
-        "category": (categories or {}).get(t.get("category_id"), ""),
-    } for t in latest["topic_list"]["topics"]]
+    rows = []
+    for t in latest["topic_list"]["topics"]:
+        tid = t.get("id")
+        if not isinstance(tid, int) or isinstance(tid, bool):
+            continue
+        slug = str(t.get("slug") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", slug):
+            slug = urllib.parse.quote(slug, safe="") or "topic"
+        rows.append({
+            "title": t["title"], "url": f"{base}/t/{slug}/{tid}", "posts": t["posts_count"],
+            "views": t["views"], "likes": t.get("like_count", 0), "last_posted": t.get("last_posted_at") or "",
+            "created": t.get("created_at") or "", "pinned": t.get("pinned", False),
+            "category": (categories or {}).get(t.get("category_id"), ""),
+        })
+    return rows
 
 
 def parse_zig_index(index):
@@ -418,6 +435,8 @@ class Sources:
 
 def make_handler(sources):
     class Handler(BaseHTTPRequestHandler):
+        timeout = 30
+
         def send(self, code, body, ctype):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
@@ -455,6 +474,7 @@ def main():
     parser.add_argument("--lkml-pages", type=int, default=3, help=f"pages of {lkml.PAGE_SIZE} lore messages to backfill at start")
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(Sources(args.lkml_list, args.lkml_pages)))
+    server.daemon_threads = True
     print(f"serving on http://{args.host}:{args.port}", file=sys.stderr)
     try:
         server.serve_forever()

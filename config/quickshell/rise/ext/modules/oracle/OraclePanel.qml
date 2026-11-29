@@ -253,7 +253,12 @@ Item {
                     selectByMouse: true
                     wrapMode: Text.Wrap
                     textFormat: msg.mine ? TextEdit.PlainText : TextEdit.MarkdownText
-                    text: msg.modelData.content || (panel.oracle.streaming && !msg.pondering ? "…" : "")
+                    // Escape raw HTML tags (e.g. <img>, <a>) before MarkdownText
+                    // so model output can't trigger remote image fetches or rich HTML.
+                    text: {
+                        const raw = msg.modelData.content || (panel.oracle.streaming && !msg.pondering ? "…" : "")
+                        return msg.mine ? raw : String(raw).replace(/<(?=\/?[a-zA-Z!])/g, "&lt;")
+                    }
                     color: msg.modelData.role === "error" ? Colors.error : Colors.on_surface
                     selectionColor: Colors.withAlpha(Colors.primary, 0.5)
                     font.family: Services.DesktopTheme.font || "Alegreya Sans"

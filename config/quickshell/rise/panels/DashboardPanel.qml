@@ -163,7 +163,7 @@ PanelWindow {
         Quickshell.execDetached(["bash", "-c", cmd])
     }
     function action(a) {
-        if (a === "lock") run("loginctl lock-session")
+        if (a === "lock") run("dots-lock")
         else if (a === "shot") run("sleep 0.4; dots-shot region")
         else if (a === "themes") { root.dashboardVisible = false; root.drawerVisible = true }
         else if (a === "power") { root.dashboardVisible = false; root.sessionVisible = true }

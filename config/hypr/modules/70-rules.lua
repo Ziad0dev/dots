@@ -24,7 +24,7 @@ hl.window_rule({
 
 hl.window_rule({
     name  = "satty",
-    match = { class = "^(com.gabm.satty)$" },
+    match = { class = "^(com\\.gabm\\.satty)$" },
     float = true,
 })
 

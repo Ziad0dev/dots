@@ -59,7 +59,13 @@ class Subject:
 
 
 def parse_subject(title):
-    m = SUBJECT_RE.match(title.strip())
+    flat = " ".join(str(title or "").split())
+    m = SUBJECT_RE.match(flat)
+    if not m:
+        return Subject(
+            is_reply=False, kind="", version=1, index=1, total=1,
+            tree="", subsystem="", summary=flat, series_key="",
+        )
     tags = (m.group("tags") or "").strip()
     rest = m.group("rest").strip()
     words = tags.split()
@@ -129,17 +135,21 @@ def parse_feed(xml_text):
         # lore wraps the plain-text mail in xhtml <pre>; flatten it back to text
         body = html.unescape("".join(content.itertext())) if content is not None else ""
         reply = e.find("thr:in-reply-to", NS)
+        link = e.find("a:link", NS)
         messages.append(Message(
             author=(e.findtext("a:author/a:name", "", NS) or "").strip(),
             email=(e.findtext("a:author/a:email", "", NS) or "").strip(),
-            title=(e.findtext("a:title", "", NS) or "").strip(),
+            title=" ".join((e.findtext("a:title", "", NS) or "").split()),
             updated=e.findtext("a:updated", "", NS),
-            url=e.find("a:link", NS).get("href") if e.find("a:link", NS) is not None else "",
+            url=(link.get("href") or "") if link is not None else "",
             msgid=e.findtext("a:id", "", NS),
             in_reply_to=reply.get("ref", "") if reply is not None else "",
             body=body,
         ))
     return messages
+
+
+MAX_FEED_BYTES = 16 << 20
 
 
 def fetch(list_name, query, pages, delay=1.0):
@@ -149,7 +159,10 @@ def fetch(list_name, query, pages, delay=1.0):
         url = f"{LORE}/{list_name}/?{params}"
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=60) as resp:
-            batch = parse_feed(resp.read())
+            raw = resp.read(MAX_FEED_BYTES + 1)
+            if len(raw) > MAX_FEED_BYTES:
+                raise ValueError(f"feed exceeded {MAX_FEED_BYTES} bytes")
+            batch = parse_feed(raw)
         print(f"fetched {url} -> {len(batch)} messages", file=sys.stderr)
         messages += batch
         if len(batch) < PAGE_SIZE:

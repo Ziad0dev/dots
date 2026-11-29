@@ -10,13 +10,19 @@ let
   watchDir = pkgs.runCommandLocal "dots-upstream-watches" { } (
     lib.concatStringsSep "\n" (
       [ ''mkdir -p "$out"'' ]
-      ++ lib.mapAttrsToList (name: w: ''
-        mkdir -p "$out/${name}"
-        cp ${pkgs.writeText "upstream-watch-${name}-description" w.description} "$out/${name}/description"
-        cp ${pkgs.writeText "upstream-watch-${name}-url" w.url} "$out/${name}/url"
-        cp ${pkgs.writeShellScript "upstream-watch-${name}-check" w.check} "$out/${name}/check"
-        chmod +x "$out/${name}/check"
-      '') cfg.watches
+      ++ lib.mapAttrsToList (
+        name: w:
+        let
+          q = lib.escapeShellArg name;
+        in
+        ''
+          mkdir -p "$out"/${q}
+          cp ${pkgs.writeText "upstream-watch-${name}-description" w.description} "$out"/${q}/description
+          cp ${pkgs.writeText "upstream-watch-${name}-url" w.url} "$out"/${q}/url
+          cp ${pkgs.writeShellScript "upstream-watch-${name}-check" w.check} "$out"/${q}/check
+          chmod +x "$out"/${q}/check
+        ''
+      ) cfg.watches
     )
   );
 

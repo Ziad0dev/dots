@@ -173,7 +173,7 @@ update() {
 
 system() {
     case "$(menu System Lock Screensaver "Session menu…")" in
-        Lock) go loginctl lock-session ;;
+        Lock) go dots-lock ;;
         Screensaver) go dots-screensaver start ;;
         "Session menu…") qs_call session toggle ;;
     esac

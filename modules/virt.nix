@@ -41,9 +41,11 @@
   ];
 
   systemd.tmpfiles.rules = [
-    "d /var/lib/libvirt/images 0771 root libvirtd -"
-    "a+ /var/lib/libvirt/images - - - - u:${username}:rwx"
-    "d /var/lib/libvirt/isos 0771 ${username} libvirtd -"
+    # Sticky bit + no world traverse; explicit ACLs grant qemu-libvirtd and kvm traverse
+    "d /var/lib/libvirt/images 1770 root libvirtd -"
+    "a+ /var/lib/libvirt/images - - - - u:${username}:rwx,u:qemu-libvirtd:x,g:kvm:x"
+    "d /var/lib/libvirt/isos 0770 ${username} libvirtd -"
+    "a+ /var/lib/libvirt/isos - - - - u:qemu-libvirtd:rx,g:kvm:x"
   ];
 
   networking.firewall.interfaces.virbr0 = {

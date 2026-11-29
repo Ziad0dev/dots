@@ -12,7 +12,7 @@ LINE = re.compile(r'^([A-Za-z0-9_]+)="?(#[0-9a-fA-F]{6})"?\s*$')
 
 def palette(path):
     out = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         m = LINE.match(line.strip())
         if m:
             out[m.group(1)] = m.group(2).lower()
@@ -43,7 +43,7 @@ def hue(hex_):
 def mix(a, b, t):
     ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
     cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
-    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb, strict=True))
 
 
 def banner(ts, base):
@@ -119,8 +119,8 @@ def main():
     if missing:
         raise SystemExit(f"theme {a.base!r} lacks {', '.join(missing)}; pick another with --base")
     a.out.mkdir(parents=True, exist_ok=True)
-    (a.out / "banner.svg").write_text(banner(ts, base))
-    (a.out / "themes.svg").write_text(gallery(ts))
+    (a.out / "banner.svg").write_text(banner(ts, base), encoding="utf-8")
+    (a.out / "themes.svg").write_text(gallery(ts), encoding="utf-8")
     print(f"{len(ts)} themes -> {a.out}/banner.svg, {a.out}/themes.svg")
 
 

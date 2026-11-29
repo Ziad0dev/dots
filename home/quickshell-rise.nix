@@ -27,7 +27,10 @@ let
   };
   vpn = pkgs.writeShellApplication {
     name = "dots-vpn";
-    runtimeInputs = [ pkgs.mullvad ];
+    runtimeInputs = [
+      pkgs.gnugrep
+      pkgs.mullvad
+    ];
     text = ''
       case "''${1:-toggle}" in
         status) mullvad status | grep -qi "^Connected" && echo on || echo off ;;
@@ -50,6 +53,7 @@ let
   reapHelpers = pkgs.writeShellApplication {
     name = "dots-quickshell-reap-helpers";
     runtimeInputs = [
+      pkgs.coreutils
       pkgs.systemd
       pkgs.procps
     ];
@@ -70,11 +74,14 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.findutils
+      pkgs.gawk
     ];
     text = ''
       D="$HOME/.cache/quickshell-img-thumbs"
+      M="$HOME/.cache/quickshell-media-thumbs"
       H="$HOME/.cache/quickshell-img-thumb-hashes.tsv"
       [ -d "$D" ] && find "$D" -type f -name '*-512.jpg' -atime +30 -delete || true
+      [ -d "$M" ] && find "$M" -type f -atime +30 -delete || true
       if [ -f "$H" ]; then
         awk -F '\t' '{ i = index($0, "\t"); k = substr($0, 1, i-1); if (!(k in seen)) o[++n] = k; seen[k] = substr($0, i+1) } END { for (j = 1; j <= n; j++) print o[j] "\t" seen[o[j]] }' "$H" > "$H.t" && mv -f "$H.t" "$H"
       fi
@@ -138,6 +145,7 @@ let
       gnugrep
       imagemagick
       jq
+      util-linux
     ];
     text = builtins.readFile ../scripts/dots-set-wallpaper.sh;
   };
@@ -160,6 +168,7 @@ let
       gnused
       libnotify
       pipewire
+      util-linux
       wl-clipboard
       wtype
     ];
@@ -206,10 +215,13 @@ let
     runtimeInputs = with pkgs; [
       coreutils
       curl
+      findutils
       fzf
       gnugrep
       ghostty
+      libnotify
       procps
+      slurp
       systemd
       wireplumber
       git
@@ -262,6 +274,47 @@ let
     ])
   );
 
+  servicePath = "${risePath}:${dotsShims}/bin:/etc/profiles/per-user/${config.home.username}/bin:${homeDir}/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin";
+
+  # Caelestia.Blobs: the SDF frame + melting panel backgrounds
+  # rise/ext: Qt5Compat.GraphicalEffects (window switcher) and
+  # QtMultimedia (video wallpapers; its ffmpeg backend is a plugin)
+  qmlImportPath = lib.concatMapStringsSep ":" (p: "${p}/${pkgs.qt6.qtbase.qtQmlPrefix}") [
+    pkgs.caelestia-blobs
+    pkgs.qt6.qt5compat
+    pkgs.qt6.qtmultimedia
+  ];
+
+  # qtimageformats: the WebP decoder (many wallpapers are WebP saved as .png)
+  qtPluginPath = lib.concatMapStringsSep ":" (p: "${p}/${pkgs.qt6.qtbase.qtPluginPrefix}") [
+    pkgs.qt6.qtmultimedia
+    pkgs.qt6.qtimageformats
+  ];
+
+  # Session lock launcher: takes the single-instance lock and exports the same
+  # PATH / QML_IMPORT_PATH / QT_PLUGIN_PATH as quickshell.service so the lock
+  # screen can load Qt5Compat, QtMultimedia and WebP wallpapers even when
+  # launched outside the bar's unit (hypridle, keybinds).
+  dotsLock = pkgs.writeShellApplication {
+    name = "dots-lock";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.util-linux
+    ];
+    text = ''
+      exec 9>"''${XDG_RUNTIME_DIR:?}/dots-lock.lock"
+      flock -n 9 || exit 0
+      export PATH=${lib.escapeShellArg servicePath}
+      export QML_IMPORT_PATH=${lib.escapeShellArg qmlImportPath}
+      export QT_PLUGIN_PATH=${lib.escapeShellArg qtPluginPath}
+      state="''${XDG_STATE_HOME:-$HOME/.local/state}/dots/shell/ext/lock-engine"
+      if [ "$(cat "$state" 2>/dev/null || true)" = classic ]; then
+        exec ${config.programs.quickshell.package}/bin/quickshell -c lock
+      fi
+      exec ${config.programs.quickshell.package}/bin/quickshell -p "$HOME/.config/quickshell/rise/ExtLock.qml"
+    '';
+  };
+
   # Quickshell takes its icon theme from QS_ICON_THEME at startup (the Qt
   # platform theme isn't loaded here), for every icon in the bar: dock, tray,
   # launcher, panels. This sets it to the current theme's icons as
@@ -291,13 +344,14 @@ in
     nightlight
     vpn
     voxtype
+    dotsLock
     pkgs.wtype
     pkgs.iw # the network pill's SSID probe
     dotsShims
     pkgs.cava
     pkgs.pulseaudio
     pkgs.wireplumber
-    pkgs.nvtopPackages.nvidia
+    pkgs.nvtopPackages.full
     pkgs.material-symbols
     pkgs.google-sans-flex # dashboard text (Caelestia-style)
     pkgs.rubik # dashboard clock
@@ -331,34 +385,19 @@ in
       # mode (the default) the bar keeps watching the previous generation's
       # store files, so QML changes, like package/env changes, show only
       # after `systemctl --user restart quickshell`.
-      X-RestartIfChanged = false;
+      X-SwitchMethod = "keep-old";
     };
     Service = {
       Environment = [
-        "PATH=${risePath}:${dotsShims}/bin:/etc/profiles/per-user/${config.home.username}/bin:${homeDir}/.nix-profile/bin:/run/wrappers/bin:/run/current-system/sw/bin"
+        "PATH=${servicePath}"
         "DOTS_SHELL_PATH=${config.xdg.configHome}/quickshell/rise"
         # theme pickers list ''${DOTS_DIR}/config/themes
         "DOTS_DIR=${config.dots.src}"
         # the checkout itself (the menu's rebuild entries); DOTS_DIR is the
         # store copy when liveConfig is off
         "DOTS_REPO=${config.dots.repoPath}"
-        # Caelestia.Blobs: the SDF frame + melting panel backgrounds
-        # rise/ext: Qt5Compat.GraphicalEffects (window switcher) and
-        # QtMultimedia (video wallpapers; its ffmpeg backend is a plugin)
-        "QML_IMPORT_PATH=${
-          lib.concatMapStringsSep ":" (p: "${p}/${pkgs.qt6.qtbase.qtQmlPrefix}") [
-            pkgs.caelestia-blobs
-            pkgs.qt6.qt5compat
-            pkgs.qt6.qtmultimedia
-          ]
-        }"
-        # qtimageformats: the WebP decoder (many wallpapers are WebP saved as .png)
-        "QT_PLUGIN_PATH=${
-          lib.concatMapStringsSep ":" (p: "${p}/${pkgs.qt6.qtbase.qtPluginPrefix}") [
-            pkgs.qt6.qtmultimedia
-            pkgs.qt6.qtimageformats
-          ]
-        }"
+        "QML_IMPORT_PATH=${qmlImportPath}"
+        "QT_PLUGIN_PATH=${qtPluginPath}"
         # video wallpapers: VA-API frames can't be exported as textures on the
         # NVIDIA driver (a warning per frame); copy them over instead
         "QT_DISABLE_HW_TEXTURES_CONVERSION=1"
@@ -386,6 +425,8 @@ in
     Unit.Description = "Prune quickshell picker thumbnail caches";
     Service = {
       Type = "oneshot";
+      Nice = 19;
+      IOSchedulingClass = "idle";
       ExecStart = "${thumbPrune}/bin/dots-thumb-prune";
     };
   };
@@ -408,6 +449,8 @@ in
       Description = "swayosd-server";
       PartOf = [ "hyprland-session.target" ];
       After = [ "hyprland-session.target" ];
+      StartLimitIntervalSec = 180;
+      StartLimitBurst = 5;
     };
     Service = {
       Environment = [ "GSK_RENDERER=ngl" ];
@@ -423,6 +466,8 @@ in
       Description = "gammastep night light";
       PartOf = [ "hyprland-session.target" ];
       After = [ "hyprland-session.target" ];
+      StartLimitIntervalSec = 180;
+      StartLimitBurst = 5;
     };
     Service = {
       ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %S/dots/indicators";

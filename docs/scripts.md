@@ -103,6 +103,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `dots-gif` | `scripts/dots-gif.sh` | `<video> [-s start] [-t seconds] [-f fps] [-w width] [-o out.gif]` |
 | `dots-wallpapers` | `scripts/dots-wallpapers.sh` | `sync [dark\|light\|all]` · `status` · `remove` |
 | `dots-timemachine` | `scripts/dots-timemachine.sh` | no args: pick a commit · `back` · `status` · `<commit>` |
+| `dots-cloud-backup` | `scripts/dots-cloud-backup.sh` (`home/cloud-backup.nix`) | `run` · `dry-run` · `status` · `set-client [client_secret.json]` — non-destructive `rclone copy` of non-sensitive media |
 
 ## Run from the repo
 
@@ -112,7 +113,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `scripts/rise-upstream.sh` | Track the upstream Rise repo the bar was vendored from: `status`, `diff [file]`, `ahead [rev]`, `pin <rev>` (the pin lives in `config/quickshell/rise/.upstream-rev`) |
 | `tests/iso-install.py` | Install the `vm` host from the ISO under QEMU and check two boots; see [Getting started](install.md#testing-in-a-vm) |
 | `config/zen/zen-theme-link.sh` | Link `config/zen/*.css`, plus the rendered `dots-palette.css` and `dots-sites.css`, into every Zen profile's `chrome/`. `SRC` (default: the directory the script is in) / `ROOT` env override source and profile root. Launch Zen once first so a profile exists |
-| `config/quickshell/rise/scripts/*` | Bar helpers: `claude-usage`, `github-inbox`, `qs-barctl`, `qs-dns`, `qs-kb-fetch`, `qs-proj`, `qs-thumb` |
+| `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `claude-usage`, `github-inbox`, `qs-barctl`, `qs-dns`, `qs-kb-fetch`, `qs-proj`, `qs-thumb` |
 
 ## Fish
 
@@ -134,6 +135,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `gpu-check` | running `llama-*` units + `ollama ps` |
 | `gpu-free` | stop every `llama-*` unit and unload Ollama's models |
 | `omp-local` | OMP with local Qwen3.5 9B via Ollama; normal `omp` keeps its configured model |
+| `omp-inkling` | OMP with local Inkling 2 Mini (`hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`) via Ollama |
 | `claude-local` | Claude Code with local Qwen3.5 9B via Ollama; normal `claude` keeps its configured model |
 
 Fish starts in vi mode and sources the themed fzf colours.

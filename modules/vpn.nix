@@ -50,19 +50,37 @@ let
     && lib.hasInfix "\n${qbtSecret}:" ("\n" + builtins.readFile config.dots.secrets.file);
   qbtConf = "${config.services.qbittorrent.profileDir}/qBittorrent/config/qBittorrent.conf";
   # runs after the module has installed qBittorrent.conf from the store
-  qbtPassword = pkgs.writeShellScript "qbittorrent-webui-password" ''
-    conf=${qbtConf}
-    tmp=$(${pkgs.coreutils}/bin/mktemp "$conf.XXXXXX")
-    LINE="WebUI\\Password_PBKDF2=$(${pkgs.coreutils}/bin/cat ${
-      config.sops.secrets.${qbtSecret}.path
-    })" \
-      ${pkgs.gawk}/bin/awk '{ print } $0 == "[Preferences]" { print ENVIRON["LINE"] }' "$conf" >"$tmp"
-    ${pkgs.coreutils}/bin/chmod 600 "$tmp"
-    ${pkgs.coreutils}/bin/mv -f "$tmp" "$conf"
-  '';
+  qbtPassword = pkgs.writeShellApplication {
+    name = "qbittorrent-webui-password";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gawk
+    ];
+    text = ''
+      conf=${lib.escapeShellArg qbtConf}
+      secret=${lib.escapeShellArg config.sops.secrets.${qbtSecret}.path}
+      [ -s "$secret" ] || { echo "qBittorrent WebUI password secret is empty" >&2; exit 1; }
+      tmp=$(mktemp "$conf.XXXXXX")
+      trap 'rm -f -- "$tmp"' EXIT
+      # Read the secret directly inside awk instead of ENVIRON so it never
+      # enters process environment, and strip any existing Password_PBKDF2 line.
+      awk -v secret="$secret" '
+        BEGIN {
+          if ((getline pw < secret) <= 0 || pw == "") exit 1
+          close(secret)
+        }
+        /^WebUI\\Password_PBKDF2=/ { next }
+        { print }
+        $0 == "[Preferences]" { print "WebUI\\Password_PBKDF2=" pw }
+      ' "$conf" >"$tmp"
+      chmod 600 "$tmp"
+      mv -f -- "$tmp" "$conf"
+      trap - EXIT
+    '';
+  };
 
-  # The Web UI skips auth for the bridge subnet, and every host process reaches
-  # the namespace from the bridge address. Only these users may connect.
+  # The Web UI skips auth only for the host bridge address, and every host
+  # process reaches the namespace from that address. Only these users may connect.
   qbtClients = [
     config.services.sonarr.user
     config.services.radarr.user
@@ -79,7 +97,6 @@ in
     before = [ "wg.service" ];
     serviceConfig = hardening // {
       Type = "oneshot";
-      RemainAfterExit = true;
       PrivateNetwork = true;
       # sed -i writes a temp file next to the target: /etc/wireguard, or the
       # sops secret under /run when the config comes from sops
@@ -93,10 +110,10 @@ in
 
   systemd.services.wg-resolv-options = {
     description = "Serialise A/AAAA lookups inside the wg namespace";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [ "wg.service" ];
+    bindsTo = [ "wg.service" ];
     unitConfig.ConditionPathExists = wgConfig;
     after = [ "wg.service" ];
-    partOf = [ "wg.service" ];
     before = [
       "prowlarr.service"
       "flaresolverr.service"
@@ -127,7 +144,7 @@ in
   # wg-up creates the namespace before ExecStartPost runs; applying it here
   # also reapplies the setting whenever wg.service recreates the namespace.
   systemd.services.wg.serviceConfig.ExecStartPost = lib.mkAfter [
-    "${pkgs.iproute2}/bin/ip netns exec wg ${pkgs.procps}/bin/sysctl -w net.ipv6.conf.all.disable_ipv6=1"
+    "${pkgs.iproute2}/bin/ip netns exec wg ${pkgs.procps}/bin/sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1"
   ];
 
   systemd.tmpfiles.rules = [
@@ -152,10 +169,11 @@ in
   };
 
   networking.firewall.extraCommands = ''
-    iptables -w -D INPUT -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT 2>/dev/null || true
-    iptables -w -I INPUT 1 -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT
-    iptables -w -D INPUT -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT 2>/dev/null || true
-    iptables -w -I INPUT 1 -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT
+    # wg-br is VPN-Confinement's bridge for the wg namespace
+    iptables -w -D INPUT -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT 2>/dev/null || true
+    iptables -w -I INPUT 1 -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT
+    iptables -w -D INPUT -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT 2>/dev/null || true
+    iptables -w -I INPUT 1 -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT
     iptables -w -D ${forwardRule} 2>/dev/null || true
     iptables -w -I ${forwardRule}
     iptables -w -N qbt-webui 2>/dev/null || iptables -w -F qbt-webui
@@ -167,8 +185,8 @@ in
     iptables -w -I ${qbtJump}
   '';
   networking.firewall.extraStopCommands = ''
-    iptables -w -D INPUT -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT 2>/dev/null || true
-    iptables -w -D INPUT -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT 2>/dev/null || true
+    iptables -w -D INPUT -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 7878 -j ACCEPT 2>/dev/null || true
+    iptables -w -D INPUT -i wg-br -s ${config.vpnNamespaces.wg.namespaceAddress} -d ${config.vpnNamespaces.wg.bridgeAddress} -p tcp --dport 8989 -j ACCEPT 2>/dev/null || true
     iptables -w -D ${forwardRule} 2>/dev/null || true
     iptables -w -D ${qbtJump} 2>/dev/null || true
     iptables -w -F qbt-webui 2>/dev/null || true
@@ -190,10 +208,10 @@ in
     serverConfig = {
       LegalNotice.Accepted = true;
       Preferences.WebUI = {
-        Address = "*";
+        Address = config.vpnNamespaces.wg.namespaceAddress;
         AuthSubnetWhitelistEnabled = true;
-        AuthSubnetWhitelist = "192.168.15.0/24";
-        LocalHostAuth = false;
+        AuthSubnetWhitelist = "${config.vpnNamespaces.wg.bridgeAddress}/32";
+        LocalHostAuth = true;
         Username = "admin";
         # Password_PBKDF2: from sops (qbtPassword above)
       };
@@ -218,7 +236,7 @@ in
     unitConfig.RequiresMountsFor = [ mediaRoot ];
     serviceConfig = netnsResolv // {
       MemoryHigh = "2G";
-      ExecStartPre = lib.mkIf qbtHasSecret (lib.mkAfter [ "${qbtPassword}" ]);
+      ExecStartPre = lib.mkIf qbtHasSecret (lib.mkAfter [ "${lib.getExe qbtPassword}" ]);
     };
   };
 
@@ -233,7 +251,11 @@ in
   };
 
   systemd.services.prowlarr = {
-    unitConfig.ConditionPathExists = wgConfig;
+    unitConfig = {
+      ConditionPathExists = wgConfig;
+      StartLimitIntervalSec = 120;
+      StartLimitBurst = 5;
+    };
     vpnConfinement = {
       enable = true;
       vpnNamespace = "wg";
@@ -242,7 +264,7 @@ in
       hardening
       // netnsResolv
       // {
-        ExecStartPre = "${waitForVpnDns}";
+        ExecStartPre = lib.getExe waitForVpnDns;
         TimeoutStartSec = 180;
         Restart = "on-failure";
         RestartSec = 10;
@@ -265,7 +287,7 @@ in
       browserHardening
       // netnsResolv
       // {
-        ExecStartPre = "${waitForVpnDns}";
+        ExecStartPre = lib.getExe waitForVpnDns;
         TimeoutStartSec = 180;
       };
   };

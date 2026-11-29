@@ -132,13 +132,13 @@ bindsym --to-code {
     $mod+r mode resize
 
     $mod+Shift+t exec themectl next
-    $mod+Ctrl+Shift+space exec sh -c 'themectl set "$(themectl list | $dots_menu --dmenu --prompt=theme:)"'
-    $mod+e exec sh -c 'f=$(ls ~/Pictures/wallpapers | $dots_menu --dmenu --prompt=wallpaper:) && themectl bg set ~/Pictures/wallpapers/"$f"'
+    $mod+Ctrl+Shift+space exec sh -c 't=$(themectl list | $dots_menu --dmenu --prompt=theme:) && [ -n "$t" ] && themectl set "$t"'
+    $mod+e exec sh -c 'f=$(find -L ~/Pictures/wallpapers -maxdepth 2 -type f | sort | $dots_menu --dmenu --prompt=wallpaper:) && [ -n "$f" ] && themectl bg set "$f"'
     $mod+Ctrl+e exec themectl bg next
     $mod+n exec dots-nightlight toggle
     $mod+v exec voxtype toggle
     $mod+period exec bemoji -n -t
-    $mod+Shift+v exec sh -c 'cliphist list | $dots_menu --dmenu | cliphist decode | wl-copy'
+    $mod+Shift+v exec sh -c 'sel=$(cliphist list | $dots_menu --dmenu) && [ -n "$sel" ] && printf "%s\n" "$sel" | cliphist decode | wl-copy'
 
     $mod+s exec flameshot gui
     $mod+Print exec sh -c 'grim - | wl-copy && notify-send Screenshot "Full screen copied to clipboard"'
@@ -146,11 +146,11 @@ bindsym --to-code {
 
     $mod+Shift+e exit
     $mod+Ctrl+r reload
-    $mod+Ctrl+l exec loginctl lock-session
-    $mod+Escape exec loginctl lock-session
+    $mod+Ctrl+l exec dots-lock
+    $mod+Escape exec dots-lock
 }
 
-bindsym Print exec sh -c 'grim -g "$(slurp)" - | satty --filename - --fullscreen --output-filename ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'
+bindsym Print exec sh -c 'geom=$(slurp) && [ -n "$geom" ] && grim -g "$geom" - | satty --filename - --fullscreen --output-filename ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'
 
 bindsym --locked {
     XF86AudioRaiseVolume exec sh -c 'pamixer -i 5 && notify-send -h int:value:$(pamixer --get-volume) Volume'
@@ -197,10 +197,8 @@ assign [app_id="^discord$"] workspace number 10
 bar {
     id main
     position top
-    output DP-1
     font pango:JetBrainsMono Nerd Font 10
     status_command exec ~/.config/sway/status.sh
-    tray_output DP-1
     workspace_min_width 24
     colors {
         background $dots_bg
@@ -214,7 +212,7 @@ bar {
 }
 
 exec sh -c 'systemctl --user unset-environment HYPRLAND_INSTANCE_SIGNATURE && dbus-update-activation-environment --systemd $session_vars && systemctl --user import-environment $session_vars && { systemctl --user stop xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr xdg-desktop-portal-hyprland || true; } && systemctl --user start sway-session.target && systemctl --user start hyprpolkitagent'
-exec swaymsg -t subscribe '["shutdown"]' && systemctl --user stop sway-session.target && systemctl --user unset-environment SWAYSOCK
+exec swaymsg -t subscribe '["shutdown"]'; systemctl --user stop sway-session.target; systemctl --user unset-environment SWAYSOCK
 exec awww-daemon
 exec autotiling-rs
 exec sh -c 'tmux has-session -t sysmon 2>/dev/null || { tmux new-session -d -s sysmon -n sysmon "btop || exec fish" && tmux split-window -v -t sysmon:sysmon "nvtop || exec fish"; } && $term --class=dev.dots.sysmon -e tmux new-session -A -s sysmon'

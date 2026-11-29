@@ -1,4 +1,10 @@
-{ pkgs, username, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  username,
+  ...
+}:
 
 let
   staging = "/var/lib/restic-backup-staging";
@@ -31,9 +37,9 @@ in
       "/home/${username}"
       # Quiesced media/download application state, prepared above.
       staging
-      # Secure Boot keys: losing them means clearing and re-enrolling in firmware
-      "/var/lib/sbctl"
-    ];
+    ]
+    # Secure Boot keys: losing them means clearing and re-enrolling in firmware
+    ++ lib.optional config.dots.secureBoot.enable config.boot.lanzaboote.pkiBundle;
 
     exclude = [
       "/home/${username}/.cache"
@@ -79,15 +85,33 @@ in
   };
 
   systemd.services.restic-backups-home = {
-    unitConfig.RequiresMountsFor = [ "/mnt/backup" ];
-    unitConfig.ConditionPathIsMountPoint = "/mnt/backup";
-    unitConfig.ConditionPathIsReadWrite = "/mnt/backup";
+    unitConfig = {
+      RequiresMountsFor = [ "/mnt/backup" ];
+      ConditionPathIsMountPoint = "/mnt/backup";
+      ConditionPathIsReadWrite = "/mnt/backup";
+      ConditionFileNotEmpty = "/etc/restic/password";
+    };
     serviceConfig = {
       Nice = 19;
       IOSchedulingClass = "idle";
-      ExecStartPre = [
-        "${pkgs.coreutils}/bin/test -s /etc/restic/password"
-      ];
+      # Runs as root to read /home and /var/lib and preserve ownership in staging,
+      # so capabilities and ProtectHome stay open; isolate the rest.
+      NoNewPrivileges = true;
+      PrivateDevices = true;
+      ProtectSystem = "full";
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectKernelLogs = true;
+      ProtectControlGroups = true;
+      ProtectClock = true;
+      ProtectHostname = true;
+      LockPersonality = true;
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      RestrictSUIDSGID = true;
+      SystemCallArchitectures = "native";
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+      IPAddressDeny = "any";
     };
   };
 

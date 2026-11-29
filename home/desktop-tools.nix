@@ -16,7 +16,7 @@ let
     name: python: runtimeInputs:
     pkgs.writeShellApplication {
       inherit name runtimeInputs;
-      text = ''exec ${python}/bin/python3 ${../scripts + "/${name}.py"} "$@"'';
+      text = ''exec ${python}/bin/python3 -I ${../scripts + "/${name}.py"} "$@"'';
     };
 
   look = script "dots-look" (
@@ -24,6 +24,7 @@ let
     [
       coreutils
       findutils
+      gawk
       gnugrep
       gnused
       fuzzel
@@ -65,11 +66,12 @@ let
   # dots-menu's: it must be the running bar's own
   screensaver = script "dots-screensaver" (with pkgs; [ coreutils ]);
 
-  appearance = script "dots-appearance" (
-    with pkgs;
-    [
+  appearance = pkgs.writeShellApplication {
+    name = "dots-appearance";
+    runtimeInputs = with pkgs; [
       coreutils
       dconf
+      diffutils
       findutils
       fontconfig
       gawk
@@ -77,8 +79,12 @@ let
       gnused
       jq
       procps
-    ]
-  );
+    ];
+    text = ''
+      export DOTS_DIR="''${DOTS_DIR:-${config.dots.src}}"
+    ''
+    + builtins.readFile ../scripts/dots-appearance.sh;
+  };
 
   songrec = script "dots-songrec" (
     with pkgs;
@@ -129,6 +135,7 @@ let
     [
       coreutils
       libnotify
+      util-linux
       wl-clipboard
       xdg-user-dirs
       yt-dlp
@@ -185,6 +192,7 @@ let
     with pkgs;
     [
       coreutils
+      gawk
       gnused
       jq
       libnotify
@@ -223,7 +231,9 @@ let
     [
       coreutils
       findutils
+      gawk
       git
+      gnugrep
     ]
   );
 
@@ -294,6 +304,8 @@ in
         Description = "Play a sound when USB devices are plugged or unplugged";
         PartOf = [ "hyprland-session.target" ];
         After = [ "hyprland-session.target" ];
+        StartLimitIntervalSec = 180;
+        StartLimitBurst = 5;
       };
       Service = {
         ExecStart = "${usbSound}/bin/dots-usb-sound watch";
@@ -316,6 +328,8 @@ in
         Description = "Record focused-app time from Hyprland";
         PartOf = [ "hyprland-session.target" ];
         After = [ "hyprland-session.target" ];
+        StartLimitIntervalSec = 180;
+        StartLimitBurst = 5;
       };
       Service = {
         ExecStart = "${screentime}/bin/dots-screentime daemon";

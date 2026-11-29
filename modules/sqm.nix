@@ -36,16 +36,18 @@ let
         start)
           # idempotent: a restart rebuilds it from scratch
           stop
+          trap stop ERR
           ip link add name "$ifb" type ifb
           ip link set "$ifb" up
           tc qdisc add dev "$iface" handle ffff: ingress
           # local sources skip the shaper (accepted here, never redirected)
           ${lib.concatMapStringsSep "\n" (net: ''
-            tc filter add dev "$iface" parent ffff: protocol ip prio 1 u32 match ip src ${net} action ok
+            tc filter add dev "$iface" parent ffff: protocol ip prio 1 u32 match ip src ${lib.escapeShellArg net} action ok
           '') cfg.lanSubnets}
           tc filter add dev "$iface" parent ffff: protocol all prio 2 matchall \
             action mirred egress redirect dev "$ifb"
           tc qdisc replace dev "$ifb" root cake bandwidth ${cfg.download} besteffort ingress
+          trap - ERR
           ;;
         stop) stop ;;
         *) echo "usage: dots-sqm start|stop" >&2; exit 2 ;;
@@ -68,7 +70,9 @@ in
       '';
     };
     lanSubnets = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (
+        lib.types.strMatching "([0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])"
+      );
       default = [
         "10.0.0.0/8"
         "172.16.0.0/12"

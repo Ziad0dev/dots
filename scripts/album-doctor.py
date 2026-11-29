@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -15,6 +18,8 @@ from pathlib import Path
 
 import musicbrainzngs
 import mutagen
+
+socket.setdefaulttimeout(30)
 
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 AUDIO = {".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".wv", ".aiff",
@@ -122,8 +127,40 @@ def open_index():
     return db
 
 
+@contextlib.contextmanager
+def library_lock():
+    base = Path(
+        os.environ.get("XDG_RUNTIME_DIR")
+        or os.environ.get("XDG_STATE_HOME")
+        or (Path.home() / ".local/state")
+    )
+    base.mkdir(parents=True, exist_ok=True)
+    lock_path = base / "slsk-import.lock"
+    with open(lock_path, "a+") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def _file_size(path):
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _write_json_atomic(path, data):
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
 def scan(root, db=None, verbose=False, skip=()):
     db = db or open_index()
+    root_path = Path(root)
     skip = {str(Path(s)) for s in skip}
     known = {r[0]: r for r in db.execute("SELECT path, mtime, size, tags FROM files")}
     out, fresh, seen = [], 0, set()
@@ -140,9 +177,13 @@ def scan(root, db=None, verbose=False, skip=()):
             except OSError:
                 continue
             row = known.get(key)
-            cached_tr = json.loads(row[3]) if row else None
+            try:
+                cached_tr = json.loads(row[3]) if row else None
+            except json.JSONDecodeError:
+                cached_tr = None
             if (
                 row
+                and cached_tr
                 and row[1] == st.st_mtime
                 and row[2] == st.st_size
                 and "length" in cached_tr
@@ -163,7 +204,7 @@ def scan(root, db=None, verbose=False, skip=()):
             tr = dict(tr, path=f)
             out.append(tr)
 
-    gone = [k for k in known if k not in seen and k.startswith(str(root))]
+    gone = [k for k in known if k not in seen and Path(k).is_relative_to(root_path)]
     for k in gone:
         db.execute("DELETE FROM files WHERE path = ?", (k,))
     db.commit()
@@ -225,10 +266,13 @@ def cached(key, fn):
     CACHE.mkdir(parents=True, exist_ok=True)
     f = CACHE / (re.sub(r"[^A-Za-z0-9]+", "_", key)[:180] + ".json")
     if f.exists():
-        return json.loads(f.read_text())
+        try:
+            return json.loads(f.read_text())
+        except (OSError, json.JSONDecodeError):
+            pass
     val = fn()
     if val is not None:
-        f.write_text(json.dumps(val))
+        _write_json_atomic(f, val)
     return val
 
 
@@ -327,15 +371,20 @@ def diagnose(info, use_mb, max_expected=40):
 _last_search = [0.0]
 
 
-def slsk(args, check=False):
+def slsk(args, check=False, timeout=120):
     if args and args[0] == "search":
         wait = _last_search[0] + SEARCH_GAP - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         _last_search[0] = time.monotonic()
-    return subprocess.run(
-        ["soulseek-rs", *args], capture_output=True, text=True, check=check
-    )
+    try:
+        return subprocess.run(
+            ["soulseek-rs", *args], capture_output=True, text=True, check=check, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        if check:
+            raise
+        return subprocess.CompletedProcess(["soulseek-rs", *args], 124, "", "timeout")
 
 
 def require_daemon():
@@ -357,11 +406,15 @@ def parse_hits(stdout):
 
 
 def search(query, ext, lossless):
-    args = ["search", query, "--json", "--free-slots"]
+    query = query.lstrip("- ").strip()
+    if not query:
+        return []
+    args = ["search", "--json", "--free-slots"]
     if lossless:
         args += ["--extension", ext]
     else:
         args += ["--min-bitrate", "320"]
+    args += ["--", query]
     r = slsk(args)
     if r.returncode not in (0, 4):
         return []
@@ -415,8 +468,7 @@ def replaced_log(add=None):
         cur = set()
     if add is not None:
         cur.add(str(add))
-        CACHE.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(sorted(cur)))
+        _write_json_atomic(f, sorted(cur))
     return cur
 
 
@@ -464,7 +516,7 @@ _running = {"slsk": [], "yt": []}
 
 
 def _reap():
-    for kind, jobs in _running.items():
+    for _kind, jobs in _running.items():
         for job in list(jobs):
             proc, label, done = job
             if proc.poll() is None:
@@ -488,8 +540,15 @@ def launch(kind, cmd, label, payload=None, done=None):
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True,
     )
     if payload is not None:
-        proc.stdin.write(payload)
-        proc.stdin.close()
+        try:
+            proc.stdin.write(payload)
+        except BrokenPipeError:
+            pass
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
     _running[kind].append((proc, label, done))
 
 
@@ -512,9 +571,9 @@ def queue_slsk(items, target, timeout, label, done=None):
 def fetch_album(info, report, dest, execute, timeout=600, ytdl="", ytdl_max=3):
     expected = report["expected"]
     artist = credited(info["artist"])
-    query = " ".join(f"{artist} {info['album']}".split())
+    query = " ".join(f"{artist} {info['album']}".split()).lstrip("- ").strip()
     if query:
-        r = slsk(["search", query, "--json", "--sort", "best"])
+        r = slsk(["search", "--json", "--sort", "best", "--", query])
         choice = pick_folder(parse_hits(r.stdout), expected, info["lossless"], artist, info["album"])
         if choice:
             user, parent, items = choice
@@ -566,9 +625,11 @@ def have_ytdlp():
 
 
 def ytdlp_json(url, timeout=180):
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
     try:
         r = subprocess.run(
-            ["yt-dlp", "--flat-playlist", "-J", "--no-warnings", url],
+            ["yt-dlp", "--flat-playlist", "-J", "--no-warnings", "--", url],
             capture_output=True, text=True, timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired:
@@ -669,7 +730,7 @@ def ytmusic_album(info, report, dest, execute, fmt="opus"):
         "-x", "--audio-format", fmt, "--audio-quality", "0",
         "--playlist-items", ",".join(map(str, picks)),
         "-o", str(target / "%(playlist_index)02d - %(title)s.%(ext)s"),
-        url,
+        "--", url,
     ]
     albumartist, album = info["artist"], info["album"]
     launch("yt", cmd, f"ytm {album}",
@@ -700,7 +761,7 @@ def ytdl_one(info, want, dest, execute, fmt):
         "--match-filter", "duration < 1800",
         "-x", "--audio-format", fmt, "--audio-quality", "0",
         "-o", str(target / "%(id)s.%(ext)s"),
-        f"ytsearch1:{query}",
+        "--", f"ytsearch1:{query}",
     ]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)
@@ -774,7 +835,7 @@ def merge(library, staging, execute, prune, use_mb=True, mixed=4, max_expected=4
 
     old_dir = staging / "superseded"
     db = open_index()
-    lib = group(scan(library, db, verbose=True), mixed)
+    lib = group(scan(library, db, verbose=True, skip=(library / "playlists",)), mixed)
     home, titles, owner = {}, {}, {}
     by_album = defaultdict(list)
     infos = {}
@@ -842,7 +903,7 @@ def merge(library, staging, execute, prune, use_mb=True, mixed=4, max_expected=4
         supersede = dest is not None and str(dest) in replaced
         if supersede:
             titles[key] = set()
-        for t in sorted(tracks, key=lambda t: (-t["path"].stat().st_size, t["path"].name)):
+        for t in sorted(tracks, key=lambda t: (-_file_size(t["path"]), t["path"].name)):
             have = titles.setdefault(key, set())
             if t["title"] and norm(t["title"]) in have:
                 dupes += 1
@@ -857,10 +918,14 @@ def merge(library, staging, execute, prune, use_mb=True, mixed=4, max_expected=4
                         print(f"    old  {cur['path'].name}")
                         if execute:
                             old_dir.mkdir(parents=True, exist_ok=True)
+                            target_old = free_path(old_dir / cur["path"].name)
                             try:
-                                cur["path"].rename(free_path(old_dir / cur["path"].name))
+                                cur["path"].rename(target_old)
                             except OSError:
-                                pass
+                                try:
+                                    shutil.move(str(cur["path"]), str(target_old))
+                                except OSError as e:
+                                    print(f"    error {e}", file=sys.stderr)
             target = dest / t["path"].name
             if target.exists():
                 dupes += 1
@@ -886,8 +951,11 @@ def merge(library, staging, execute, prune, use_mb=True, mixed=4, max_expected=4
 
     if execute:
         for d in sorted(staging.rglob("*"), key=lambda p: -len(p.parts)):
-            if d.is_dir() and not any(d.iterdir()):
-                d.rmdir()
+            try:
+                if d.is_dir() and not any(d.iterdir()):
+                    d.rmdir()
+            except OSError:
+                pass
 
     verb = "moved" if execute else "to move"
     print(f"\n{moved} {verb}, {dupes} duplicate(s)" + (" removed" if execute and prune else ""))
@@ -907,15 +975,16 @@ def stem_key(path):
 
 
 def quality(t):
-    return (t["path"].suffix.lower() in LOSSLESS, t["path"].stat().st_size)
+    return (t["path"].suffix.lower() in LOSSLESS, _file_size(t["path"]))
 
 
 def organize(library, execute, mixed, only):
     db = open_index()
-    albums = group(scan(library, db, verbose=True), mixed)
+    skip = (library / "playlists",)
+    albums = group(scan(library, db, verbose=True, skip=skip), mixed)
 
     if only:
-        loose = [t for t in scan(library, db) if only.lower() in str(t["path"].parent).lower()]
+        loose = [t for t in scan(library, db, skip=skip) if only.lower() in str(t["path"].parent).lower()]
     else:
         loose = []
         for key, items in albums.items():
@@ -986,7 +1055,7 @@ def organize(library, execute, mixed, only):
 
 def dedupe(library, staging, execute, prune):
     db = open_index()
-    tracks = scan(library, db, verbose=True)
+    tracks = scan(library, db, verbose=True, skip=(library / "playlists",))
 
     per_dir = defaultdict(list)
     for t in tracks:
@@ -1001,7 +1070,7 @@ def dedupe(library, staging, execute, prune):
             if key:
                 by_name[key].append(t)
 
-        for key, items in sorted(by_name.items()):
+        for _key, items in sorted(by_name.items()):
             if len(items) < 2:
                 continue
             items.sort(key=quality, reverse=True)
@@ -1049,7 +1118,7 @@ def dedupe(library, staging, execute, prune):
 
 def consolidate(library, execute, prune, mixed):
     db = open_index()
-    albums = group(scan(library, db, verbose=True), mixed)
+    albums = group(scan(library, db, verbose=True, skip=(library / "playlists",)), mixed)
 
     by_name = defaultdict(dict)
     for key, tracks in albums.items():
@@ -1074,7 +1143,7 @@ def consolidate(library, execute, prune, mixed):
         for d in sorted(dirs, key=str):
             if d == primary:
                 continue
-            for t in sorted(dirs[d], key=lambda t: -t["path"].stat().st_size):
+            for t in sorted(dirs[d], key=lambda t: -_file_size(t["path"])):
                 n = norm(t["title"])
                 target = primary / t["path"].name
                 if (n and n in have) or target.exists():
@@ -1155,14 +1224,24 @@ def main():
 
     use_mb = not args.no_musicbrainz
     if args.organize:
+        if args.go:
+            with library_lock():
+                return organize(args.library, args.go, args.mixed_threshold, args.filter)
         return organize(args.library, args.go, args.mixed_threshold, args.filter)
     if args.dedupe:
+        if args.go:
+            with library_lock():
+                return dedupe(args.library, args.staging, args.go, args.prune)
         return dedupe(args.library, args.staging, args.go, args.prune)
     if args.consolidate:
+        if args.go:
+            with library_lock():
+                return consolidate(args.library, args.go, args.prune, args.mixed_threshold)
         return consolidate(args.library, args.go, args.prune, args.mixed_threshold)
     if args.merge_only:
-        return merge(args.library, args.staging, True, args.prune,
-                     use_mb, args.mixed_threshold, args.max_expected)
+        with library_lock():
+            return merge(args.library, args.staging, True, args.prune,
+                         use_mb, args.mixed_threshold, args.max_expected)
     if args.merge and not (args.go or args.fetch):
         return merge(args.library, args.staging, False, args.prune,
                      use_mb, args.mixed_threshold, args.max_expected)
@@ -1177,7 +1256,7 @@ def main():
     if args.fetch and not args.ytmusic:
         require_daemon()
 
-    albums = group(scan(args.library, verbose=True), args.mixed_threshold)
+    albums = group(scan(args.library, verbose=True, skip=(args.library / "playlists",)), args.mixed_threshold)
     if not albums:
         sys.exit(f"no audio found under {args.library}")
 
@@ -1233,8 +1312,13 @@ def main():
 
     if args.merge:
         print("\n--- merging ---")
-        merge(args.library, args.staging, args.go, args.prune,
-              use_mb, args.mixed_threshold, args.max_expected)
+        if args.go:
+            with library_lock():
+                merge(args.library, args.staging, args.go, args.prune,
+                      use_mb, args.mixed_threshold, args.max_expected)
+        else:
+            merge(args.library, args.staging, args.go, args.prune,
+                  use_mb, args.mixed_threshold, args.max_expected)
     return 0
 
 

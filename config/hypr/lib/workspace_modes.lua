@@ -177,15 +177,16 @@ local function open_position()
 end
 
 -- A window opening on a floating workspace floats from its first frame instead
--- of opening tiled and shrinking into place. Modal dialogs are left to float
--- on their own account, at their own size.
+-- of opening tiled and shrinking into place. Modal dialogs and windows already
+-- floating via their own rules (`float = false`) are left alone at their own
+-- size/position and unclaimed so switching modes doesn't tile them later.
 local function sync_open_rules()
     local ranges = floating_ranges()
     for i, range in ipairs(ranges) do
         hl.window_rule({
             name = OPEN_RULE .. i,
             enabled = true,
-            match = { workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false },
+            match = { workspace = string.format("r[%d-%d]", range[1], range[2]), modal = false, float = false },
             float = true,
             size = OPEN_WIDTH .. " " .. OPEN_HEIGHT,
             move = open_position(),

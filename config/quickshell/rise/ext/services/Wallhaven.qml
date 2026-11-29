@@ -24,9 +24,13 @@ Singleton {
     property real downloadProgress: 0
     property string downloadError: ""
 
-    // Where a result is (or would be) saved.
+    // Where a result is (or would be) saved. Validates id and extension so
+    // an untrusted API response can't traverse outside wallpaperDir.
     function savePathFor(wallpaper) {
-        const ext = wallpaper.fullUrl.split('.').pop().split('?')[0] || "jpg"
+        if (!wallpaper || typeof wallpaper.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(wallpaper.id))
+            return ""
+        const rawExt = String(wallpaper.fullUrl || "").split('.').pop().split('?')[0].toLowerCase()
+        const ext = /^(jpg|jpeg|png|webp)$/.test(rawExt) ? rawExt : "jpg"
         return root.wallpaperDir + "/" + wallpaper.id + "." + ext
     }
 
@@ -90,8 +94,6 @@ Singleton {
             p.push("q=" + encodeURIComponent(currentSearchText))
         if (SettingsConfig.wallhavenSorting === "random" && page > 1 && _seed.length > 0)
             p.push("seed=" + _seed)
-        if (SettingsConfig.wallhavenApiKey.trim().length > 0)
-            p.push("apikey=" + encodeURIComponent(SettingsConfig.wallhavenApiKey.trim()))
         p.push("page=" + page)
         return "https://wallhaven.cc/api/v1/search?" + p.join("&")
     }
@@ -121,8 +123,25 @@ Singleton {
         onlineError = ""
         _fetchBuffer = ""
         const url = buildWallhavenUrl(onlinePage)
-        console.log("[ServiceWallpaper] Fetching Wallhaven page", onlinePage, "–", url)
-        wallhavenFetcher.command = ["curl", "-s", url]
+        // Pass any API key via X-API-Key header on curl's stdin (-K -) so it
+        // never appears in the URL, process argv, or logs.
+        const apiKey = SettingsConfig.wallhavenApiKey.trim().replace(/[\r\n"\\]/g, "")
+        console.log("[ServiceWallpaper] Fetching Wallhaven page", onlinePage)
+        if (apiKey.length > 0) {
+            wallhavenFetcher._configPayload = 'header = "X-API-Key: ' + apiKey + '"\n'
+            wallhavenFetcher.command = [
+                "curl", "-s", "--proto", "=https", "--proto-redir", "=https",
+                "--max-time", "20", "-K", "-", "--", url
+            ]
+            wallhavenFetcher.stdinEnabled = true
+        } else {
+            wallhavenFetcher._configPayload = ""
+            wallhavenFetcher.command = [
+                "curl", "-s", "--proto", "=https", "--proto-redir", "=https",
+                "--max-time", "20", "--", url
+            ]
+            wallhavenFetcher.stdinEnabled = false
+        }
         wallhavenFetcher.running = true
     }
 
@@ -140,17 +159,22 @@ Singleton {
             const items = data.data || []
             const meta  = data.meta || {}
 
-            const parsed = items.map(item => ({
-                id:         item.id,
-                thumbUrl:   item.thumbs.large,
-                fullUrl:    item.path,
-                resolution: item.resolution,
-                fileType:   item.file_type,
-                fileSize:   item.file_size || 0,
-                favorites:  item.favorites || 0,
-                // The image's main colours (for the picker's swatch cards).
-                colors:     item.colors || []
-            }))
+            const parsed = items
+                .filter(item =>
+                    item && typeof item.id === "string" && /^[A-Za-z0-9_-]+$/.test(item.id)
+                    && typeof item.path === "string" && item.path.startsWith("https://")
+                    && item.thumbs && typeof item.thumbs.large === "string" && item.thumbs.large.startsWith("https://"))
+                .map(item => ({
+                    id:         item.id,
+                    thumbUrl:   item.thumbs.large,
+                    fullUrl:    item.path,
+                    resolution: item.resolution,
+                    fileType:   item.file_type,
+                    fileSize:   item.file_size || 0,
+                    favorites:  item.favorites || 0,
+                    // The image's main colours (for the picker's swatch cards).
+                    colors:     item.colors || []
+                }))
 
             onlineWallpapers = (onlinePage === 1)
                 ? parsed
@@ -205,6 +229,11 @@ Singleton {
             return
         }
         const savePath = savePathFor(wallpaper)
+        if (!savePath || !wallpaper.fullUrl || !String(wallpaper.fullUrl).startsWith("https://")) {
+            downloadError = "Refused invalid wallpaper URL or ID"
+            console.warn("[ServiceWallpaper] Refused download with invalid id/url")
+            return
+        }
         _pendingDownloadPath = savePath
         downloadingWallpaperId = wallpaper.id
         downloadProgress = 0
@@ -214,7 +243,7 @@ Singleton {
         // so a half-written image never shows up as a wallpaper.
         wallhavenDownloader.command = [
             "bash", "-c",
-            "mkdir -p \"$1\" && curl -L --fail --progress-bar \"$2\" -o \"$3.part\" && mv \"$3.part\" \"$3\" || { rm -f \"$3.part\"; exit 1; }",
+            "mkdir -p -- \"$1\" && curl --proto =https --proto-redir =https --max-time 120 -L --fail --progress-bar -- \"$2\" -o \"$3.part\" && mv -- \"$3.part\" \"$3\" || { rm -f -- \"$3.part\"; exit 1; }",
             "bash", root.wallpaperDir, wallpaper.fullUrl, savePath
         ]
         wallhavenDownloader.running = true
@@ -224,6 +253,14 @@ Singleton {
     // ── Wallhaven processes ─────────────────────────────────────────────────
     Process {
         id: wallhavenFetcher
+        property string _configPayload: ""
+        stdinEnabled: false
+        onStarted: {
+            if (_configPayload !== "")
+                write(_configPayload)
+            _configPayload = ""
+            stdinEnabled = false
+        }
         stdout: SplitParser {
             onRead: line => { root._fetchBuffer += line }
         }
@@ -250,6 +287,7 @@ Singleton {
 
     Process {
         id: wallhavenDownloader
+        stdinEnabled: false
         // curl's progress bar redraws "###   42.3%" with carriage returns.
         stderr: SplitParser {
             splitMarker: "\r"

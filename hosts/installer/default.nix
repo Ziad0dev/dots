@@ -49,19 +49,23 @@ let
         disks = lib.mapAttrsToList (_: d: d.device) sc.disko.devices.disk;
       in
       ''
-        ${name})
-            ${if online then "toplevel=" else "toplevel=${sc.system.build.toplevel}"}
-            disko=${sc.system.build.destroyFormatMount}
+        ${lib.escapeShellArg name})
+            ${
+              if online then "toplevel=" else "toplevel=${lib.escapeShellArg (toString sc.system.build.toplevel)}"
+            }
+            disko=${lib.escapeShellArg (toString sc.system.build.destroyFormatMount)}
             diskoOn=${lib.boolToString sc.disko.enableConfig}
-            keyfile=${keyfile}
+            keyfile=${lib.escapeShellArg keyfile}
             secureboot=${lib.boolToString secureboot}
-            pki=${pki}
-            user=${user}
+            pki=${lib.escapeShellArg pki}
+            user=${lib.escapeShellArg user}
             owner=${
-              if u != null && u.uid != null then
-                "${toString u.uid}:${toString sc.users.groups.${u.group}.gid}"
-              else
-                ""
+              lib.escapeShellArg (
+                if u != null && u.uid != null && (sc.users.groups.${u.group}.gid or null) != null then
+                  "${toString u.uid}:${toString sc.users.groups.${u.group}.gid}"
+                else
+                  ""
+              )
             }
             disks=(${lib.escapeShellArgs disks})
             ;;
@@ -81,7 +85,7 @@ let
       die() { printf 'dots-install: %s\n' "$1" >&2; exit 1; }
       usage="usage: dots-install <${lib.concatStringsSep "|" (lib.attrNames allHosts)}> [--age-key FILE] [--sbctl DIR] [--no-clone]"
 
-      [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+      [ "$(id -u)" = 0 ] || exec sudo --preserve-env=DOTS_YES,DOTS_DISK_PASSWORD,DOTS_ALLOW_WINDOWS "$0" "$@"
 
       host="''${1:-}"
       [ -n "$host" ] || die "$usage"
@@ -91,8 +95,8 @@ let
       clone=1
       while [ $# -gt 0 ]; do
           case "$1" in
-              --age-key) agekey="''${2:-}"; shift 2 ;;
-              --sbctl) sbctl="''${2:-}"; shift 2 ;;
+              --age-key) [ $# -ge 2 ] || die "$usage"; agekey="$2"; shift 2 ;;
+              --sbctl) [ $# -ge 2 ] || die "$usage"; sbctl="$2"; shift 2 ;;
               --no-clone) clone=0; shift ;;
               *) die "$usage" ;;
           esac
@@ -145,11 +149,13 @@ let
           read -rsp "again: " p2; echo
           [ -n "$p1" ] && [ "$p1" = "$p2" ] || die "passphrases empty or different"
       fi
+      rm -f /tmp/dots-disk.key
       (umask 077; printf '%s' "$p1" >/tmp/dots-disk.key)
       trap 'rm -f /tmp/dots-disk.key' EXIT
 
       echo ">> partitioning"
       "$disko"/bin/disko-destroy-format-mount --yes-wipe-all-disks
+      rm -f /tmp/dots-disk.key
 
       if [ -n "$keyfile" ]; then
           echo ">> age key -> $keyfile"
@@ -158,8 +164,10 @@ let
       if [ "$secureboot" = true ]; then
           echo ">> Secure Boot keys -> $pki"
           mkdir -p "/mnt$pki"
-          cp -a "$sbctl"/. "/mnt$pki"/
+          cp -r --no-preserve=ownership "$sbctl"/. "/mnt$pki"/
+          chown -R 0:0 "/mnt$pki"
           chmod -R go-rwx "/mnt$pki"
+          chmod 0700 "/mnt$pki"
       fi
 
       if [ -n "$toplevel" ]; then
@@ -172,7 +180,7 @@ let
 
       # Keep a checkout for nh and future updates, but never pair the installed
       # generation with a different revision of the dots source.
-      if [ "$clone" = 1 ] && [ -n "$user" ] && [ -n "$owner" ]; then
+      if [ "$clone" = 1 ] && [ -n "$user" ]; then
           home="/mnt/home/$user"
           dots="$home/dots"
           if [ ! -e "$dots" ]; then
@@ -197,7 +205,11 @@ let
               else
                   use_embedded_source
               fi
-              chown -R "$owner" "$home"
+              if [ -n "$owner" ]; then
+                  chown -R "$owner" "$home"
+              else
+                  nixos-enter --root /mnt -- chown -R -- "$user:" "/home/$user"
+              fi
               chmod 0700 "$home"
           fi
       fi

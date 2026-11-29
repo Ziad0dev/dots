@@ -227,6 +227,7 @@ Item {
             Text {
                 id: marqueeText
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: rootMod.trackLabel
                 color: rootMod.playing
                     ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.85)

@@ -14,5 +14,6 @@ Text {
     font.pointSize: 12
     color: "white"
     renderType: Text.NativeRendering
+    textFormat: Text.PlainText
     elide: Text.ElideRight
 }

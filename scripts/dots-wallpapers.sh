@@ -50,13 +50,14 @@ cmd_sync() {
     read -r -a sets <<<"$(sets_for "${1:-}")"
     if [ ! -d "$DIR/.git" ]; then
         mkdir -p "${DIR%/*}"
-        git clone --depth 1 --filter=blob:none --sparse --quiet "$REPO" "$DIR"
+        git clone --depth 1 --filter=blob:none --sparse --no-checkout -c core.symlinks=false --quiet "$REPO" "$DIR"
     fi
-    git -C "$DIR" sparse-checkout set "${sets[@]}"
+    git -C "$DIR" config core.symlinks false
     git -C "$DIR" fetch --depth 1 --quiet origin main
     if git -C "$DIR" ls-tree -r FETCH_HEAD | awk '$1 == "120000" { found = 1 } END { exit !found }'; then
         die "upstream now contains symlinks; refusing to check it out"
     fi
+    git -C "$DIR" sparse-checkout set "${sets[@]}"
     git -C "$DIR" reset --hard --quiet FETCH_HEAD
     verify
     git -C "$DIR" reflog expire --expire=now --all

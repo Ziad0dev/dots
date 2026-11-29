@@ -20,6 +20,7 @@
 # Missing tools are fetched with `nix shell` from the flake's pinned nixpkgs.
 set -o errexit -o nounset -o pipefail
 
+SCRIPT="$(realpath -- "$0")"
 cd "$(git rev-parse --show-toplevel)"
 
 HOST="${DOTS_HOST:-nixos}"
@@ -39,7 +40,7 @@ declare -A NEEDS=(
 )
 
 usage() {
-    sed -n '2,/^set -o/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+    sed -n '2,/^set -o/p' "$SCRIPT" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 # re-exec inside `nix shell` when a tool is missing (once)
@@ -58,7 +59,7 @@ ensure_tools() {
         printf 'audit: missing tools (and no nix to fetch them): %s\n' "${missing[*]}" >&2
         exit 127
     fi
-    exec nix shell --inputs-from . "${pkgs[@]}" --command env DOTS_AUDIT_WRAPPED=1 bash "$0" "$@"
+    exec nix shell --inputs-from . "${pkgs[@]}" --command env DOTS_AUDIT_WRAPPED=1 bash "$SCRIPT" "$@"
 }
 
 heading() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -85,14 +86,28 @@ stage_workflows() {
 
 stage_shell() {
     heading "shell: shellcheck"
-    local files
-    mapfile -t files < <(
-        git ls-files -z | xargs -0 grep -lIE "$SHEBANG" 2>/dev/null |
-            grep -vE '\.nix$' | grep -vE "$SHELL_EXCLUDE" || true
-    )
-    printf 'checking %d script(s)\n' "${#files[@]}"
-    ((${#files[@]})) || return 0
-    shellcheck --severity=warning "${files[@]}"
+    local f first shebang_files=() bare_scripts=() rc=0
+    while IFS= read -r -d '' f; do
+        [[ $f == *.nix ]] && continue
+        [[ $f =~ $SHELL_EXCLUDE ]] && continue
+        [ -f "$f" ] || continue
+        IFS= read -r first <"$f" || first=""
+        if [[ $first =~ $SHEBANG ]]; then
+            shebang_files+=("$f")
+        elif [[ $f == scripts/*.sh ]]; then
+            # writeShellApplication scripts omit a shebang and run under bash
+            bare_scripts+=("$f")
+        fi
+    done < <(git ls-files -z)
+    printf 'checking %d script(s) (%d with shebang, %d bash-wrapped)\n' \
+        "$(( ${#shebang_files[@]} + ${#bare_scripts[@]} ))" "${#shebang_files[@]}" "${#bare_scripts[@]}"
+    if ((${#shebang_files[@]})); then
+        shellcheck --severity=warning "${shebang_files[@]}" || rc=1
+    fi
+    if ((${#bare_scripts[@]})); then
+        shellcheck --shell=bash --severity=warning "${bare_scripts[@]}" || rc=1
+    fi
+    return "$rc"
 }
 
 stage_lua() {
@@ -163,20 +178,25 @@ stage_vulns() {
 # --- main -----------------------------------------------------------------------
 
 main() {
-    local stages=("$@")
-    case "${1:-all}" in
-    -h | --help | help)
-        usage
-        return 0
-        ;;
-    all) stages=(secrets workflows shell lua nixfmt policy) ;;
-    secrets | workflows | shell | lua | nixfmt | policy | vulns) ;;
-    *)
-        printf 'audit: unknown stage: %s\n' "$1" >&2
-        usage >&2
-        return 2
-        ;;
-    esac
+    local raw_stages=("$@") stages=() s
+    if ((${#raw_stages[@]} == 0)); then
+        raw_stages=(all)
+    fi
+    for s in "${raw_stages[@]}"; do
+        case "$s" in
+        -h | --help | help)
+            usage
+            return 0
+            ;;
+        all) stages+=(secrets workflows shell lua nixfmt policy) ;;
+        secrets | workflows | shell | lua | nixfmt | policy | vulns) stages+=("$s") ;;
+        *)
+            printf 'audit: unknown stage: %s\n' "$s" >&2
+            usage >&2
+            return 2
+            ;;
+        esac
+    done
 
     ensure_tools "${stages[@]}"
 

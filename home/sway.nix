@@ -9,17 +9,24 @@ let
   # Under Hyprland quickshell is the notification daemon; dunst only runs in
   # sway. It is started by path and kept out of home.packages so its D-Bus
   # activation file can't spawn it under Hyprland and take the bus name.
-  dunstTheme = pkgs.writeShellScript "dots-dunst-theme" ''
-    static="$HOME/.config/dunst/dunstrc"
-    themed="$HOME/.local/state/dots/theme/dunstrc"
-    [ -f "$themed" ] || exit 0
-    for _ in $(seq 1 20); do
-      if ${pkgs.dunst}/bin/dunstctl reload "$static" "$themed" 2>/dev/null; then
-        exit 0
-      fi
-      sleep 0.5
-    done
-  '';
+  dunstTheme = pkgs.writeShellApplication {
+    name = "dots-dunst-theme";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.dunst
+    ];
+    text = ''
+      static="$HOME/.config/dunst/dunstrc"
+      themed="$HOME/.local/state/dots/theme/dunstrc"
+      [ -f "$themed" ] || exit 0
+      for _ in $(seq 1 20); do
+        if dunstctl reload "$static" "$themed" 2>/dev/null; then
+          exit 0
+        fi
+        sleep 0.5
+      done
+    '';
+  };
 in
 {
   home.file.".config/sway".source = link "sway";
@@ -53,7 +60,7 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStart = "${dunstTheme}";
+      ExecStart = "${dunstTheme}/bin/dots-dunst-theme";
     };
     Install.WantedBy = [ "sway-session.target" ];
   };

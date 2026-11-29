@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
+HOOK_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+cd "$(git rev-parse --show-toplevel)" || exit 2
 fail=0
 
 # 1. Every .nix file the flake references must be TRACKED — flakes only see
@@ -21,23 +23,28 @@ if [ -n "$untracked" ]; then
 fi
 
 #    This repo is public: a tracked secrets file must be SOPS ciphertext.
-for f in $(git ls-files -- 'secrets/*'); do
-    if ! grep -q '^sops:' "$f" || ! grep -q 'ENC\[' "$f"; then
+while IFS= read -r -d '' f; do
+    if git diff --cached --name-only -z -- "$f" | grep -qz .; then
+        blob=$(git show ":$f" 2>/dev/null || true)
+        if ! grep -q '^sops:' <<<"$blob" || ! grep -q 'ENC\[' <<<"$blob"; then
+            echo "pre-commit: staged $f is not SOPS-encrypted — refusing to commit it"; fail=1
+        fi
+    elif ! grep -q '^sops:' "$f" || ! grep -q 'ENC\[' "$f"; then
         echo "pre-commit: $f is not SOPS-encrypted — refusing to commit it"; fail=1
     fi
-done
+done < <(git ls-files -z -- 'secrets/*')
 
 #    …and it names no hardware of the machines it configures (models, memory
 #    sizes, serial numbers). The commit-msg hook checks the message too.
-bash "$(dirname "$0")/../privacy-check.sh" files || fail=1
+bash "$HOOK_DIR/../privacy-check.sh" files || fail=1
 
 # 2. Legacy hyprctl dispatch strings fail SILENTLY under the Lua config
 #    (hyprctl still exits 0), so nothing else would catch these.
 if grep -rn "hyprctl dispatch" --include="*.conf" --include="*.jsonc" --include="*.sh" \
-     --include="*.lua" config/ 2>/dev/null | grep -v "hl\.dsp" | grep -q .; then
+     --include="*.lua" config/ scripts/ 2>/dev/null | grep -v "hl\.dsp" | grep -q .; then
     echo "pre-commit: legacy 'hyprctl dispatch' string(s) — these fail silently:"
     grep -rn "hyprctl dispatch" --include="*.conf" --include="*.jsonc" --include="*.sh" \
-      --include="*.lua" config/ 2>/dev/null | grep -v "hl\.dsp" | sed 's/^/    /'
+      --include="*.lua" config/ scripts/ 2>/dev/null | grep -v "hl\.dsp" | sed 's/^/    /'
     fail=1
 fi
 
@@ -50,13 +57,13 @@ if command -v python3 >/dev/null; then
             .#nixosConfigurations.nixos.pkgs.qt6.qtdeclarative 2>/dev/null) \
             && export QMLLINT="$decl/bin/qmllint"
     fi
-    python3 "$(dirname "$0")/../qml-check.py" || fail=1
+    python3 "$HOOK_DIR/../qml-check.py" || fail=1
     # a program the bar or a keybind runs that the config doesn't install
     # fails silently too: the button just does nothing. Builds the desktop's
     # profiles from the working tree; skipped in CI and where the bar doesn't run.
-    python3 "$(dirname "$0")/../command-check.py" || fail=1
+    python3 "$HOOK_DIR/../command-check.py" || fail=1
     # docs must not name files that are gone
-    python3 "$(dirname "$0")/../docs-check.py" || fail=1
+    python3 "$HOOK_DIR/../docs-check.py" || fail=1
 fi
 
 # 4. Full eval — catches duplicate attrs, bad option names, type errors.
@@ -96,7 +103,7 @@ command -v statix  >/dev/null && { statix check . || fail=1; }
 command -v deadnix >/dev/null && { deadnix --fail -L --exclude templates . || fail=1; }
 # nixfmt was CI-only, so an unformatted file failed the security audit on
 # every push for ten days before anyone looked.
-command -v nixfmt  >/dev/null && { bash "$(dirname "$0")/../audit.sh" nixfmt || fail=1; }
+command -v nixfmt  >/dev/null && { bash "$HOOK_DIR/../audit.sh" nixfmt || fail=1; }
 
 [ $fail -eq 0 ] && echo "pre-commit: ok"
 exit $fail

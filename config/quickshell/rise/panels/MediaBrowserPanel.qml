@@ -51,7 +51,7 @@ PanelWindow {
                 idx:      ids[k],
                 filePath: img.filePath,
                 thumbnailPath: img.thumbnailPath,
-                thumb:    img.thumbnailPath ? ("file://" + img.thumbnailPath) : "",
+                thumb:    img.thumbnailPath ? root.fileUrl(img.thumbnailPath) : "",
                 label:    panel.mediaLabel(img.filePath),
                 isVideo:  panel.isVideos
             })
@@ -118,20 +118,24 @@ PanelWindow {
                 "find \"$D\" -maxdepth 1 -type f " +
                 "\\( -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' -o -iname '*.mov' -o -iname '*.avi' -o -iname '*.m4v' \\) " +
                 "-printf '%T@\\t%p\\n' 2>/dev/null | sort -rn | head -100 | cut -f2- | " +
-                "while IFS= read -r f; do b=$(basename \"$f\"); printf '%s\\t%s/%s.jpg\\n' \"$f\" \"$HOME/.cache/quickshell-media-thumbs\" \"${b%.*}\"; done"]
+                "while IFS= read -r f; do b=$(basename \"$f\"); printf '%s\\t%s/%s-512.jpg\\n' \"$f\" \"$HOME/.cache/quickshell-media-thumbs\" \"${b%.*}\"; done"]
         } else {
             return ["bash", "-c",
                 "D=\"${DOTS_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$(xdg-user-dir PICTURES 2>/dev/null)}}\"; case \"$D\" in \"\"|\"$HOME\") D=\"$HOME/Pictures\";; esac; " +
                 "find \"$D\" -maxdepth 1 -type f -iname 'screenshot-*.png' " +
                 "-printf '%T@\\t%p\\n' 2>/dev/null | sort -rn | head -100 | cut -f2- | " +
-                "while IFS= read -r f; do k=$(printf '%s' \"$f\" | md5sum | cut -d' ' -f1); m=$(stat -c %Y \"$f\" 2>/dev/null); printf '%s\\t%s/%s-%s.jpg\\n' \"$f\" \"$HOME/.cache/quickshell-img-thumbs\" \"$k\" \"$m\"; done"]
+                "while IFS= read -r f; do k=$(printf '%s' \"$f\" | md5sum | cut -d' ' -f1); m=$(stat -c %Y \"$f\" 2>/dev/null); printf '%s\\t%s/%s-%s-512.jpg\\n' \"$f\" \"$HOME/.cache/quickshell-img-thumbs\" \"$k\" \"$m\"; done"]
         }
     }
 
     // scan-result cache → instant (re)open
     readonly property string scanCachePath: Quickshell.env("HOME") + "/.cache/quickshell-scan-" + (isVideos ? "videos" : "screenshots")
     property string _lastScan: ""
-    function liveScanCmd() { var c = panel.buildScanCmd(); c[2] = c[2] + " | tee " + panel.shq(panel.scanCachePath); return c }
+    function liveScanCmd() {
+        var c = panel.buildScanCmd()
+        c[2] = "SC=" + panel.shq(panel.scanCachePath) + "; mkdir -p \"$(dirname \"$SC\")\"; ST=$(mktemp \"$(dirname \"$SC\")/.scan.XXXXXX\") || exit 1; trap 'rm -f \"$ST\"' EXIT; ( " + c[2] + " ) > \"$ST\" && mv -f \"$ST\" \"$SC\" && cat \"$SC\""
+        return c
+    }
     function runScan() {
         cacheProc.running = false; cacheProc.running = true
         scanProc.command = panel.liveScanCmd(); scanProc.running = false; scanProc.running = true
@@ -201,16 +205,16 @@ PanelWindow {
             warmProc.command = panel.cancellableCommand(
                 "d=$HOME/.cache/quickshell-media-thumbs; mkdir -p \"$d\"; command -v ffmpegthumbnailer >/dev/null 2>&1 || exit 0; " +
                 "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; " +
-                "for s in \"$@\"; do b=$(basename \"$s\"); o=\"$d/${b%.*}.jpg\"; [ -s \"$o\" ] && continue; printf '%s\\n%s\\n' \"$s\" \"$o\" >> \"$tmp\"; done; " +
-                "if [ -s \"$tmp\" ]; then nice -n 19 xargs -r -d '\\n' -P 2 -n 2 sh -c 'ffmpegthumbnailer -i \"$0\" -o \"$1\" -s 480 -q 6 >/dev/null 2>&1 || true' < \"$tmp\"; made=0; while IFS= read -r _src && IFS= read -r out; do [ -s \"$out\" ] && { made=1; break; }; done < \"$tmp\"; [ \"$made\" -eq 1 ] && echo changed; fi",
+                "for s in \"$@\"; do b=$(basename \"$s\"); o=\"$d/${b%.*}-512.jpg\"; [ -s \"$o\" ] && continue; printf '%s\\n%s\\n' \"$s\" \"$o\" >> \"$tmp\"; done; " +
+                "if [ -s \"$tmp\" ]; then nice -n 19 xargs -r -d '\\n' -P 2 -n 2 sh -c 'ffmpegthumbnailer -i \"$0\" -o \"$1\" -s 910 -q 6 >/dev/null 2>&1 || true' < \"$tmp\"; made=0; while IFS= read -r _src && IFS= read -r out; do [ -s \"$out\" ] && { made=1; break; }; done < \"$tmp\"; [ \"$made\" -eq 1 ] && echo changed; fi",
                 "warm", srcs)
         } else {
             warmProc.command = panel.cancellableCommand(
                 "export QS_THUMB=" + panel.shq(Qt.resolvedUrl("../scripts/qs-thumb").toString().replace(/^file:\/\//, "")) + "; D=$HOME/.cache/quickshell-img-thumbs; mkdir -p \"$D\"; [ -x \"$QS_THUMB\" ] || exit 0; " +
                 "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; " +
                 "for s in \"$@\"; do k=$(printf '%s' \"$s\" | md5sum | cut -d' ' -f1); m=$(stat -c %Y \"$s\" 2>/dev/null); " +
-                "o=\"$D/$k-$m.jpg\"; [ -s \"$o\" ] && continue; printf '%s\\n%s\\n' \"$s\" \"$o\" >> \"$tmp\"; done; " +
-                "if [ -s \"$tmp\" ]; then nice -n 19 xargs -r -d '\\n' -P 3 -n 2 sh -c '\"$QS_THUMB\" \"$0\" \"$1\" 480x270 >/dev/null 2>&1' < \"$tmp\"; made=0; while IFS= read -r _src && IFS= read -r out; do [ -s \"$out\" ] && { made=1; break; }; done < \"$tmp\"; [ \"$made\" -eq 1 ] && echo changed; fi",
+                "o=\"$D/$k-$m-512.jpg\"; [ -s \"$o\" ] && continue; printf '%s\\n%s\\n' \"$s\" \"$o\" >> \"$tmp\"; done; " +
+                "if [ -s \"$tmp\" ]; then nice -n 19 xargs -r -d '\\n' -P 3 -n 2 sh -c '\"$QS_THUMB\" \"$0\" \"$1\" 512x512 >/dev/null 2>&1' < \"$tmp\"; made=0; while IFS= read -r _src && IFS= read -r out; do [ -s \"$out\" ] && { made=1; break; }; done < \"$tmp\"; [ \"$made\" -eq 1 ] && echo changed; fi",
                 "warm", srcs)
         }
         warmProc.running = false; warmProc.running = true
@@ -236,29 +240,20 @@ PanelWindow {
     property bool confirmDelete: false
     onSelFiltChanged: confirmDelete = false
 
-    Process {
-        id: deleteProc
-        command: []
-        onExited: function(code) {       // rescan only on success; on trash failure keep the file + warn (no silent rm)
-            if (code !== 0) { console.warn("MediaBrowser: trash failed (gio/trash-put unavailable) — file KEPT, not deleted"); return }
-            scanProc.command = panel.liveScanCmd()
-            scanProc.running = false; scanProc.running = true
-        }
-    }
     function deleteFocused() {
         if (!sel || !sel.filePath) return
-        deleteProc.command = ["bash", "-c", "f=" + shq(sel.filePath) + "; gio trash -- \"$f\" 2>/dev/null || trash-put -- \"$f\" 2>/dev/null"]
-        deleteProc.running = false; deleteProc.running = true
+        var path = sel.filePath
+        // execDetached so closing this lazily-loaded panel doesn't kill trash/wl-copy
+        Quickshell.execDetached(["bash", "-c", "if command -v gio >/dev/null; then gio trash -- \"$1\" 2>/dev/null; elif command -v trash-put >/dev/null; then trash-put -- \"$1\" 2>/dev/null; fi", "_", path])
+        imageArray = imageArray.filter(function(x) { return x.filePath !== path })
         confirmDelete = false
     }
 
-    Process { id: copyProc; command: [] }
     function copyFocused() {
         if (!sel || !sel.filePath) return
-        copyProc.command = panel.isVideos
-            ? ["bash", "-c", "printf '%s' " + shq(sel.filePath) + " | wl-copy"]
-            : ["bash", "-c", "wl-copy --type image/png < " + shq(sel.filePath)]
-        copyProc.running = false; copyProc.running = true
+        Quickshell.execDetached(panel.isVideos
+            ? ["wl-copy", "--", sel.filePath]
+            : ["bash", "-c", "wl-copy --type image/png < \"$1\"", "_", sel.filePath])
     }
 
     // "screenshot-01-2025-10-28_19-54-26" → "2025-10-28 19:54"
@@ -334,6 +329,7 @@ PanelWindow {
         visible: root.mediaBrowserVisible && panel.active && panel.ready && panel.filtered.length === 0
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: "No matches: " + panel.filterText + "\n\nBackspace to edit, or Esc to clear"
         color: root.ink
         font.family: root.mono; font.pixelSize: 16; font.letterSpacing: 1
@@ -452,7 +448,7 @@ PanelWindow {
                     var fp = entry.thumbnailPath || ""
                     if (!fp && !panel.isVideos) fp = entry.filePath
                     if (panel.isVideos && fp === entry.filePath) return ""
-                    return fp ? "file://" + fp : ""
+                    return fp ? root.fileUrl(fp) : ""
                 }
 
                 // hairline frame; the photo is clipped to the rounded INNER shape
@@ -539,6 +535,7 @@ PanelWindow {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             width: panel.focusedW + 160
+            textFormat: Text.PlainText
             text: (panel.isVideos ? "Videos · " : "Screenshots · ") + panel.currentLabel
             color: root.ink
             font.family: root.mono; font.pixelSize: 22; font.weight: Font.DemiBold
@@ -548,6 +545,7 @@ PanelWindow {
         Text {
             visible: panel.filterText.length > 0 && !panel.confirmDelete
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: panel.filterText
             color: root.seal; opacity: 0.95
             font.family: root.mono; font.pixelSize: 14

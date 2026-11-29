@@ -21,6 +21,7 @@ current_model() {
         cat "$MODELF"
         return 0
     fi
+    [ -d "$MODELDIR" ] || return 0
     find "$MODELDIR" -maxdepth 1 -name 'ggml-*.bin' 2>/dev/null | sort | head -1
 }
 
@@ -33,18 +34,23 @@ model_label() {
 set_phase() { printf '%s' "$1" >"$PHASE"; }
 
 rec_alive() {
-    local pid
+    local pid comm
     pid=$(cat "$PIDF" 2>/dev/null) || return 1
-    [ -n "$pid" ] || return 1
-    kill -0 "$pid" 2>/dev/null
+    [[ $pid =~ ^[0-9]+$ ]] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    comm=$(cat "/proc/$pid/comm" 2>/dev/null) || return 1
+    [ "$comm" = "pw-record" ]
 }
 
 # pw-record finalises the WAV header on exit; wait for that (up to 3 s)
 # instead of guessing, or whisper reads a truncated file
 stop_pid() {
-    local i=0
-    kill "$1" 2>/dev/null || return 0
-    while kill -0 "$1" 2>/dev/null && [ "$i" -lt 60 ]; do
+    local pid="$1" i=0 comm
+    [[ $pid =~ ^[0-9]+$ ]] || return 0
+    comm=$(cat "/proc/$pid/comm" 2>/dev/null) || return 0
+    [ "$comm" = "pw-record" ] || return 0
+    kill "$pid" 2>/dev/null || return 0
+    while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 60 ]; do
         sleep 0.05
         i=$((i + 1))
     done
@@ -62,9 +68,10 @@ get_phase() {
     # never leaves "transcribing"; without this, toggle would ignore every
     # press from then on
     if [ "$p" = "transcribing" ]; then
-        local tx
+        local tx comm
         tx=$(cat "$TXPID" 2>/dev/null) || tx=""
-        if [ -z "$tx" ] || ! kill -0 "$tx" 2>/dev/null; then
+        comm=$( [ -n "$tx" ] && [[ $tx =~ ^[0-9]+$ ]] && cat "/proc/$tx/comm" 2>/dev/null || true )
+        if [ -z "$tx" ] || ! [[ $tx =~ ^[0-9]+$ ]] || ! kill -0 "$tx" 2>/dev/null || [ -z "$comm" ]; then
             rm -f "$TXPID"
             set_phase idle
             p="idle"
@@ -88,7 +95,7 @@ emit_text() {
 start_rec() {
     if rec_alive; then stop_pid "$(cat "$PIDF")"; fi
     rm -f "$WAV"
-    pw-record --rate 16000 --channels 1 --format s16 "$WAV" &
+    pw-record --rate 16000 --channels 1 --format s16 "$WAV" 9>&- &
     echo $! >"$PIDF"
     set_phase recording
 }
@@ -125,6 +132,23 @@ stop_rec() {
     emit_text "$text"
 }
 
+json_escape() {
+    local s="$1"
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    s=${s//$'\n'/\\n}
+    s=${s//$'\r'/\\r}
+    s=${s//$'\t'/\\t}
+    printf '%s' "$s"
+}
+
+case "${1:-status}" in
+    toggle | start | stop | set-model)
+        exec 9>"$STATE/voxtype.lock"
+        flock -w 10 9 || exit 1
+        ;;
+esac
+
 phase=$(get_phase)
 
 case "${1:-status}" in
@@ -146,6 +170,7 @@ case "${1:-status}" in
         echo
         ;;
     models)
+        [ -d "$MODELDIR" ] || exit 0
         find "$MODELDIR" -maxdepth 1 -name 'ggml-*.bin' 2>/dev/null | sort
         ;;
     set-model)
@@ -158,7 +183,8 @@ case "${1:-status}" in
             *)            tip="Idle ($(model_label))" ;;
         esac
         if printf '%s' "$*" | grep -q json; then
-            printf '{"class":"%s","alt":"%s","tooltip":"%s"}\n' "$phase" "$phase" "$tip"
+            printf '{"class":"%s","alt":"%s","tooltip":"%s"}\n' \
+                "$(json_escape "$phase")" "$(json_escape "$phase")" "$(json_escape "$tip")"
         else
             printf '%s\n' "$phase"
         fi

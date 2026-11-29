@@ -14,27 +14,29 @@ let
   # prebuilt: it's downloaded, never compiled on this machine.
   llama = pkgs.llama-cpp.override { cudaSupport = true; };
 
-  freeGpu = pkgs.writeShellScript "free-gpu" ''
-    set -u
-    api=http://127.0.0.1:11434
-    ${pkgs.curl}/bin/curl -sf --max-time 2 "$api/api/ps" \
-      | ${pkgs.jq}/bin/jq -r '.models[]?.name' 2>/dev/null \
-      | while read -r m; do
-          [ -n "$m" ] || continue
-          ${pkgs.curl}/bin/curl -sf --max-time 5 "$api/api/generate" \
-            -d "{\"model\":\"$m\",\"keep_alive\":0}" >/dev/null || true
-        done
-    exit 0
-  '';
+  freeGpu = pkgs.writeShellApplication {
+    name = "free-gpu";
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+    ];
+    text = ''
+      api=http://127.0.0.1:11434
+      models=$(curl -sf --max-time 2 "$api/api/ps" | jq -r '.models[]?.name') || exit 0
+      while IFS= read -r m; do
+        [ -n "$m" ] || continue
+        payload=$(jq -n --arg m "$m" '{model: $m, keep_alive: 0}')
+        curl -sf --max-time 5 "$api/api/generate" -d "$payload" >/dev/null || true
+      done <<< "$models"
+    '';
+  };
 
-  sandbox = {
+  sandbox = import ../lib/hardening.nix // {
     DynamicUser = true;
     PrivateUsers = true;
-    PrivateTmp = true;
+    # needs NVIDIA GPU devices for CUDA
+    PrivateDevices = false;
     ProtectSystem = "strict";
-    ProtectHome = true;
-    NoNewPrivileges = true;
-    CapabilityBoundingSet = [ "" ];
     MemoryDenyWriteExecute = true;
     RestrictAddressFamilies = [
       "AF_INET"
@@ -95,11 +97,12 @@ let
   gpuUnit = self: model: {
     conflicts = map (u: "${u}.service") (lib.remove self gpuUnits);
     unitConfig = {
+      StartLimitIntervalSec = 300;
       StartLimitBurst = 5;
       ConditionPathExists = model;
     };
     wantedBy = lib.mkForce [ ];
-    serviceConfig.ExecStartPre = freeGpu;
+    serviceConfig.ExecStartPre = "${lib.getExe freeGpu}";
   };
 in
 {

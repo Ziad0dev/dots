@@ -75,6 +75,7 @@ Per-user: MangoHud in `home/gaming-home.nix` (hidden by default, `Right Shift + 
 
 | Module | Owns |
 |---|---|
+| `agents.nix` | Coding agents from `numtide/llm-agents.nix` (`programs.agents`: `herdr`, optional `pi` and `antigravity` CLI), Numtide binary cache, and tmux |
 | `dev-langs.nix` | System-wide tools: Zig and ZLS deferred until a compatible pair builds; nixd, lua-language-server, clang_multi / clang-tools / lldb / gdb / mold / ccache / bear / meson / ninja / valgrind / cppcheck, python313 + uv / ruff / pyright, SBCL (swank, alexandria) + rlwrap; ccache at `/var/cache/ccache` |
 | `virt.nix` | libvirtd (unprivileged QEMU, swtpm, virtiofsd), virt-manager, SPICE USB redirection, OVMF, virtio-win; `/var/lib/libvirt/images` and `/var/lib/libvirt/isos`; DNS/DHCP open on `virbr0` |
 

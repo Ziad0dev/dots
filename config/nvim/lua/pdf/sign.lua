@@ -51,11 +51,13 @@ end
 --- Use a real certificate. The passphrase is typed in a terminal split.
 function M.import()
   core.input("Certificate (.p12/.pfx): ", "", "file", function(path)
-    if not present(vim.fn.expand(path)) then
+    local expanded = vim.fn.expand(path)
+    if not present(expanded) then
       return core.notify("no such file: " .. path, vim.log.levels.ERROR)
     end
-    vim.cmd("botright split")
-    vim.cmd("terminal dots-pdfsign import " .. vim.fn.shellescape(vim.fn.expand(path)))
+    -- use argv via termopen so Ex `:terminal` never expands `%`/`#` in the path
+    vim.cmd("botright new")
+    vim.fn.termopen({ "dots-pdfsign", "import", expanded })
     vim.cmd("startinsert")
   end)
 end

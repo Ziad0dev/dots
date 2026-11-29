@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -92,8 +91,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "gpuVisible" }
 
-    Process { id: gpuTui; command: ["bash", "-c", "ghostty --class=com.dots.float.lg -e nvtop"] }
-
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         anchors.fill: parent
@@ -104,8 +101,7 @@ Item {
         onClicked: function (e) {
             tip.hide()
             if (e.button === Qt.RightButton) {
-                gpuTui.running = false
-                gpuTui.running = true
+                Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "nvtop"])
                 return
             }
             root.popout.click("gpuVisible")

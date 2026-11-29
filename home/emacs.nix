@@ -25,5 +25,6 @@
   };
 
   xdg.configFile."emacs/init.el".source = dotsLink "emacs/init.el";
+  xdg.configFile."emacs/themes".source = dotsLink "emacs/themes";
 
 }

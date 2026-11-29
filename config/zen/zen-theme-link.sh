@@ -35,14 +35,28 @@ if (( ${#roots[@]} == 0 )); then
 fi
 
 # ln -sfn replaces a regular file without asking: keep a hand-written
-# userChrome.css (or any real file in the way) as <name>.dots-backup once
+# userChrome.css (or any real file in the way) as <name>.dots-backup (or a
+# timestamped backup if that already exists) before replacing it
 link() {
-  local src="$1" dst="$2"
+  local src="$1" dst="$2" bak
   if [[ -e "$dst" && ! -L "$dst" ]]; then
-    mv -n -- "$dst" "$dst.dots-backup"
-    echo "   kept your existing $(basename "$dst") as $(basename "$dst").dots-backup"
+    bak="$dst.dots-backup"
+    if [[ -e "$bak" || -L "$bak" ]]; then
+      local ts n=1
+      ts=$(date +%Y%m%d-%H%M%S)
+      bak="$dst.dots-backup.$ts"
+      while [[ -e "$bak" || -L "$bak" ]]; do
+        bak="$dst.dots-backup.$ts.$n"
+        n=$((n + 1))
+      done
+    fi
+    if ! mv -n -- "$dst" "$bak" || [[ -e "$dst" && ! -L "$dst" ]]; then
+      echo "!! Failed to back up $dst to $bak; refusing to overwrite." >&2
+      return 1
+    fi
+    echo "   kept your existing $(basename "$dst") as $(basename "$bak")"
   fi
-  ln -sfn "$src" "$dst"
+  ln -sfn -- "$src" "$dst"
 }
 
 linked=0

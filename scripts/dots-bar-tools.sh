@@ -38,7 +38,7 @@ cmd_remind() {
                 --description="$text" \
                 --on-active="${sec}s" --timer-property=AccuracySec=1s \
                 --timer-property=RemainAfterElapse=no \
-                -- notify-send -a Reminder -u critical -i alarm-symbolic "Reminder" "$text"
+                -- notify-send -a Reminder -u critical -i alarm-symbolic -- "Reminder" "$text"
             ;;
         list)
             local out='[]' unit next desc
@@ -71,7 +71,7 @@ cmd_disk() {
                     | while read -r target fstype; do
                         target=$(printf '%b' "$target")   # findmnt -r escapes spaces as \x20
                         case "$target" in /|/boot|/boot/*|/nix|/nix/*|/var/*|/persist*) continue ;; esac
-                        [ -w "$target" ] && printf '%s\t%s\n' "$target" "$target ($fstype)"
+                        if [ -w "$target" ]; then printf '%s\t%s\n' "$target" "$target ($fstype)"; fi
                     done
             } | jq -R -s -c '[split("\n")[] | select(length > 0) | split("\t") | {dir: .[0], label: .[1]}]'
             ;;

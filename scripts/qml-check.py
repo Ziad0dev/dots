@@ -62,12 +62,19 @@ def _regex_allowed(out):
     return "".join(out[j + 1 : i + 1]) in REGEX_PREV
 
 
-def strip_noise(src):
-    out = []
-    i = 0
+def _strip_segment(src, i, out, stop_brace=False):
     n = len(src)
+    brace_depth = 0
     while i < n:
         c = src[i]
+        if stop_brace:
+            if c == "{":
+                brace_depth += 1
+            elif c == "}":
+                if brace_depth == 0:
+                    out.append(" ")
+                    return i + 1
+                brace_depth -= 1
         if c == "/" and i + 1 < n and src[i + 1] == "/":
             while i < n and src[i] != "\n":
                 out.append(" ")
@@ -86,7 +93,7 @@ def strip_noise(src):
             klass = False
             while i < n and src[i] != "\n":
                 if src[i] == "\\":
-                    out.append("  ")
+                    out.append(" \n" if i + 1 < n and src[i + 1] == "\n" else "  ")
                     i += 2
                     continue
                 if src[i] == "[":
@@ -108,8 +115,12 @@ def strip_noise(src):
             i += 1
             while i < n:
                 if src[i] == "\\":
-                    out.append("  ")
+                    out.append(" \n" if i + 1 < n and src[i + 1] == "\n" else "  ")
                     i += 2
+                    continue
+                if quote == "`" and src[i] == "$" and i + 1 < n and src[i + 1] == "{":
+                    out.append("  ")
+                    i = _strip_segment(src, i + 2, out, stop_brace=True)
                     continue
                 if src[i] == quote:
                     i += 1
@@ -122,6 +133,12 @@ def strip_noise(src):
         else:
             out.append(c)
             i += 1
+    return i
+
+
+def strip_noise(src):
+    out = []
+    _strip_segment(src, 0, out, stop_brace=False)
     return "".join(out)
 
 
@@ -268,7 +285,11 @@ def main():
     # Quickshell confines imports to each config's own root, so the lock screen
     # keeps its own Palette.js copy; they must not drift apart.
     lock_palette = ROOT.parent / "lock" / "Palette.js"
-    if lock_palette.read_bytes() != (ROOT / "Palette.js").read_bytes():
+    rise_palette = ROOT / "Palette.js"
+    if not lock_palette.is_file() or not rise_palette.is_file():
+        print("qml-check: missing Palette.js in rise or lock")
+        fail = 1
+    elif lock_palette.read_bytes() != rise_palette.read_bytes():
         print("qml-check: config/quickshell/lock/Palette.js differs from rise/Palette.js")
         fail = 1
     # A parse error makes Quickshell drop the whole type (and with BarSlot, the

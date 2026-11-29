@@ -2,8 +2,12 @@ local M = {}
 
 M.mod = "SUPER"
 
+local function sh_quote(s)
+    return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
 function M.sh(script)
-    return hl.dsp.exec_cmd("sh -c '" .. script .. "'")
+    return hl.dsp.exec_cmd("sh -c " .. sh_quote(script))
 end
 
 function M.launch_or_focus(class, cmd)
@@ -22,12 +26,18 @@ end
 -- autostart; dev.dots.sysmon.pad on the "monitor" scratchpad, SUPER + CTRL
 -- + M). Each has its own session, so the two don't resize each other.
 function M.sysmon_cmd(class, session)
-    return string.format([[sh -c '
-    tmux has-session -t %s 2>/dev/null || {
-        tmux new-session -d -s %s -n sysmon "btop || exec fish"
-        tmux split-window -v -t %s:sysmon "nvtop || exec fish"
-    }
-    exec ghostty --class=%s -e tmux new-session -A -s %s']], session, session, session, class, session)
+    assert(type(class) == "string" and class:match("^[%w._%-]+$"), "invalid sysmon class")
+    assert(type(session) == "string" and session:match("^[%w._%-]+$"), "invalid sysmon session")
+    local qs = sh_quote(session)
+    local qtarget = sh_quote(session .. ":sysmon")
+    local qclass = sh_quote("--class=" .. class)
+    local script = string.format([[
+tmux has-session -t %s 2>/dev/null || {
+    tmux new-session -d -s %s -n sysmon "btop || exec fish"
+    tmux split-window -v -t %s "nvtop || exec fish"
+}
+exec ghostty %s -e tmux new-session -A -s %s]], qs, qs, qtarget, qclass, qs)
+    return "sh -c " .. sh_quote(script)
 end
 
 M.config_dir = os.getenv("HOME") .. "/.config/hypr"

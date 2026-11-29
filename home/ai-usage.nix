@@ -8,14 +8,22 @@ let
   scripts = "${config.xdg.configHome}/quickshell/rise/scripts";
 
   refresh = pkgs.writeShellScript "dots-ai-usage" ''
-    f="${scripts}/claude-usage"
     # stderr (HTTP/fetch errors) goes to journalctl --user -u dots-ai-usage
-    [ -f "$f" ] && ${pkgs.python3}/bin/python3 "$f" >/dev/null || true
+    for name in claude-usage antigravity-usage; do
+      f="${scripts}/$name"
+      [ -f "$f" ] && ${pkgs.python3}/bin/python3 -I "$f" >/dev/null || true
+    done
   '';
 in
 {
   systemd.user.services.dots-ai-usage = {
-    Unit.Description = "Refresh the Claude Code quota cache read by the Quickshell bar";
+    Unit = {
+      Description = "Refresh the AI usage caches (Claude Code, Antigravity) read by the Quickshell bar";
+      ConditionPathExists = [
+        "|%h/.claude/.credentials.json"
+        "|%h/.gemini/antigravity-cli/brain"
+      ];
+    };
     Service = {
       Type = "oneshot";
       ExecStart = "${refresh}";

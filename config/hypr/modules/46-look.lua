@@ -2,7 +2,12 @@ local util = require("lib.util")
 
 local shader = util.state("shader")
 if shader then
-    hl.config({ decoration = { screen_shader = util.config_dir .. "/shaders/" .. shader .. ".glsl" } })
+    local path = util.config_dir .. "/shaders/" .. shader .. ".glsl"
+    local f = io.open(path, "r")
+    if f then
+        f:close()
+        hl.config({ decoration = { screen_shader = path } })
+    end
 end
 
 -- `dots-look glass on`: OrbitOS-style frosted windows. Rounder, borderless,

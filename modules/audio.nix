@@ -10,13 +10,15 @@
       domain = "@audio";
       item = "memlock";
       type = "-";
-      value = "unlimited";
+      # 4 GiB cap so a buggy audio client cannot lock all system RAM
+      value = "4194304";
     }
     {
       domain = "@audio";
       item = "rtprio";
       type = "-";
-      value = "99";
+      # stay below kernel watchdog/migration threads (99)
+      value = "95";
     }
     {
       domain = "@audio";

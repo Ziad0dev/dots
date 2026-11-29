@@ -16,9 +16,23 @@ let
   purple = "#be95ff";
   pink = "#ee5396";
 
-  nvimSynctex = pkgs.writeShellScriptBin "nvim-synctex" ''
-    exec nvim --headless -c "VimtexInverseSearch $1 '$2'"
-  '';
+  # SyncTeX passes the PDF's line and source path from the viewer; validate the
+  # line number and pass both via env so a crafted filename cannot inject Vim
+  # Ex commands.
+  nvimSynctex = pkgs.writeShellApplication {
+    name = "nvim-synctex";
+    runtimeInputs = [ pkgs.neovim ];
+    text = ''
+      line="''${1:-}"
+      file="''${2:-}"
+      [[ "$line" =~ ^[0-9]+$ ]] || exit 2
+      [ -n "$file" ] || exit 2
+      [[ "$file" != *$'\n'* && "$file" != *$'\r'* ]] || exit 2
+      export SYNCTEX_LINE="$line"
+      export SYNCTEX_FILE="$file"
+      exec nvim --headless -c 'lua vim.cmd("VimtexInverseSearch " .. vim.env.SYNCTEX_LINE .. " " .. vim.fn.fnameescape(vim.env.SYNCTEX_FILE))'
+    '';
+  };
 
   # mupdf's JS engine does the annotation / redaction / text-search work
   annotJs = ../scripts/dots-pdf-annot.js;

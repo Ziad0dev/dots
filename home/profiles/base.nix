@@ -36,6 +36,7 @@ in
 {
   imports = [
     inputs.nix-index-database.homeModules.default
+    ../antigravity.nix
     ../dev-home.nix
     ../fastfetch.nix
     ../nvim.nix
@@ -111,7 +112,7 @@ in
       EDITOR = "nvim";
       VISUAL = "nvim";
       TERMINAL = "ghostty";
-      LIBSQLITE3 = "${pkgs.sqlite.out}/lib/libsqlite3.so";
+      LIBSQLITE3 = "${pkgs.sqlite.out}/lib/libsqlite3${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}";
       NVIM_LUA_CPATH =
         let
           luaEnv = pkgs.neovim-unwrapped.lua;
@@ -213,6 +214,20 @@ in
             end
           '';
         };
+        tack = {
+          wraps = "tack";
+          description = "Run tack with gh's GitHub token when available (avoids 60 req/hr unauth rate limit)";
+          body = ''
+            if not set -q GH_TOKEN; and not set -q GITHUB_TOKEN; and command -q gh
+              set -l tok (gh auth token 2>/dev/null)
+              if test -n "$tok"
+                GH_TOKEN=$tok command tack $argv
+                return $status
+              end
+            end
+            command tack $argv
+          '';
+        };
       };
 
       interactiveShellInit = ''
@@ -231,7 +246,9 @@ in
       ".config/tmux".source = dotsLink "tmux";
       ".config/broot".source = dotsLink "broot";
       ".config/ranger".source = dotsLink "ranger";
-      ".gnupg/gpg-agent.conf".text = "allow-preset-passphrase\n";
+      ".gnupg/gpg-agent.conf".text =
+        "allow-preset-passphrase\n"
+        + lib.optionalString isDarwin "pinentry-program ${pkgs.pinentry_mac}/bin/pinentry-mac\n";
 
       ".config/btop/btop.conf".source = dotsLink "btop/btop.conf";
       ".config/btop/themes/dots.theme".source =
@@ -241,6 +258,8 @@ in
     programs.gpg.enable = true;
 
     home.packages = with pkgs; [
+      neovim
+      btop
       ripgrep
       fd
       broot

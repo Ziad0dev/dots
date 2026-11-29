@@ -7,5 +7,6 @@ Text {
     font.weight: Font.Medium
     color: "white"
     renderType: Text.NativeRendering
+    textFormat: Text.PlainText
     elide: Text.ElideRight
 }

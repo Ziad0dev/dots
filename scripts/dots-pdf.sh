@@ -112,11 +112,14 @@ dest() {
             out="$base.$suffix-$n.pdf"
         done
     fi
-    [[ $out != "$pdf" ]] || die "refusing to overwrite the original"
+    local real_out real_pdf
+    real_out="$(realpath -m -- "$out")"
+    real_pdf="$(realpath -- "$pdf")"
+    [[ $real_out != "$real_pdf" ]] || die "refusing to overwrite the original"
     printf '%s' "$out"
 }
 
-pages() { pdfinfo "$1" | awk '$1 == "Pages:" { print $2 }'; }
+pages() { pdfinfo -- "$1" | awk '$1 == "Pages:" { print $2 }'; }
 
 # replace z with the real last page number (pdfcpu has no `z`)
 norm_range() {
@@ -187,7 +190,7 @@ last_hit() {
 
 cmd_info() {
     need_pdf "${1:-}"
-    pdfinfo "$1"
+    pdfinfo -- "$1"
     printf '\n-- signatures --\n'
     pyhanko sign list "$1" 2>/dev/null || true
     printf '\n-- form fields --\n'
@@ -198,7 +201,7 @@ cmd_info() {
 
 cmd_text() {
     need_pdf "${1:-}"
-    if [[ -n ${2:-} ]]; then pdftotext -layout "$1" "$2"; else pdftotext -layout "$1" -; fi
+    if [[ -n ${2:-} ]]; then pdftotext -layout -- "$1" "$2"; else pdftotext -layout -- "$1" -; fi
 }
 
 cmd_grep() {
@@ -226,8 +229,8 @@ cmd_annots() {
 cmd_images() {
     need_pdf "${1:-}"
     local dir="${2:-${1%.pdf}.images}"
-    mkdir -p "$dir"
-    pdfimages -all "$1" "$dir/img"
+    mkdir -p -- "$dir"
+    pdfimages -all -- "$1" "$dir/img"
     printf '%s\n' "$dir"
 }
 
@@ -235,14 +238,14 @@ cmd_render() {
     need_pdf "${1:-}"
     local page="${2:-1}" dpi="${3:-110}" out="${4:-}"
     out="${out:-${OUT:-${1%.pdf}.p$page.png}}"
-    pdftoppm -r "$dpi" -f "$page" -l "$page" -png -singlefile "$1" "${out%.png}"
+    pdftoppm -r "$dpi" -f "$page" -l "$page" -png -singlefile -- "$1" "${out%.png}"
     printf '%s\n' "$out"
 }
 
 cmd_diff() {
     need_pdf "${1:-}"
     need_pdf "${2:-}"
-    diff -u --label "$1" --label "$2" <(pdftotext -layout "$1" -) <(pdftotext -layout "$2" -) || true
+    diff -u --label "$1" --label "$2" -- <(pdftotext -layout -- "$1" -) <(pdftotext -layout -- "$2" -) || true
 }
 
 # --- organise ----------------------------------------------------------------
@@ -377,10 +380,11 @@ cmd_text_add() {
     local pdf="$1" page x y size out
     shift
     if [[ ${1:-} == --after ]]; then
+        (($# >= 3)) || die "usage: text-add <pdf> --after <anchor> <size> <text>"
         local hit hy1 hx2
-        hit="$(last_hit "$pdf" "${2:-}")"
+        hit="$(last_hit "$pdf" "$2")"
         read -r page _ hy1 hx2 _ <<<"$hit"
-        size="${3:-11}"
+        size="$3"
         x="$(awk -v v="$hx2" 'BEGIN { print v + 6 }')"
         # y is the bottom of the text box: sit the baseline on the anchor's baseline
         y="$(awk -v v="$hy1" -v s="$size" 'BEGIN { print v - 0.4 * s - 1 }')"
@@ -475,7 +479,7 @@ cmd_compress() {
     out="$(dest "$1" small)"
     gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -dCompatibilityLevel=1.6 \
         "-dPDFSETTINGS=/$level" -sOutputFile="$out" "$1"
-    printf '%s → %s\n' "$(du -h "$1" | cut -f1)" "$(du -h "$out" | cut -f1)" >&2
+    printf '%s → %s\n' "$(du -h -- "$1" | cut -f1)" "$(du -h -- "$out" | cut -f1)" >&2
     done_msg "$out"
 }
 
@@ -484,7 +488,7 @@ cmd_optimize() {
     local out
     out="$(dest "$1" optimized)"
     qpdf --linearize --object-streams=generate --recompress-flate "$1" "$out"
-    printf '%s → %s\n' "$(du -h "$1" | cut -f1)" "$(du -h "$out" | cut -f1)" >&2
+    printf '%s → %s\n' "$(du -h -- "$1" | cut -f1)" "$(du -h -- "$out" | cut -f1)" >&2
     done_msg "$out"
 }
 
@@ -513,6 +517,7 @@ cmd_encrypt() {
     # the owner password must differ from the open password, otherwise anyone who
     # can open the file can lift the restrictions. Random and discarded unless given.
     opw="${DOTS_PDF_OWNER_PASS:-$(head -c 18 /dev/urandom | base64)}"
+    [[ $upw != *$'\n'* && $opw != *$'\n'* ]] || die "passwords cannot contain newlines"
     out="$(dest "$pdf" locked)"
     mktmp
     # argument file keeps the passwords out of `ps`
@@ -540,7 +545,7 @@ cmd_meta() {
     local pdf="$1" out
     shift
     if (($# == 0)); then
-        exiftool -G1 -a -s "$pdf" | grep -E 'PDF|XMP' || true
+        exiftool -G1 -a -s -- "$pdf" | grep -E 'PDF|XMP' || true
         return
     fi
     # validate first so a rejected key leaves nothing behind
@@ -556,16 +561,16 @@ cmd_meta() {
         done
     fi
     out="$(dest "$pdf" meta)"
-    cp "$pdf" "$out"
     mktmp
+    cp -- "$pdf" "$TMP/work.pdf"
     if [[ $1 == --strip ]]; then
-        exiftool -q -overwrite_original -all:all= "$out"
+        exiftool -q -overwrite_original -all:all= -- "$TMP/work.pdf"
     else
-        exiftool -q -overwrite_original "${a[@]}" "$out"
+        exiftool -q -overwrite_original "${a[@]}" -- "$TMP/work.pdf"
     fi
     # exiftool only appends; rewriting drops the old values for real
-    qpdf --linearize "$out" "$TMP/clean.pdf"
-    mv "$TMP/clean.pdf" "$out"
+    qpdf --linearize "$TMP/work.pdf" "$TMP/clean.pdf"
+    mv -- "$TMP/clean.pdf" "$out"
     done_msg "$out"
 }
 
@@ -581,7 +586,7 @@ cmd_bookmarks() {
         done_msg "$out"
         ;;
     import)
-        [[ -f ${2:-} ]] || die "usage: bookmarks <pdf> import <bookmarks.json>"
+        [[ -f ${2:-} ]] || die "usage: bookmarks import <pdf> <bookmarks.json>"
         out="$(dest "$pdf" bookmarked)"
         quiet pcpu bookmarks import "$pdf" "$2" "$out"
         done_msg "$out"
@@ -629,10 +634,10 @@ cmd_to_images() {
     need_pdf "${1:-}"
     local fmt="${2:-png}" dpi="${3:-150}" dir
     dir="${OUT:-${1%.pdf}.pages}"
-    mkdir -p "$dir"
+    mkdir -p -- "$dir"
     case "$fmt" in
-    png) pdftoppm -r "$dpi" -png "$1" "$dir/page" ;;
-    jpg | jpeg) pdftoppm -r "$dpi" -jpeg "$1" "$dir/page" ;;
+    png) pdftoppm -r "$dpi" -png -- "$1" "$dir/page" ;;
+    jpg | jpeg) pdftoppm -r "$dpi" -jpeg -- "$1" "$dir/page" ;;
     *) die "format: png | jpg" ;;
     esac
     printf '%s\n' "$dir"
@@ -642,14 +647,14 @@ cmd_from_images() {
     (($# > 0)) || die "from-images <img>... -o OUT"
     local out="${OUT:-${1%.*}.pdf}"
     [[ ! -e $out || $FORCE -eq 1 ]] || die "already exists: $out (use --force)"
-    img2pdf "$@" -o "$out"
+    img2pdf -o "$out" -- "$@"
     done_msg "$out"
 }
 
 cmd_from_office() {
     command -v soffice >/dev/null || die "LibreOffice (soffice) is not installed"
     [[ -f ${1:-} ]] || die "not a file: ${1:-}"
-    local src="$1" base made out n=1
+    local src="$1" base name made out n=1
     base="${src%.*}"
     if [[ -n $OUT ]]; then
         out="$OUT"
@@ -666,8 +671,9 @@ cmd_from_office() {
     # <name>.pdf there without asking. Its own profile dir too, so a
     # LibreOffice that is already open can't swallow the request.
     soffice -env:UserInstallation="file://$TMP/lo-profile" --headless \
-        --convert-to pdf --outdir "$TMP" "$src" >/dev/null
-    made="$TMP/$(basename "${src%.*}").pdf"
+        --convert-to pdf --outdir "$TMP" -- "$src" >/dev/null
+    name="$(basename -- "$src")"
+    made="$TMP/${name%.*}.pdf"
     [[ -f $made ]] || die "LibreOffice produced no PDF for $src"
     mv -- "$made" "$out"
     done_msg "$out"

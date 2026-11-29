@@ -73,7 +73,8 @@ HudPanel {
         Image {
             id: cover
             anchors.fill: parent
-            source: Services.Media.artUrl
+            // Restrict lock-screen cover art to local files to avoid remote fetches while locked.
+            source: /^file:\/\//.test(Services.Media.artUrl) ? Services.Media.artUrl : ""
             sourceSize: Qt.size(width * 2, height * 2)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -109,6 +110,7 @@ HudPanel {
             width: parent.width
             elide: Text.ElideRight
             text: Services.Media.title || "Unknown track"
+            textFormat: Text.PlainText
             font.family: LockTheme.mono
             font.pixelSize: 14 * media.sc
             font.weight: Font.Bold
@@ -119,6 +121,7 @@ HudPanel {
             width: parent.width
             elide: Text.ElideRight
             text: Services.Media.artist
+            textFormat: Text.PlainText
             visible: text.length > 0
             font.family: LockTheme.mono
             font.pixelSize: 12 * media.sc

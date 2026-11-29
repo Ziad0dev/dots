@@ -563,7 +563,7 @@ Singleton {
             for (const r of due) {
                 root.act("alert");
                 root.say("⏰ " + r.text, 12000);
-                Quickshell.execDetached(["notify-send", "-a", adapter.name, "-i", "alarm-clock", "⏰ " + adapter.name, r.text]);
+                Quickshell.execDetached(["notify-send", "-a", adapter.name, "-i", "alarm-clock", "--", "⏰ " + adapter.name, r.text]);
             }
         }
     }
@@ -610,6 +610,56 @@ Singleton {
             Quickshell.execDetached(["sh", "-c", cmd]);
     }
 
+    // Parse a FreeDesktop Exec= string into an argv array without a shell,
+    // stripping field codes (%u, %F, …) and Flatpak's @@ … @@ file-forwarding markers.
+    function splitDesktopExec(execStr) {
+        const s = String(execStr || "").trim();
+        const argv = [];
+        let cur = "";
+        let inToken = false;
+        let inQuote = false;
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (inQuote) {
+                if (ch === "\\" && i + 1 < s.length) {
+                    cur += s[++i];
+                } else if (ch === '"') {
+                    inQuote = false;
+                } else {
+                    cur += ch;
+                }
+            } else if (ch === '"') {
+                inQuote = true;
+                inToken = true;
+            } else if (ch === "\\" && i + 1 < s.length) {
+                cur += s[++i];
+                inToken = true;
+            } else if (/\s/.test(ch)) {
+                if (inToken) {
+                    argv.push(cur);
+                    cur = "";
+                    inToken = false;
+                }
+            } else {
+                cur += ch;
+                inToken = true;
+            }
+        }
+        if (inToken)
+            argv.push(cur);
+
+        const out = [];
+        for (let i = 0; i < argv.length; i++) {
+            const tok = argv[i];
+            if (/^%[uUfFdDnNickvm]$/.test(tok) || tok === "@@" || tok === "@@u")
+                continue;
+            const cleaned = tok.replace(/%[uUfFdDnNickvm]/g, "").replace(/%%/g, "%");
+            if (cleaned.length > 0)
+                out.push(cleaned);
+        }
+        return out;
+    }
+
     // Runs an action from the hub (or a trick). `inTerminal` forces a
     // terminal for commands.
     function run(a, inTerminal) {
@@ -620,10 +670,16 @@ Singleton {
         case "cmd":
             exec(a.value, inTerminal || a.terminal);
             break;
-        case "app":
-            // field codes, and Flatpak's empty @@ … @@ file-forwarding pair
-            exec(a.value.replace(/%[uUfFdDnNickvm]/g, "").replace(/\s@@u?\s+@@(?=\s|$)/g, " ").trim(), inTerminal);
+        case "app": {
+            const argv = splitDesktopExec(a.value);
+            if (argv.length === 0)
+                return;
+            if (inTerminal)
+                Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e"].concat(argv));
+            else
+                Quickshell.execDetached(argv);
             break;
+        }
         case "note": {
             const n = (Notes.notes || []).find(x => x.id === a.value);
             if (n)
@@ -631,13 +687,15 @@ Singleton {
             break;
         }
         case "calc":
-            Quickshell.execDetached(["wl-copy", a.value]);
+            Quickshell.execDetached(["wl-copy", "--", a.value]);
             say("copied " + a.value + " ✓");
             return;
         case "web":
             Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(a.value)]);
             break;
         case "url":
+            if (!/^https?:\/\//i.test(String(a.value || "")))
+                return;
             Quickshell.execDetached(["xdg-open", a.value]);
             break;
         case "remind":

@@ -33,7 +33,12 @@ end
 local stdout = io.stdout
 local realOpen = io.open
 local realPopen = io.popen
+local realLines = io.lines
+local realLoadfile = loadfile
+local realDofile = dofile
 local getinfo = debug.getinfo
+local sethook = debug.sethook
+local traceback = debug.traceback
 
 -- ── JSON ────────────────────────────────────────────────────────────────────
 
@@ -274,14 +279,93 @@ local function refuse()
     return nil, "not allowed while reading binds"
 end
 
+-- Normalize a path and reject any ".." traversal or NUL bytes so config
+-- probing can only read files inside `dir`.
+local function normalizePath(p)
+    if type(p) ~= "string" or p:find("\0", 1, true) then
+        return nil
+    end
+    local abs = p:sub(1, 1) == "/"
+    local parts = {}
+    for seg in p:gmatch("[^/]+") do
+        if seg == ".." then
+            return nil
+        elseif seg ~= "." then
+            parts[#parts + 1] = seg
+        end
+    end
+    return (abs and "/" or "") .. table.concat(parts, "/")
+end
+
+local cleanDir = assert(normalizePath(dir), "invalid config dir")
+local homeDir = os.getenv("HOME")
+local hyprConfigDir = homeDir and normalizePath(homeDir .. "/.config/hypr") or nil
+local xdgState = os.getenv("XDG_STATE_HOME") or (homeDir and (homeDir .. "/.local/state") or nil)
+local hyprStateDir = xdgState and normalizePath(xdgState .. "/dots/hypr") or nil
+
+local function underDir(norm, root)
+    return root ~= nil and (norm == root or norm:sub(1, #root + 1) == root .. "/")
+end
+
+local function safePath(p, allowState)
+    if type(p) ~= "string" or p:find("\0", 1, true) then
+        return nil, "not allowed while reading binds"
+    end
+    local norm = normalizePath(p)
+    if not norm then
+        return nil, "not allowed while reading binds"
+    end
+    if underDir(norm, cleanDir) or underDir(norm, hyprConfigDir) or (allowState and underDir(norm, hyprStateDir)) then
+        return norm
+    end
+    if p:sub(1, 1) ~= "/" then
+        local joined = normalizePath(cleanDir .. "/" .. p)
+        if joined and underDir(joined, cleanDir) then
+            return joined
+        end
+    end
+    return nil, "not allowed while reading binds"
+end
+
 print = capture
 io.write = capture
 io.popen = refuse
+io.input = refuse
+io.output = refuse
+io.tmpfile = refuse
+io.lines = function(path, ...)
+    if path == nil then
+        return refuse()
+    end
+    local sp, err = safePath(path, true)
+    if not sp then
+        error(err, 2)
+    end
+    return realLines(sp, ...)
+end
 io.open = function(path, mode)
     if mode and mode:find("[wa+]") then
         return refuse()
     end
-    return realOpen(path, mode)
+    local sp, err = safePath(path, true)
+    if not sp then
+        return nil, err
+    end
+    return realOpen(sp, mode)
+end
+loadfile = function(path, mode, env)
+    local sp, err = safePath(path)
+    if not sp then
+        return nil, err
+    end
+    return realLoadfile(sp, mode, env)
+end
+dofile = function(path)
+    local sp, err = safePath(path)
+    if not sp then
+        error(err, 2)
+    end
+    return realDofile(sp)
 end
 os.execute = refuse
 os.remove = refuse
@@ -290,28 +374,35 @@ os.tmpname = refuse
 os.exit = function() error("os.exit called", 2) end
 package.loadlib = refuse
 package.cpath = ""
-package.path = dir .. "/?.lua;" .. dir .. "/?/init.lua;" .. package.path
+package.path = cleanDir .. "/?.lua;" .. cleanDir .. "/?/init.lua"
 
 -- rise: Hyprland's require also takes a path relative to the requiring file,
 -- with a `*` glob in its last part (`require("./modules/*.lua")` loads every
 -- match, in name order). Plain module names go to Lua's own require.
 local realRequire = require
 require = function(name)
-    if type(name) ~= "string" or not (name:find("^%.%.?/") or name:find("%*")) then
+    if type(name) ~= "string" or name:find("\0", 1, true) or name:find("%.%.") then
+        error("not allowed while reading binds", 2)
+    end
+    if not (name:find("^%./") or name:find("%*")) then
         return realRequire(name)
     end
     local src = getinfo(2, "S").source
-    local base = src:sub(1, 1) == "@" and src:sub(2):match("^(.*)/[^/]*$") or dir
+    local base = src:sub(1, 1) == "@" and src:sub(2):match("^(.*)/[^/]*$") or cleanDir
     local path = base .. "/" .. name:gsub("^%./", "")
     local folder, leaf = path:match("^(.*)/([^/]*)$")
+    local safeFolder, folderErr = safePath(folder)
+    if not safeFolder then
+        error(folderErr, 2)
+    end
     local files = {}
     if leaf:find("%*") then
         local pat = "^" .. leaf:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*") .. "$"
-        local ls = realPopen("ls -1 -- '" .. folder:gsub("'", "'\\''") .. "' 2>/dev/null")
+        local ls = realPopen("ls -1 -- '" .. safeFolder:gsub("'", "'\\''") .. "' 2>/dev/null")
         if ls then
             for entry in ls:lines() do
                 if entry:find(pat) then
-                    files[#files + 1] = folder .. "/" .. entry
+                    files[#files + 1] = safeFolder .. "/" .. entry
                 end
             end
             ls:close()
@@ -322,7 +413,11 @@ require = function(name)
     end
     local last
     for _, file in ipairs(files) do
-        local chunk, err = loadfile(file)
+        local sf, fErr = safePath(file)
+        if not sf then
+            error(fErr, 2)
+        end
+        local chunk, err = realLoadfile(sf)
         if not chunk then
             error(err, 2)
         end
@@ -331,16 +426,20 @@ require = function(name)
     return last
 end
 
--- Hyprland has a watchdog for runaway configs; so does this.
-debug.sethook(function() error("the config ran too long", 2) end, "", 50000000)
+-- Remove debug from the guest environment so untrusted config code can't
+-- inspect upvalues or clear the instruction hook.
+debug = nil
 
-local chunk, loadErr = loadfile(main)
+-- Hyprland has a watchdog for runaway configs; so does this.
+sethook(function() error("the config ran too long", 2) end, "", 50000000)
+
+local chunk, loadErr = realLoadfile(main)
 local ok, err = false, loadErr
 if chunk then
-    ok, err = xpcall(chunk, debug.traceback)
+    ok, err = xpcall(chunk, traceback)
 end
 
-debug.sethook()
+sethook()
 
 stdout:write(encode({
     ok = ok,

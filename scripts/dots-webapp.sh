@@ -42,32 +42,32 @@ valid_url() {
 # checks are the transport (https, redirects included), size and content
 # type; the file is only ever drawn, never run.
 fetch_icon() { # fetch_icon URL SLUG -> prints the icon name, or fails
-    local url="$1" slug="$2" tmp mime dir ext
+    local url="$1" slug="$2" mime dir ext
     [[ $url =~ ^https://[^[:space:]]+$ ]] || die "the icon address must be https"
-    tmp=$(mktemp)
-    if ! curl --proto '=https' --tlsv1.2 -fsSL --max-time 20 --max-filesize 2000000 -o "$tmp" -- "$url"; then
-        rm -f "$tmp"
+    _icon_tmp=$(mktemp)
+    trap 'rm -f -- "${_icon_tmp:-}"' EXIT
+    if ! curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --max-time 20 --max-filesize 2000000 -o "$_icon_tmp" -- "$url"; then
         die "couldn't download the icon"
     fi
-    mime=$(file -b --mime-type -- "$tmp")
+    mime=$(file -b --mime-type -- "$_icon_tmp")
     case "$mime" in
         image/png) dir="$icons/256x256/apps" ext=png ;;
         image/svg+xml) dir="$icons/scalable/apps" ext=svg ;;
         *)
-            rm -f "$tmp"
             die "the icon is $mime, not a PNG or SVG"
             ;;
     esac
     mkdir -p "$dir"
-    chmod 644 "$tmp"
+    chmod 644 "$_icon_tmp"
     # one icon per app: an earlier one in the other format would win
     rm -f -- "$icons/256x256/apps/dots-webapp-$slug.png" "$icons/scalable/apps/dots-webapp-$slug.svg"
-    mv -f -- "$tmp" "$dir/dots-webapp-$slug.$ext"
+    mv -f -- "$_icon_tmp" "$dir/dots-webapp-$slug.$ext"
+    _icon_tmp=""
     printf 'dots-webapp-%s' "$slug"
 }
 
 cmd_install() {
-    local name="${1:-}" url="${2:-}" icon_url="${3:-}" slug icon file tmp
+    local name="${1:-}" url="${2:-}" icon_url="${3:-}" slug icon file
     [ -n "$name" ] && [ -n "$url" ] || die "usage: dots-webapp install NAME URL [ICON-URL]"
     # the name goes into a desktop file's Name=: one plain line
     [[ $name =~ ^[[:alnum:]][[:alnum:]\ ._+-]{0,39}$ ]] || die "keep the name to letters, digits, spaces and . _ + -"
@@ -84,10 +84,11 @@ cmd_install() {
         icon=$(fetch_icon "$icon_url" "$slug") || exit 1
     fi
     mkdir -p "$apps"
-    tmp=$(mktemp "$file.XXXXXX")
+    _desktop_tmp=$(mktemp "$file.XXXXXX")
+    trap 'rm -f -- "${_desktop_tmp:-}"' EXIT
     # Exec names the entry, not the URL: a URL in Exec would need desktop-file
     # escaping (% and quotes), and open reads it back from X-Dots-Url
-    cat >"$tmp" <<EOF
+    cat >"$_desktop_tmp" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$name
@@ -98,8 +99,9 @@ Categories=Network;WebBrowser;
 StartupNotify=true
 X-Dots-Url=$url
 EOF
-    chmod 644 "$tmp"
-    mv -f -- "$tmp" "$file"
+    chmod 644 "$_desktop_tmp"
+    mv -f -- "$_desktop_tmp" "$file"
+    _desktop_tmp=""
 }
 
 cmd_remove() {

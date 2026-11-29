@@ -102,7 +102,11 @@ PanelWindow {
     // ── scan-result cache → instant (re)open (shared with the other media browsers) ──
     readonly property string scanCachePath: Quickshell.env("HOME") + "/.cache/quickshell-scan-" + (isVideos ? "videos" : "screenshots")
     property string _lastScan: ""
-    function liveScanCmd() { var c = panel.buildScanCmd(); c[2] = c[2] + " | tee " + panel.shq(panel.scanCachePath); return c }
+    function liveScanCmd() {
+        var c = panel.buildScanCmd()
+        c[2] = "SC=" + panel.shq(panel.scanCachePath) + "; mkdir -p \"$(dirname \"$SC\")\"; ST=$(mktemp \"$(dirname \"$SC\")/.scan.XXXXXX\") || exit 1; trap 'rm -f \"$ST\"' EXIT; ( " + c[2] + " ) > \"$ST\" && mv -f \"$ST\" \"$SC\" && cat \"$SC\""
+        return c
+    }
     function runScan() {
         cacheProc.running = false; cacheProc.running = true
         scanProc.command = panel.liveScanCmd(); scanProc.running = false; scanProc.running = true
@@ -230,28 +234,20 @@ PanelWindow {
     onSelectedIndexChanged: confirmDelete = false
     readonly property var sel: imageArray[selectedIndex] || null
 
-    Process {
-        id: deleteProc
-        command: []
-        onExited: function(code) {       // rescan only on success; on trash failure keep the file + warn (no silent rm)
-            if (code !== 0) { console.warn("MediaBrowser: trash failed (gio/trash-put unavailable) — file KEPT, not deleted"); return }
-            scanProc.command = panel.liveScanCmd()
-            scanProc.running = false; scanProc.running = true
-        }
-    }
     function deleteFocused() {
         if (!sel || !sel.filePath) return
-        deleteProc.command = ["bash", "-c", "f=" + shq(sel.filePath) + "; gio trash -- \"$f\" 2>/dev/null || trash-put -- \"$f\" 2>/dev/null"]
-        deleteProc.running = false; deleteProc.running = true
+        var path = sel.filePath
+        // execDetached so closing this lazily-loaded panel doesn't kill trash/wl-copy
+        Quickshell.execDetached(["bash", "-c", "if command -v gio >/dev/null; then gio trash -- \"$1\" 2>/dev/null; elif command -v trash-put >/dev/null; then trash-put -- \"$1\" 2>/dev/null; fi", "_", path])
+        imageArray = imageArray.filter(function(x) { return x.filePath !== path })
+        if (selectedIndex >= imageArray.length) selectedIndex = Math.max(0, imageArray.length - 1)
         confirmDelete = false
     }
-    Process { id: copyProc; command: [] }
     function copyFocused() {
         if (!sel || !sel.filePath) return
-        copyProc.command = panel.isVideos
-            ? ["bash", "-c", "printf '%s' " + shq(sel.filePath) + " | wl-copy"]
-            : ["bash", "-c", "wl-copy --type image/png < " + shq(sel.filePath)]
-        copyProc.running = false; copyProc.running = true
+        Quickshell.execDetached(panel.isVideos
+            ? ["wl-copy", "--", sel.filePath]
+            : ["bash", "-c", "wl-copy --type image/png < \"$1\"", "_", sel.filePath])
     }
 
     // ── Carousel geometry ──
@@ -319,6 +315,7 @@ PanelWindow {
         visible: root.mediaBrowserVisible && panel.active && panel.ready && Model.matchCount(panel.imageArray, panel.filterText) === 0
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: "No matches: " + panel.filterText + "\n\nBackspace to edit, or Esc to clear"
         color: root.ink
         font.family: root.mono; font.pixelSize: 16; font.letterSpacing: 1
@@ -396,7 +393,7 @@ PanelWindow {
                     var fp = imgData.thumbnailPath || ""
                     if (!fp && !panel.isVideos) fp = imgData.filePath
                     if (panel.isVideos && fp === imgData.filePath) return ""
-                    return fp ? "file://" + fp : ""
+                    return fp ? root.fileUrl(fp) : ""
                 }
 
                 visible: nearby
@@ -504,6 +501,7 @@ PanelWindow {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
+            textFormat: Text.PlainText
             text: (panel.isVideos ? "Videos · " : "Screenshots · ") + panel.currentLabel()
             color: panel.footerText
             renderType: Text.NativeRendering
@@ -515,6 +513,7 @@ PanelWindow {
             visible: panel.filterText.length > 0 && !panel.confirmDelete
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
+            textFormat: Text.PlainText
             text: panel.filterText
             color: panel.footerText; opacity: 0.95
             renderType: Text.NativeRendering

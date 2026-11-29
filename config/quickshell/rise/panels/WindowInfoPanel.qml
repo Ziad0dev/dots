@@ -137,7 +137,7 @@ PanelWindow {
                     ScreencopyView {
                         id: shot
                         anchors.centerIn: parent
-                        readonly property real ar: sourceSize.width > 0 ? sourceSize.width / sourceSize.height : 16 / 10
+                        readonly property real ar: sourceSize.width > 0 && sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 16 / 10
                         width: Math.min(parent.width - 16, (parent.height - 16) * ar)
                         height: width / ar
                         captureSource: wi.visible ? wi.toplevel : null

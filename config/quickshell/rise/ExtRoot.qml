@@ -355,11 +355,15 @@ Scope {
                 return;
             }
             ext.prepare();
-            ext.load(picker).open();
+            const item = ext.load(picker);
+            if (item)
+                item.open();
         }
         function wallhaven(): void {
             ext.prepare();
             const p = ext.load(picker);
+            if (!p)
+                return;
             p.open();
             p.setMode("wallhaven");
         }
@@ -382,12 +386,14 @@ Scope {
                 return;
             }
             ext.prepare();
-            ext.load(keybinds).open();
+            const item = ext.load(keybinds);
+            if (item)
+                item.open();
         }
         function open(): void {
             ext.prepare();
             const p = ext.load(keybinds);
-            if (!p.visible)
+            if (p && !p.visible)
                 p.open();
         }
         function close(): void {
@@ -405,7 +411,9 @@ Scope {
                 return;
             }
             ext.prepare();
-            ext.load(notes).opened = true;
+            const item = ext.load(notes);
+            if (item)
+                item.opened = true;
         }
     }
 
@@ -414,7 +422,9 @@ Scope {
         function toggle(): void {
             if (!notepad.item || !notepad.item.visible)
                 ext.prepare();
-            ext.load(notepad).toggle();
+            const item = ext.load(notepad);
+            if (item)
+                item.toggle();
         }
     }
 
@@ -427,7 +437,9 @@ Scope {
                 return;
             }
             ext.prepare();
-            ext.load(avatar).open();
+            const item = ext.load(avatar);
+            if (item)
+                item.open();
         }
     }
 
@@ -436,7 +448,9 @@ Scope {
         function toggle(): void {
             if (!oracle.item || !oracle.item.visible)
                 ext.prepare();
-            ext.load(oracle).toggle();
+            const item = ext.load(oracle);
+            if (item)
+                item.toggle();
         }
         // scripting: wake a dots-llm backend, ask, read the last answer
         function wake(unit: string): void { Services.Oracle.wake(unit); }
@@ -460,7 +474,9 @@ Scope {
         function toggle(): void {
             if (!timer.item || !timer.item.visible)
                 ext.prepare();
-            ext.load(timer).toggle();
+            const item = ext.load(timer);
+            if (item)
+                item.toggle();
         }
     }
 
@@ -475,6 +491,8 @@ Scope {
             }
             ext.prepare();
             const p = ext.load(network);
+            if (!p)
+                return;
             if (tab === "wifi")
                 p.currentTab = 0;
             else if (tab === "bluetooth")
@@ -491,25 +509,37 @@ Scope {
     IpcHandler {
         target: "themes"
         function toggle(): void {
-            if (themes.item && themes.item.visible)
+            if (themes.item && themes.item.visible) {
                 themes.item.close();
-            else
-                ext.themesPanel().open();
+            } else {
+                const p = ext.themesPanel();
+                if (p) p.open();
+            }
         }
         function desktop(): void {
-            if (themes.item && themes.item.visible && themes.item.tab === "desktop")
+            if (themes.item && themes.item.visible && themes.item.tab === "desktop") {
                 themes.item.close();
-            else
-                ext.themesPanel().openTab("desktop");
+            } else {
+                const p = ext.themesPanel();
+                if (p) p.openTab("desktop");
+            }
         }
-        function lockscreen(): void { ext.themesPanel().openTab("lock"); }
-        function widgets(): void { ext.themesPanel().openTab("widgets"); }
+        function lockscreen(): void {
+            const p = ext.themesPanel();
+            if (p) p.openTab("lock");
+        }
+        function widgets(): void {
+            const p = ext.themesPanel();
+            if (p) p.openTab("widgets");
+        }
         // icon theme, cursor and fonts (FontsIconsTab, dots-appearance)
         function look(): void {
-            if (themes.item && themes.item.visible && themes.item.tab === "look")
+            if (themes.item && themes.item.visible && themes.item.tab === "look") {
                 themes.item.close();
-            else
-                ext.themesPanel().openTab("look");
+            } else {
+                const p = ext.themesPanel();
+                if (p) p.openTab("look");
+            }
         }
     }
 
@@ -529,10 +559,12 @@ Scope {
     IpcHandler {
         target: "widgets"
         function toggle(): void {
-            if (themes.item && themes.item.visible && themes.item.tab === "widgets")
+            if (themes.item && themes.item.visible && themes.item.tab === "widgets") {
                 themes.item.close();
-            else
-                ext.themesPanel().openTab("widgets");
+            } else {
+                const p = ext.themesPanel();
+                if (p) p.openTab("widgets");
+            }
         }
         function enable(id: string): void { Services.DesktopWidgets.setEnabled(id, true); }
         function disable(id: string): void { Services.DesktopWidgets.setEnabled(id, false); }
@@ -542,20 +574,29 @@ Scope {
     IpcHandler {
         target: "lockscreen"
         function toggle(): void {
-            if (themes.item && themes.item.visible && themes.item.tab === "lock")
+            if (themes.item && themes.item.visible && themes.item.tab === "lock") {
                 themes.item.close();
-            else
-                ext.themesPanel().openTab("lock");
+            } else {
+                const p = ext.themesPanel();
+                if (p) p.openTab("lock");
+            }
         }
-        function lock(): void { Quickshell.execDetached(["loginctl", "lock-session"]); }
+        function lock(): void { Quickshell.execDetached(["dots-lock"]); }
         // Which lock hypridle starts (ext/scripts/lock): "themed" (these lock
         // screens) or "classic" (quickshell -c lock).
         function engine(which: string): void {
             if (which === "themed" || which === "classic")
-                Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" > \"${XDG_STATE_HOME:-$HOME/.local/state}/dots/shell/ext/lock-engine\"", "sh", which]);
+                Quickshell.execDetached([
+                    "sh", "-c",
+                    "dir=\"${XDG_STATE_HOME:-$HOME/.local/state}/dots/shell/ext\"; mkdir -p -- \"$dir\" && printf '%s\\n' \"$1\" > \"$dir/lock-engine\"",
+                    "sh", which
+                ]);
         }
         function currentEngine(): string { return lockEngine.text().trim() || "themed"; }
-        function preview(theme: string): void { ext.load(themes).preview(theme); }
+        function preview(theme: string): void {
+            const p = ext.load(themes);
+            if (p) p.preview(theme);
+        }
     }
 
     FileView {
@@ -568,8 +609,8 @@ Scope {
 
     IpcHandler {
         target: "cavaWidget"
-        function toggle(): void { cavaWidget.item.toggle(); }
-        function edit(): void { cavaWidget.item.edit(); }
+        function toggle(): void { if (cavaWidget.item) cavaWidget.item.toggle(); }
+        function edit(): void { if (cavaWidget.item) cavaWidget.item.edit(); }
         function reset(): void { Services.CavaWidget.reset(); }
     }
 

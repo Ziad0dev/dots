@@ -15,14 +15,16 @@ Item {
     //    read straight from root.aiCl* — the one parse in ThemeAiUsage.qml that
     //    AiUsagePanel renders from too ──
     property bool clActive: false
+    property bool agyActive: false
 
     // ── signal: running OR fresh non-zero usage ──
     readonly property bool clSignal: clActive || (root.aiClPct5h > 0 && root.aiClFresh)
+    readonly property bool agySignal: agyActive || (root.aiAgyTokens5h > 0 && root.aiAgyFresh)
 
     readonly property int  pct5hStep: Math.round(root.aiClPct5h / 5) * 5
 
-    // show whenever the gate is on AND Claude is running or has fresh usage
-    readonly property bool shown: clSignal && root.modAi
+    // show whenever the gate is on AND Claude or Antigravity is running or has fresh usage
+    readonly property bool shown: (clSignal || agySignal) && root.modAi
 
     readonly property string tooltipText: {
         var lines = []
@@ -34,6 +36,15 @@ Item {
             if (root.aiClPct7d > 0) lines.push("7d: " + root.aiClPct7d + "%" + (c7 ? "  (reset in " + c7 + ")" : ""))
             if (root.aiClTokens)    lines.push(root.aiClTokens + " tokens" + (root.aiClRate ? "  · " + root.aiClRate : ""))
             if (root.aiClToday > 0) lines.push("today: " + (root.aiClToday / 1e6).toFixed(2) + "M tok")
+        }
+        if (root.aiAgyHas || agyActive) {
+            if (lines.length) lines.push("")
+            lines.push("Antigravity" + (root.aiAgyModel ? " · " + root.aiAgyModel : ""))
+            lines.push("5h: " + root.aiFmtTok(root.aiAgyTokens5h) + "  · today: " + root.aiFmtTok(root.aiAgyTokensToday) + "  · 7d: " + root.aiFmtTok(root.aiAgyTokens7d))
+            if (root.aiAgyRate) lines.push("rate: " + root.aiAgyRate)
+            if (root.aiNeonHas) {
+                lines.push("Google Neon: " + root.aiFmtTok(root.aiNeonTokens5h) + " (5h) · " + root.aiFmtTok(root.aiNeonTokensToday) + " (today) · " + root.aiFmtTok(root.aiNeonTokens7d) + " (7d)")
+            }
         }
         return lines.length ? lines.join("\n") : "AI usage"
     }
@@ -51,17 +62,30 @@ Item {
         id: detectClaude
         // Nix wraps the binary, so the process is ".claude-wrapped"; the Chrome
         // native host runs the same binary and is skipped. pgrep alone, no shell.
+        stdinEnabled: false
         command: ["pgrep", "-ax", "\\.?claude(-wrapped)?"]
         stdout: StdioCollector {
             onStreamFinished: rootMod.clActive = String(this.text || "").split("\n")
                 .some(l => l.trim() !== "" && l.indexOf("--chrome-native-host") < 0)
         }
     }
+    Process {
+        id: detectAgy
+        stdinEnabled: false
+        command: ["pgrep", "-ax", "\\.?agy(-wrapped)?|antigravity"]
+        stdout: StdioCollector {
+            onStreamFinished: rootMod.agyActive = String(this.text || "").split("\n")
+                .some(l => l.trim() !== "")
+        }
+    }
     Timer {
         // each check scans /proc (~25 ms of CPU); a usage pill needn't know
         // within 5 s, and its numbers only refresh every 10 min anyway
         interval: 15000; running: root.modAi || root.aiUsageVisible; repeat: true; triggeredOnStart: true
-        onTriggered: { detectClaude.running = false; detectClaude.running = true }
+        onTriggered: {
+            detectClaude.running = false; detectClaude.running = true
+            detectAgy.running = false; detectAgy.running = true
+        }
     }
 
     // ── background pill ──
@@ -83,6 +107,7 @@ Item {
         // Claude nerd-font glyph with bottom-to-top usage fill
         Item {
             id: iconItem
+            visible: rootMod.clSignal
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: 15
             implicitHeight: 15
@@ -124,6 +149,7 @@ Item {
         }
 
         DetailFold {
+            visible: rootMod.clSignal
             anchors.verticalCenter: parent.verticalCenter
             shown: rootMod.detail || root.aiClBlocked
             contentWidth: foldValue3.implicitWidth
@@ -135,6 +161,36 @@ Item {
                     ? "BLK"
                     : (rootMod.clSignal ? String(root.aiClPct5h).padStart(2, "0") + "%" : "··")
                 color: root.aiClBlocked ? root.barAlert : root.barValue
+                font.family: root.mono
+                font.pixelSize: 12
+                Behavior on color { CAnim { ms: 200 } }
+            }
+        }
+
+        // Antigravity / Google Neon glyph + compact token readout
+        UiText {
+            visible: rootMod.agySignal
+            anchors.verticalCenter: parent.verticalCenter
+            text: "✦"
+            color: root.aiNeonHas ? root.seal : root.barValue
+            font.family: root.mono
+            font.pixelSize: 13
+            Behavior on color { CAnim { ms: 200 } }
+        }
+
+        DetailFold {
+            visible: rootMod.agySignal
+            anchors.verticalCenter: parent.verticalCenter
+            shown: rootMod.detail
+            contentWidth: foldAgyVal.implicitWidth
+            contentHeight: foldAgyVal.implicitHeight
+            UiText {
+                id: foldAgyVal
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.aiAgyHas
+                    ? root.aiFmtTok(root.aiAgyTokens5h > 0 ? root.aiAgyTokens5h : root.aiAgyTokensToday)
+                    : "··"
+                color: root.barValue
                 font.family: root.mono
                 font.pixelSize: 12
                 Behavior on color { CAnim { ms: 200 } }

@@ -1075,6 +1075,13 @@ ThemeAiUsage {
     property var notifService: null           // NotificationService, set by VariantRoot
     property bool capsLockOn: false           // any keyboard's capslock LED lit
 
+    // Percent-encode path segments so '#', '?' and '%' in filenames aren't
+    // misparsed as URL fragments, queries, or escapes by Qt Image / openUrl.
+    function fileUrl(path) {
+        if (!path) return ""
+        return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+    }
+
     // Every keyboard has its own LED. Builtin reads and a read -t sleep keep
     // the loop fork-free; it prints only on change, and ends with the shell
     // (kill -0 on the parent, also a builtin): with KillMode=process a restart
@@ -1083,7 +1090,7 @@ ThemeAiUsage {
         running: true
         command: ["bash", "-c",
             "p=$PPID; exec {t}<> <(:); last=; while kill -0 $p 2>/dev/null; do on=0; " +
-            "for f in /sys/class/leds/*::capslock/brightness; do read -r v < \"$f\" && [ \"$v\" != 0 ] && on=1; done; " +
+            "for f in /sys/class/leds/*::capslock/brightness; do [ -r \"$f\" ] || continue; read -r v < \"$f\" && [ \"$v\" != 0 ] && on=1; done; " +
             "[ \"$on\" != \"$last\" ] && echo $on && last=$on; read -t 0.25 -u $t; done"]
         stdout: SplitParser { onRead: function(line) { theme.capsLockOn = line.trim() === "1" } }
     }

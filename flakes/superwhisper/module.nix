@@ -13,6 +13,24 @@ let
   cfg = config.services.superwhisper;
   bin = lib.getExe cfg.package;
 
+  # Quote a systemd Environment= entry so spaces, quotes or % in the path don't split or expand.
+  systemdEnv =
+    k: v:
+    ''"${k}=${
+      lib.replaceStrings
+        [
+          "\\"
+          "\""
+          "%"
+        ]
+        [
+          "\\\\"
+          "\\\""
+          "%%"
+        ]
+        v
+    }"'';
+
   # Superwhisper only writes into a bindings file that exists (it takes the
   # file for the config's entry point), so start it empty.
   prepare = pkgs.writeShellApplication {
@@ -98,7 +116,7 @@ in
       };
       Service = {
         Type = "simple";
-        Environment = [ "SUPERWHISPER_HYPR_BINDINGS=${cfg.hyprlandBindingsFile}" ];
+        Environment = [ (systemdEnv "SUPERWHISPER_HYPR_BINDINGS" cfg.hyprlandBindingsFile) ];
         ExecStartPre = lib.getExe prepare;
         ExecStart = "${bin} daemon";
         # Upstream's: give back the playback it ducked and the shortcuts it
@@ -144,7 +162,7 @@ in
       };
       Service = {
         Type = "oneshot";
-        Environment = [ "SUPERWHISPER_HYPR_BINDINGS=${cfg.hyprlandBindingsFile}" ];
+        Environment = [ (systemdEnv "SUPERWHISPER_HYPR_BINDINGS" cfg.hyprlandBindingsFile) ];
         ExecStart = lib.getExe applyShortcuts;
         TimeoutStartSec = 60;
         NoNewPrivileges = true;

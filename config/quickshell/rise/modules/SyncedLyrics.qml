@@ -83,8 +83,9 @@ Item {
     readonly property string fetchScript:
         "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/dots-lyrics\"; mkdir -p \"$d\"; " +
         "f=\"$d/$(printf '%s|%s|%s|%s' \"$1\" \"$2\" \"$3\" \"$4\" | md5sum | cut -d' ' -f1).json\"; " +
+        "t=\"$f.$$.tmp\"; " +
         "ua='dots-rise (https://github.com/Ziad0dev/dots)'; " +
-        "get() { curl -sS -m 8 -A \"$ua\" -o \"$f.tmp\" -w '%{http_code}' -G \"$@\"; }; " +
+        "get() { curl -sS -m 8 -A \"$ua\" -o \"$t\" -w '%{http_code}' -G \"$@\"; }; " +
         "if [ ! -e \"$f\" ]; then " +
         "  args=(--data-urlencode \"artist_name=$1\" --data-urlencode \"track_name=$2\"); " +
         "  [ -n \"$3\" ] && args+=(--data-urlencode \"album_name=$3\"); " +
@@ -92,7 +93,7 @@ Item {
         "  code=$(get https://lrclib.net/api/get \"${args[@]}\"); " +
         "  if [ \"$code\" = 404 ]; then " +
         "    code=$(get https://lrclib.net/api/search --data-urlencode \"artist_name=$1\" --data-urlencode \"track_name=$2\"); fi; " +
-        "  case \"$code\" in 200) mv \"$f.tmp\" \"$f\" ;; 404) printf '{}' > \"$f\"; rm -f \"$f.tmp\" ;; *) rm -f \"$f.tmp\" ;; esac; " +
+        "  case \"$code\" in 200) mv -f \"$t\" \"$f\" ;; 404) printf '{}' > \"$t\" && mv -f \"$t\" \"$f\" ;; *) rm -f \"$t\" ;; esac; " +
         "fi; " +
         "[ -e \"$f\" ] && cat \"$f\""
 
@@ -123,6 +124,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: modelData.text === "" ? "♪" : modelData.text
                 color: index === lyr.current ? lyr.currentColor : lyr.otherColor
                 opacity: index === lyr.current ? 1 : Math.max(0.15, 0.6 - 0.18 * dist)

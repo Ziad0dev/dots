@@ -43,8 +43,6 @@ Item {
         onTriggered: { updateProc.running = false; updateProc.running = true }
     }
 
-    Process { id: runProc; command: ["bash", "-c", "dots-launch-floating-terminal-with-presentation dots-update"] }
-
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText }
 
     MouseArea {
@@ -54,7 +52,7 @@ Item {
         onExited:  { tip.hide() }
         onClicked: {
             tip.hide()
-            runProc.running = false; runProc.running = true
+            Quickshell.execDetached(["dots-launch-floating-terminal-with-presentation", "dots-update"])
         }
     }
 }

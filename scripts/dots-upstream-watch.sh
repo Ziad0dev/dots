@@ -25,7 +25,7 @@ recall() {
     read_bounded "$f" | tr -d '[:space:]'
 }
 
-raw() { curl -fsSL --proto '=https' --max-time 20 "https://raw.githubusercontent.com/$1/$2/$3"; }
+raw() { curl -fsSL --proto '=https' --proto-redir '=https' --max-time 20 "https://raw.githubusercontent.com/$1/$2/$3"; }
 
 remote_ref() { git ls-remote "$1" "$2" 2>/dev/null | awk 'NR==1 {print $1}'; }
 
@@ -121,11 +121,11 @@ out=$(printf '%s' "$rows" | jq -s --arg t "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{
 
 [ -n "$out" ] || emit_error "empty watch result"
 
-if tmp=$(mktemp "$cache.XXXXXX" 2>/dev/null); then
-    if printf '%s\n' "$out" >"$tmp"; then
-        mv -f "$tmp" "$cache" || rm -f "$tmp"
-    else
-        rm -f "$tmp"
+mkdir -p "${cache%/*}" 2>/dev/null || true
+if cache_tmp=$(mktemp "$cache.XXXXXX" 2>/dev/null); then
+    trap 'rm -f -- "${cache_tmp:-}"' EXIT
+    if printf '%s\n' "$out" >"$cache_tmp"; then
+        mv -f "$cache_tmp" "$cache" && cache_tmp=""
     fi
 fi
 
@@ -141,7 +141,8 @@ notify)
         if [ "$s" = landed ] && [ "$prev" != landed ]; then
             notify-send -a dots-upstream -u normal "Upstream fix landed" "${d:-$n}" 2>/dev/null || true
         fi
-        store "$key" "$s"
+        # don't overwrite a recorded "landed" state on a transient check error
+        [ "$s" = error ] || store "$key" "$s"
     done < <(printf '%s' "$out" | jq -r '.watches[] | [.name, .state, .description] | @tsv')
     ;;
 status)

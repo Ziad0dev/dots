@@ -142,6 +142,11 @@ let
           echo "$app: no API key yet, skipping" >&2
           continue
         fi
+        saved=$(yq -r ".$app.apikey" "$cfg")
+        if [ "$saved" = "$appkey" ]; then
+          echo "$app: API key already set"
+          continue
+        fi
         printf '%s' "$appkey" >"$dir/$app"
         # Bazarr saves the key, then reconnects to the *arr before replying,
         # which can take long. Post once (a retry would resend it) and check
@@ -191,8 +196,9 @@ let
         --replace-fail \
           "f'BAZARR an exception occurs during the synchronization process for this subtitle file: {self.srtin}')" \
           "f'BAZARR an exception occurs during the synchronization process for this subtitle file: {self.srtin}')
-                  if os.path.isfile(self.srtout):
-                      os.remove(self.srtout)"
+                  srtout = getattr(self, 'srtout', None)
+                  if srtout and os.path.isfile(srtout):
+                      os.remove(srtout)"
     '';
   });
 in
@@ -291,7 +297,7 @@ in
   systemd.services.bazarr-setup = {
     description = "Connect Bazarr to Sonarr/Radarr and set its English profile";
     wantedBy = [ "multi-user.target" ];
-    wants = [ "bazarr.service" ];
+    requires = [ "bazarr.service" ];
     after = [
       "bazarr.service"
       "sonarr.service"
@@ -308,6 +314,7 @@ in
   # The first search: ten minutes after setup, when the library sync is done.
   systemd.services.bazarr-search = {
     description = "Start Bazarr's missing-subtitle searches";
+    requisite = [ "bazarr.service" ];
     after = [ "bazarr-setup.service" ];
     serviceConfig = setupSandbox // {
       ExecStart = "${setup}/bin/bazarr-setup search";

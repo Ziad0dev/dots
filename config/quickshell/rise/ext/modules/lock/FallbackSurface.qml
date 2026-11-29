@@ -53,6 +53,7 @@ Item {
                 : fallback.ctx.capsLock ? "Caps Lock is on"
                 : fallback.ctx.lockoutClock.length > 0 ? "Locked out, try again in " + fallback.ctx.lockoutClock
                 : ""
+            textFormat: Text.PlainText
             font.pixelSize: 14
             color: "#ff8a80"
         }

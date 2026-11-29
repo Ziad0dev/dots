@@ -49,21 +49,25 @@ let
   anyOf = pred: list: length (filter pred list) > 0;
   names = set: if isAttrs set then attrNames set else [ ];
 
-  # "30s", "5min", "1h", "100ms", "2" -> seconds (null if unparseable)
+  # "30s", "5min", "1h", "100ms", "0.5s", "05s", "2" -> seconds (null if unparseable)
   seconds =
     v:
     let
       s = toString v;
-      m = match "([0-9]+)(ms|s|sec|second|seconds|m|min|minutes?|h|hr|hours?)?" s;
+      m = match "0*([0-9]+)(\\.[0-9]+)?[[:space:]]*(us|usec|ms|msec|s|sec|second|seconds|m|min|minutes?|h|hr|hours?)?" s;
     in
     if m == null then
       null
     else
       let
-        n = builtins.fromJSON (builtins.elemAt m 0);
-        u = builtins.elemAt m 1;
+        whole = builtins.elemAt m 0;
+        frac = builtins.elemAt m 1;
+        n = builtins.fromJSON (whole + (if frac == null then "" else frac));
+        u = builtins.elemAt m 2;
       in
-      if u == "ms" then
+      if u == "us" || u == "usec" then
+        n / 1000000.0
+      else if u == "ms" || u == "msec" then
         n / 1000.0
       else if u == null || u == "s" || u == "sec" || u == "second" || u == "seconds" then
         n * 1.0
@@ -106,7 +110,9 @@ let
   normalUsers = filter (n: users.${n}.isNormalUser or false) (names users);
 
   nixCfg = cfg.nix.settings;
-  substituters = nixCfg.substituters or [ ];
+  trustedUsers = (nixCfg.trusted-users or [ "root" ]) ++ (nixCfg.extra-trusted-users or [ ]);
+  substituters = (nixCfg.substituters or [ ]) ++ (nixCfg.extra-substituters or [ ]);
+  isPlainHttp = s: isString s && match "[Hh][Tt][Tt][Pp]://.*" s != null;
   sudoRules = cfg.security.sudo.extraRules or [ ];
 
   fastTimers = filter (
@@ -147,47 +153,53 @@ let
     (when ((cfg.networking.firewall.allowedTCPPorts or [ ]) == [ ])
       "TCP ports are open on every interface (${toString cfg.networking.firewall.allowedTCPPorts}); open them per interface"
     )
+    (when (
+      (cfg.networking.firewall.allowedTCPPortRanges or [ ]) == [ ]
+    ) "TCP port ranges are open on every interface; open them per interface")
     (when (filter (p: !elem p allowedGlobalUdp) (cfg.networking.firewall.allowedUDPPorts or [ ]) == [ ])
       "unexpected UDP port(s) open on every interface: ${
         toString (filter (p: !elem p allowedGlobalUdp) cfg.networking.firewall.allowedUDPPorts)
       }"
     )
+    (when (
+      (cfg.networking.firewall.allowedUDPPortRanges or [ ]) == [ ]
+    ) "UDP port ranges are open on every interface; open them per interface")
     (when (!anyOf (p: match ".*${badParam}.*" p != null) kernelParams)
       "kernel parameter turns off a CPU/KASLR mitigation: ${
         toString (filter (p: match ".*${badParam}.*" p != null) kernelParams)
       }"
     )
     (when (
-      (get [ "kernel" "sysctl" "kernel.kptr_restrict" ] 1 cfg.boot) != 0
+      toString (get [ "kernel" "sysctl" "kernel.kptr_restrict" ] 1 cfg.boot) != "0"
     ) "kernel.kptr_restrict = 0 leaks kernel addresses")
     (when (
       !(cfg.services.openssh.enable or false)
       || (
         (get [ "settings" "PasswordAuthentication" ] true cfg.services.openssh) == false
+        && (get [ "settings" "KbdInteractiveAuthentication" ] true cfg.services.openssh) == false
         && !elem (get [ "settings" "PermitRootLogin" ] "prohibit-password" cfg.services.openssh) [
           "yes"
         ]
       )
-    ) "sshd is enabled with password auth or root login allowed")
+    ) "sshd is enabled with password/PAM auth or root login allowed")
     (when cfg.security.sudo.wheelNeedsPassword "sudo no longer asks wheel users for a password")
     (when (
       !anyOf (
         r: anyOf (c: c.command == "ALL" && elem "NOPASSWD" (c.options or [ ])) (r.commands or [ ])
       ) sudoRules
     ) "a sudo rule grants passwordless ALL")
-    (when ((nixCfg.trusted-users or [ "root" ]) == [ "root" ])
-      "nix trusted-users contains non-root entries (trusted = root-equivalent): ${toString nixCfg.trusted-users}"
+    (when (filter (u: u != "root") trustedUsers == [ ])
+      "nix trusted-users contains non-root entries (trusted = root-equivalent): ${toString trustedUsers}"
     )
-    (when ((nixCfg.sandbox or true) != false) "nix build sandbox is disabled")
-    (when ((nixCfg.require-sigs or true) != false) "nix require-sigs is disabled")
-    (when (!anyOf (s: isString s && match "http://.*" s != null) substituters)
-      "a nix substituter uses plain http: ${
-        toString (filter (s: match "http://.*" s != null) substituters)
-      }"
-    )
+    (when ((nixCfg.sandbox or true) == true) "nix build sandbox is disabled or relaxed")
+    (when ((nixCfg.require-sigs or true) == true) "nix require-sigs is disabled")
     (when (
-      (nixCfg.accept-flake-config or false) != true
+      !anyOf isPlainHttp substituters
+    ) "a nix substituter uses plain http: ${toString (filter isPlainHttp substituters)}")
+    (when (
+      (nixCfg.accept-flake-config or false) == false
     ) "nix accept-flake-config = true lets any flake set substituters and trusted keys")
+    (when (!(cfg.users.allowNoPasswordLogin or false)) "users.allowNoPasswordLogin is enabled")
     (when (
       !anyOf (u: (users.${u}.password or null) != null || (users.${u}.initialPassword or null) != null) (
         names users
@@ -205,7 +217,9 @@ let
         ) (users.${u}.extraGroups or [ ])
       ) normalUsers
     ) "a normal user is in the docker/lxd group (root-equivalent); use rootless docker")
-    (when ((users.root.hashedPassword or "!") != "") "root has an empty password")
+    (when (
+      (users.root.hashedPassword or "!") != "" && (users.root.initialHashedPassword or "!") != ""
+    ) "root has an empty password")
 
     # ---- performance ----------------------------------------------------------
     (when (

@@ -18,9 +18,9 @@ Item {
         var source = substitution && substitution.image
             ? String(substitution.image) : String(item && item.icon || "")
         if (source.indexOf("~/") === 0)
-            return "file://" + Quickshell.env("HOME") + source.substring(1)
+            return root.fileUrl(Quickshell.env("HOME") + source.substring(1))
         if (source.length > 0 && source.charAt(0) === "/")
-            return "file://" + source
+            return root.fileUrl(source)
         return source
     }
 

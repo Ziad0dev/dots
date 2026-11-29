@@ -60,39 +60,80 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "eval", lua])
     }
 
+    function luaQuote(s: string): string {
+        return '"' + String(s)
+            .replace(/\\/g, "\\\\")
+            .replace(/"/g, '\\"')
+            .replace(/\n/g, "\\n")
+            .replace(/\r/g, "\\r")
+            .replace(/\0/g, "\\0") + '"'
+    }
+
     // Map a legacy `dispatch` string to Hyprland's new Lua API. Returns "" if
-    // the command is not handled. Window addresses arrive as
-    // "focuswindow address:0x..." / "...,address:0x..." selectors, which the
-    // new `window` field accepts verbatim.
+    // the command is not handled or its arguments fail validation. Window
+    // addresses arrive as "focuswindow address:0x..." / "...,address:0x..."
+    // selectors, which the new `window` field accepts verbatim.
     function translateDispatch(request: string): string {
         const parts = request.trim().split(/\s+/)
         const cmd = parts[0]
+        const isInt = s => typeof s === "string" && /^-?\d+$/.test(s)
+        const isWinSel = s => typeof s === "string" && /^(address:0x[0-9a-fA-F]+|pid:\d+|class:[^\0\r\n]+|title:[^\0\r\n]+|activewindow|floating|tiled)$/.test(s)
         switch (cmd) {
         case "workspace": {
+            if (!parts[1])
+                return ""
             // rise: set_workspace({workspace=…}) is rejected on 0.56 (it wants a
             // selector); focus({ workspace = … }) is what hyprland.lua binds use
-            const ws = /^-?\d+$/.test(parts[1]) ? parts[1] : '"' + parts[1] + '"'
+            const ws = isInt(parts[1]) ? parts[1] : luaQuote(parts[1])
             return 'hl.dispatch(hl.dsp.focus({workspace=' + ws + '}))'
         }
         case "focuswindow":
-            return 'hl.dispatch(hl.dsp.focus({window="' + parts[1] + '"}))'
+            if (!isWinSel(parts[1]))
+                return ""
+            return 'hl.dispatch(hl.dsp.focus({window=' + luaQuote(parts[1]) + '}))'
         case "closewindow":
-            return 'hl.dispatch(hl.dsp.window.close({window="' + parts[1] + '"}))'
+            if (!isWinSel(parts[1]))
+                return ""
+            return 'hl.dispatch(hl.dsp.window.close({window=' + luaQuote(parts[1]) + '}))'
         case "movetoworkspacesilent": {
-            const seg = parts[1].split(",")
-            return 'hl.dispatch(hl.dsp.window.move({workspace=' + seg[0] + ', silent=true, window="' + seg[1] + '"}))'
+            if (!parts[1])
+                return ""
+            const comma = parts[1].indexOf(",")
+            if (comma < 1)
+                return ""
+            const wsRaw = parts[1].slice(0, comma)
+            const winSel = parts[1].slice(comma + 1)
+            if (!isWinSel(winSel))
+                return ""
+            const ws = isInt(wsRaw) ? wsRaw : luaQuote(wsRaw)
+            return 'hl.dispatch(hl.dsp.window.move({workspace=' + ws + ', silent=true, window=' + luaQuote(winSel) + '}))'
         }
         case "movetoworkspace": {
-            const seg = parts[1].split(",")
-            return 'hl.dispatch(hl.dsp.window.move({workspace=' + seg[0] + ', window="' + seg[1] + '"}))'
+            if (!parts[1])
+                return ""
+            const comma = parts[1].indexOf(",")
+            if (comma < 1)
+                return ""
+            const wsRaw = parts[1].slice(0, comma)
+            const winSel = parts[1].slice(comma + 1)
+            if (!isWinSel(winSel))
+                return ""
+            const ws = isInt(wsRaw) ? wsRaw : luaQuote(wsRaw)
+            return 'hl.dispatch(hl.dsp.window.move({workspace=' + ws + ', window=' + luaQuote(winSel) + '}))'
         }
         case "togglespecialworkspace":
             return parts.length > 1
-                ? 'hl.dispatch(hl.dsp.workspace.toggle_special({name="' + parts[1] + '"}))'
+                ? 'hl.dispatch(hl.dsp.workspace.toggle_special({name=' + luaQuote(parts[1]) + '}))'
                 : 'hl.dispatch(hl.dsp.workspace.toggle_special({}))'
-        case "alterzorder":
-            return 'hl.dispatch(hl.dsp.window.alter_zorder({mode="' + (parts[1] || "top") + '"}))'
+        case "alterzorder": {
+            const mode = parts[1] || "top"
+            if (mode !== "top" && mode !== "bottom")
+                return ""
+            return 'hl.dispatch(hl.dsp.window.alter_zorder({mode=' + luaQuote(mode) + '}))'
+        }
         case "movecursor":
+            if (!isInt(parts[1]) || !isInt(parts[2]))
+                return ""
             return 'hl.dispatch(hl.dsp.cursor.move({x=' + parts[1] + ', y=' + parts[2] + '}))'
         default:
             return ""
@@ -148,6 +189,7 @@ Singleton {
     Process {
         id: hyprctlDevices
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -166,6 +208,7 @@ Singleton {
     Process {
         id: getClients
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -185,6 +228,7 @@ Singleton {
     Process {
         id: getMonitors
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -197,6 +241,7 @@ Singleton {
     Process {
         id: getLayers
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "layers", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -209,6 +254,7 @@ Singleton {
     Process {
         id: getWorkspaces
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "workspaces", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -226,6 +272,7 @@ Singleton {
     Process {
         id: getActiveWorkspace
         running: false
+        stdinEnabled: false
         command: ["hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {

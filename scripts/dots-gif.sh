@@ -24,8 +24,8 @@ done
     printf 'dots-gif: refusing to overwrite the input (%s); pass -o\n' "$in" >&2
     exit 1
 }
-[[ "$fps" =~ ^[0-9]+$ ]] || usage
-[[ "$width" =~ ^[0-9]+$ ]] || usage
+[[ "$fps" =~ ^[0-9]+$ ]] && [ "$fps" -gt 0 ] || usage
+[[ "$width" =~ ^[0-9]+$ ]] && [ "$width" -gt 0 ] || usage
 
 trim=()
 [ -n "$start" ] && trim+=(-ss "$start")
@@ -44,4 +44,4 @@ ffmpeg -v error -stats "${trim[@]}" "${safe[@]}" -i "file:$in" "${safe[@]}" -i "
     -lavfi "$filters [x]; [x][1:v] paletteuse=dither=sierra2_4a:diff_mode=rectangle" \
     -loop 0 -y "file:$out"
 
-printf '%s (%s)\n' "$out" "$(du -h "$out" | cut -f1)"
+printf '%s (%s)\n' "$out" "$(du -h -- "$out" | cut -f1)"

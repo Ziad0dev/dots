@@ -35,7 +35,7 @@
   (final: prev: {
     typescript-language-server =
       if
-        prev.typescript-language-server.pnpmDeps.outputHash
+        (prev.typescript-language-server.pnpmDeps.outputHash or null)
         == "sha256-MUSxDMlbG21KSesGdEvqa2kEpuVfLlXRUX1qV/FGsSo="
       then
         prev.typescript-language-server.overrideAttrs (
@@ -56,7 +56,10 @@
   # onig_sys/zstd-sys fail at pkg-config. Inert once upstream adds them.
   (final: prev: {
     omp =
-      if builtins.elem final.oniguruma (prev.omp.buildInputs or [ ]) then
+      let
+        existing = prev.omp.buildInputs or [ ];
+      in
+      if builtins.elem final.oniguruma existing && builtins.elem final.zstd existing then
         prev.omp
       else
         prev.omp.overrideAttrs (old: {
@@ -71,49 +74,97 @@
   (final: prev: {
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (pyFinal: pyPrev: {
-        pyopenjtalk-plus = pyPrev.pyopenjtalk-plus.overridePythonAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            substituteInPlace tests/test_frontend.py \
-              --replace-fail 'match="must be str"' 'match="Expected str"'
-            sed -i '/^def test_make_label_validation_error_should_not_break_next_call():$/,/^def test_make_label_missing_field_should_not_break_next_call():$/s/match="Expected str"/match="NJD feature field must be str"/' \
-              tests/test_frontend.py
-          '';
-        });
+        pyopenjtalk-plus =
+          if (pyPrev.pyopenjtalk-plus.version or null) == "0.4.1-post9" then
+            pyPrev.pyopenjtalk-plus.overridePythonAttrs (old: {
+              postPatch = (old.postPatch or "") + ''
+                substituteInPlace tests/test_frontend.py \
+                  --replace-fail 'match="must be str"' 'match="Expected str"'
+                sed -i '/^def test_make_label_validation_error_should_not_break_next_call():$/,/^def test_make_label_missing_field_should_not_break_next_call():$/s/match="Expected str"/match="NJD feature field must be str"/' \
+                  tests/test_frontend.py
+              '';
+            })
+          else
+            pyPrev.pyopenjtalk-plus;
       })
     ];
   })
-  # Calibre enables speech support but depends on speechd-minimal, which
-  # removes the Python client API that Calibre imports at runtime.
+  # Calibre enables speech support on Linux but depends on speechd-minimal,
+  # which removes the Python client API that Calibre imports at runtime.
+  (
+    final: prev:
+    prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux (
+      let
+        # speechd sets strictDeps but only lists python in buildInputs, so
+        # configure finds no interpreter and silently skips the bindings.
+        calibrePy = final.python3Packages;
+        speechdWithPython =
+          (prev.speechd.override {
+            python3Packages = calibrePy;
+          }).overrideAttrs
+            (old: {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ calibrePy.python ];
+            });
+      in
+      {
+        calibre = prev.calibre.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            mkdir -p "$out/lib/calibre"
+            cp -a ${speechdWithPython}/${calibrePy.python.sitePackages}/speechd \
+              "$out/lib/calibre/"
+          '';
+
+          preInstallCheck = (old.preInstallCheck or "") + ''
+            export PYTHONPATH="$out/lib/calibre''${PYTHONPATH:+:$PYTHONPATH}"
+          '';
+
+          preFixup = ''
+            qtWrapperArgs+=(--prefix PYTHONPATH : "$out/lib/calibre")
+          ''
+          + (old.preFixup or "");
+        });
+      }
+    )
+  )
+  # Ollama 0.40.18 bumps its bundled llama.cpp to b12651 (PR #19865), enabling
+  # Inkling 2 Mini GGUF (inkling2_loop) on Linux. Inert once nixpkgs >= 0.40.18.
   (
     final: prev:
     let
-      # speechd sets strictDeps but only lists python in buildInputs, so
-      # configure finds no interpreter and silently skips the bindings.
-      speechdWithPython =
-        (prev.speechd.override {
-          python3Packages = final.python314Packages;
-        }).overrideAttrs
-          (old: {
-            nativeBuildInputs = old.nativeBuildInputs ++ [ final.python314Packages.python ];
-          });
+      bumpOllama =
+        pkg:
+        if prev.lib.versionOlder (pkg.version or "0") "0.40.18" then
+          pkg.overrideAttrs (
+            finalAttrs: old:
+            let
+              llamaCppVersion = "b12651";
+              llamaCppSrc = final.fetchFromGitHub {
+                owner = "ggml-org";
+                repo = "llama.cpp";
+                tag = llamaCppVersion;
+                hash = "sha256-GNdA6CFxrkFNSocjHhZT2ML53WkdvTSQBMieitPR1ts=";
+              };
+            in
+            {
+              version = "0.40.18";
+              src = final.fetchFromGitHub {
+                owner = "ollama";
+                repo = "ollama";
+                tag = "v${finalAttrs.version}";
+                hash = "sha256-MO0AsCSNmrjf63NrdYzBDBL/xEftrHAacsf4gSXZf8g=";
+              };
+              vendorHash = "sha256-1mzJrZUHH2ouP6I+LVojHbft7No5AumqKZVq0I/Ubsg=";
+              passthru = (old.passthru or { }) // {
+                inherit llamaCppSrc llamaCppVersion;
+              };
+            }
+          )
+        else
+          pkg;
     in
     {
-      calibre = prev.calibre.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          mkdir -p "$out/lib/calibre"
-          cp -a ${speechdWithPython}/${final.python314Packages.python.sitePackages}/speechd \
-            "$out/lib/calibre/"
-        '';
-
-        preInstallCheck = (old.preInstallCheck or "") + ''
-          export PYTHONPATH="$out/lib/calibre''${PYTHONPATH:+:$PYTHONPATH}"
-        '';
-
-        preFixup = ''
-          qtWrapperArgs+=(--prefix PYTHONPATH : "$out/lib/calibre")
-        ''
-        + (old.preFixup or "");
-      });
+      ollama = bumpOllama prev.ollama;
+      ollama-vulkan = bumpOllama prev.ollama-vulkan;
     }
   )
 ]

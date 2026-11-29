@@ -547,6 +547,7 @@ Item {
             : lastLife ? "LAST LIFE  ·  ONE MORE MISS LOCKS YOU OUT FOR " + Math.round(bar.ctx.unlockTime / 60) + " MIN"
             : bar.ctx.lockedOut ? "WRONG OR RIGHT, ATTEMPTS FAIL UNTIL THE TIMER ENDS"
             : ""
+        textFormat: Text.PlainText
         font.family: LockTheme.mono
         font.pixelSize: 12 * bar.sc
         font.weight: Font.Bold

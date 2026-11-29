@@ -41,11 +41,15 @@ class Plugin(BasePlugin):
             path = os.path.join(self.queue, name)
             try:
                 stale = time.time() - os.path.getmtime(path) > 600
-                with open(path, encoding="utf-8") as f:
+                with open(path, encoding="utf-8", errors="replace") as f:
                     query = f.read().strip()
-                os.unlink(path)
             except OSError:
                 continue
+            finally:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
             # a query nobody was around to run isn't wanted an hour later
             if query and not stale:
                 self.log("Searching for: %s", query)

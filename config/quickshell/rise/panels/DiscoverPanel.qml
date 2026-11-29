@@ -47,6 +47,9 @@ PanelWindow {
     readonly property bool picking: picksRefresh.running
 
     property var releases: []        // [{ artist, title, date, type, id }]
+    function validId(v) {
+        return /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d+)$/i.test(String(v || ""))
+    }
     property bool loadedOnce: false
     readonly property bool checking: refreshProc.running
     readonly property string today: Qt.formatDate(new Date(), "yyyy-MM-dd")
@@ -275,7 +278,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(
+                            onClicked: if (dp.validId(wk.modelData.mbid)) Quickshell.execDetached(
                                 ["xdg-open", "https://musicbrainz.org/recording/" + wk.modelData.mbid])
                         }
                         Column {
@@ -365,7 +368,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(
+                            onClicked: if (dp.validId(pick.modelData.mbid)) Quickshell.execDetached(
                                 ["xdg-open", "https://listenbrainz.org/artist/" + pick.modelData.mbid])
                         }
                         Column {
@@ -545,7 +548,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: Quickshell.execDetached(
+                            onClicked: if (dp.validId(row.modelData.id)) Quickshell.execDetached(
                                 ["xdg-open", "https://musicbrainz.org/release-group/" + row.modelData.id])
                         }
                         UiText {

@@ -10,8 +10,10 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/rise-upstream"
 
 die() { echo "rise-upstream: $*" >&2; exit 1; }
 
-[ -f "$REVFILE" ] || die "no $REVFILE — run '$0 pin <rev-or-tag>' first"
-PINNED="$(grep -v '^#' "$REVFILE" | tr -d '[:space:]')"
+load_pinned() {
+    [ -f "$REVFILE" ] || die "no $REVFILE — run '$0 pin <rev-or-tag>' first"
+    PINNED="$(grep -v '^#' "$REVFILE" | tr -d '[:space:]')"
+}
 
 sync_cache() {
     if [ ! -d "$CACHE" ]; then
@@ -29,6 +31,7 @@ vendored_files() {
 }
 
 cmd_status() {
+    load_pinned
     sync_cache
     local head
     head="$(resolve origin/HEAD || resolve origin/main)"
@@ -42,7 +45,7 @@ cmd_status() {
     echo
     echo "vendored files vs pinned upstream:"
     local same=0 diff=0 gone=0
-    while read -r f; do
+    while IFS= read -r f; do
         [ -n "$f" ] || continue
         if [ ! -e "$VENDOR/$f" ]; then
             echo "    absent   $f"; gone=$((gone + 1)); continue
@@ -58,9 +61,10 @@ cmd_status() {
 }
 
 cmd_diff() {
+    load_pinned
     sync_cache
     local target="${1:-}"
-    while read -r f; do
+    while IFS= read -r f; do
         [ -n "$f" ] || continue
         [ -n "$target" ] && [ "$f" != "$target" ] && continue
         [ -e "$VENDOR/$f" ] || continue
@@ -70,6 +74,7 @@ cmd_diff() {
 }
 
 cmd_ahead() {
+    load_pinned
     sync_cache
     local head rev
     head="$(resolve origin/HEAD || resolve origin/main)"

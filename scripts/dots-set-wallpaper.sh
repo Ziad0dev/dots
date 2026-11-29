@@ -19,15 +19,27 @@ ln -sfn "$img" "$state/wallpaper"
 # modules/sddm.nix, dots.sddm.live). Rendered in the background; the swap
 # above shouldn't wait on the blur.
 greeter=/var/lib/dots-theme
+lockfile="${XDG_STATE_HOME:-$HOME/.local/state}/dots/sddm-greeter.lock"
 if [ -w "$greeter" ]; then
+    mkdir -p "${lockfile%/*}"
     (
+        # close any inherited themectl.lock fd so the background blur doesn't hold it
+        exec 9>&-
+        exec 8>"$lockfile"
+        flock -w 30 8 || exit 0
         # a video wallpaper: blur a grabbed frame of it
         still=$("${DOTS_SHELL_PATH:-$HOME/.config/quickshell/rise}/ext/scripts/wallpaper-still" "$img") || still=$img
-        magick "${still}[0]" -resize 2560x -blur 0x18 -modulate 45 -quality 90 "$greeter/wallpaper.jpg.tmp" &&
-            mv -f "$greeter/wallpaper.jpg.tmp" "$greeter/wallpaper.jpg" &&
+        wtmp=$(mktemp "$greeter/.wallpaper.XXXXXX")
+        jtmp=""
+        trap 'rm -f -- "$wtmp" ${jtmp:+"$jtmp"}' EXIT
+        magick "${still}[0]" -resize 2560x -blur 0x18 -modulate 45 -quality 90 "jpg:$wtmp" &&
+            chmod 644 "$wtmp" &&
+            mv -f -- "$wtmp" "$greeter/wallpaper.jpg" &&
             if [ -f "$greeter/sddm.json" ]; then
-                jq '.wallpaper = "file:///var/lib/dots-theme/wallpaper.jpg"' "$greeter/sddm.json" >"$greeter/sddm.json.tmp" &&
-                    mv -f "$greeter/sddm.json.tmp" "$greeter/sddm.json"
+                jtmp=$(mktemp "$greeter/.sddm.json.XXXXXX")
+                jq '.wallpaper = "file:///var/lib/dots-theme/wallpaper.jpg"' "$greeter/sddm.json" >"$jtmp" &&
+                    chmod 644 "$jtmp" &&
+                    mv -f -- "$jtmp" "$greeter/sddm.json"
             fi
     ) >/dev/null 2>&1 &
 fi

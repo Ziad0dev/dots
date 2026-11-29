@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 # A still image for a wallpaper, for whatever needs a picture rather than
 # a moving one: matugen, the lock screens and the picker's cards.
 #
@@ -9,27 +10,30 @@
 # ~/.cache/quickshell/wallpaper-frames and grabbed again when the video
 # is newer. Exits 1 when there's nothing to show.
 
-file=$1
-[[ -f $file ]] || exit 1
+[[ $# -ge 1 ]] || exit 1
+file=$(realpath -- "$1")
+[[ -f "$file" ]] || exit 1
 
-case ${file,,} in
+case "${file,,}" in
     *.mp4 | *.webm | *.mkv | *.mov | *.m4v) ;;
     *) printf '%s\n' "$file"; exit 0 ;;
 esac
 
-dir=${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/wallpaper-frames
+dir="${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/wallpaper-frames"
 key=$(printf '%s' "$file" | md5sum | cut -c1-16)
-out=$dir/$key.jpg
+out="$dir/$key.jpg"
 
-if [[ ! -s $out || $file -nt $out ]]; then
-    mkdir -p "$dir"
-    tmp=$out.$$.jpg
+if [[ ! -s "$out" || "$file" -nt "$out" ]]; then
+    mkdir -p -- "$dir"
+    tmp=$(mktemp "$dir/.frame.XXXXXX.jpg")
+    trap 'rm -f -- "${tmp:-}"' EXIT
     # A second in, past any fade from black; the first frame for a clip
-    # shorter than that.
+    # shorter than that. Restrict ffmpeg to local files only.
     for at in 1 0; do
-        ffmpeg -nostdin -loglevel error -y -ss "$at" -i "$file" -frames:v 1 -pix_fmt yuvj420p -q:v 2 "$tmp" && [[ -s $tmp ]] && break
+        ffmpeg -nostdin -loglevel error -y -protocol_whitelist file -ss "$at" -i "$file" -frames:v 1 -pix_fmt yuvj420p -q:v 2 "$tmp" && [[ -s "$tmp" ]] && break
     done
-    [[ -s $tmp ]] || { rm -f "$tmp"; exit 1; }
-    mv -f "$tmp" "$out"
+    [[ -s "$tmp" ]] || exit 1
+    mv -f -- "$tmp" "$out"
+    tmp=""
 fi
 printf '%s\n' "$out"

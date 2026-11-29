@@ -32,7 +32,7 @@ Item {
         loadedFor = artist
         artists = []
         fetchProc.running = false
-        fetchProc.command = ["music-scout", "similar", "--json", "--limit", String(limit), artist]
+        fetchProc.command = ["music-scout", "similar", "--json", "--limit", String(limit), "--", artist]
         fetchProc.running = true
     }
     onActiveChanged: maybeFetch()
@@ -100,8 +100,11 @@ Item {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: function (mouse) {
                             if (mouse.button === Qt.RightButton) sim.secondary(chip.modelData.name)
-                            else Quickshell.execDetached(
-                                ["xdg-open", "https://listenbrainz.org/artist/" + chip.modelData.mbid])
+                            else {
+                                var mbid = String(chip.modelData.mbid || "")
+                                if (/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d+)$/i.test(mbid))
+                                    Quickshell.execDetached(["xdg-open", "https://listenbrainz.org/artist/" + mbid])
+                            }
                         }
                     }
                 }

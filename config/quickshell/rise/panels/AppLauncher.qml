@@ -75,7 +75,7 @@ PanelWindow {
     function sh(args) { close(); Quickshell.execDetached(args) }
     readonly property var actions: [
         { name: "Settings", comment: "every bar setting (SUPER+,)", glyph: "\uE8B8", run: function () { win.openPopup("settingsVisible") } },
-        { name: "Lock", comment: "lock the screen", glyph: "\uE897", run: function () { win.sh(["loginctl", "lock-session"]) } },
+        { name: "Lock", comment: "lock the screen", glyph: "\uE897", run: function () { win.sh(["dots-lock"]) } },
         { name: "Suspend", comment: "sleep now", glyph: "\uEF44", run: function () { win.sh(["systemctl", "suspend"]) } },
         { name: "Log out", comment: "leave Hyprland", glyph: "\uE9BA", run: function () { win.openPopup("sessionVisible") } },
         { name: "Restart", comment: "via the session menu (confirms)", glyph: "\uF053", run: function () { win.openPopup("sessionVisible") } },
@@ -183,7 +183,7 @@ PanelWindow {
             { name: "Restart the bar", comment: "systemctl --user restart quickshell", glyph: "restart_alt", run: function () { win.sh(["systemctl", "--user", "restart", "quickshell"]) } }
         ] },
         { name: "System", comment: "lock, screensaver, power", glyph: "power_settings_new", children: [
-            { name: "Lock", comment: "SUPER + L", glyph: "lock", run: function () { win.sh(["loginctl", "lock-session"]) } },
+            { name: "Lock", comment: "SUPER + L", glyph: "lock", run: function () { win.sh(["dots-lock"]) } },
             { name: "Screensaver", comment: "any key or the pointer ends it", glyph: "bedtime", run: function () { win.later(["dots-screensaver", "start"]) } },
             { name: "Power…", comment: "log out, restart, shut down", glyph: "power_settings_new", run: function () { win.openPopup("sessionVisible") } }
         ] }
@@ -221,7 +221,7 @@ PanelWindow {
         if (actionMode) {
             var q = query.trim().slice(1).trim().toLowerCase()
             return actions.filter(function (a) {
-                return q === "" || a.name.toLowerCase().indexOf(q) >= 0 || a.comment.indexOf(q) >= 0
+                return q === "" || a.name.toLowerCase().indexOf(q) >= 0 || a.comment.toLowerCase().indexOf(q) >= 0
             }).map(function (a) { return { kind: "action", name: a.name, comment: a.comment, glyph: a.glyph, action: a } })
         }
         var out = apps.map(function (d) {
@@ -245,7 +245,7 @@ PanelWindow {
     function launch() {
         if (sel < 0 || sel >= entries.length) return
         var e = entries[sel]
-        if (e.kind === "calc") { Quickshell.execDetached(["wl-copy", calcResult]); close(); return }
+        if (e.kind === "calc") { Quickshell.execDetached(["wl-copy", "--", calcResult]); close(); return }
         if (e.kind === "action") { e.action.run(); return }
         if (e.kind === "menu") { menuStack = menuStack.concat([e.node]); input.text = ""; sel = 0; return }
         if (e.kind === "menuitem") { e.node.run(); return }
@@ -266,7 +266,7 @@ PanelWindow {
             var dir = e.entry.workingDirectory
             Quickshell.execDetached(["systemd-run", "--user", "--scope", "--quiet", "--collect",
                 "--slice=app.slice", "--unit=" + unit, "--"]
-                .concat(dir ? ["env", "-C", dir] : []).concat(cmd))
+                .concat(dir ? ["env", "-C", dir, "--"] : []).concat(cmd))
         }
         close()
     }
@@ -405,6 +405,7 @@ PanelWindow {
 
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: modelData.name || ""
                         color: modelData.kind === "calc" ? root.seal : root.ink
                         font.family: root.mono
@@ -413,6 +414,7 @@ PanelWindow {
                     }
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: modelData.comment || ""
                         color: root.sumiHi
                         font.family: root.mono

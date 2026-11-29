@@ -234,7 +234,8 @@ PanelWindow {
     function saveOrder() {
         var serialized = serializeOrder()
         orderSaveProc.command = ["bash", "-c",
-            "mkdir -p \"$(dirname \"$2\")\" && printf '%s' \"$1\" > \"$2\"", "_", serialized, orderCachePath]
+            "d=$(dirname \"$2\"); mkdir -p \"$d\" && tmp=$(mktemp \"$d/.order.XXXXXX\") && printf '%s' \"$1\" > \"$tmp\" && mv -f \"$tmp\" \"$2\" || { rm -f \"${tmp:-}\"; exit 1; }",
+            "_", serialized, orderCachePath]
         orderSaveProc.running = false; orderSaveProc.running = true
         if (!barSlot.root._barLayoutSyncing) barSlot.root.syncBarOrder(barSlot.screenName, serialized)
     }
@@ -578,7 +579,7 @@ PanelWindow {
                         id: tsW
                         root: barSlot.root; anchors.verticalCenter: parent.verticalCenter
                         flag: "tailscaleVisible"; icon: "hub"; lit: barSlot.root.tsUp
-                        tooltipText: barSlot.root.tsUp ? "Tailscale: connected" : "Tailscale: " + barSlot.root.plain(barSlot.root.tsState)
+                        tooltipText: barSlot.root.tsUp ? "Tailscale: connected" : "Tailscale: " + barSlot.root.tsState
                     }
                 }
                 QuickReveal {
@@ -612,7 +613,7 @@ PanelWindow {
                         lit: barSlot.root.reminders.length > 0
                         badge: barSlot.root.reminders.length
                         tooltipText: barSlot.root.reminders.length > 0
-                            ? "Next reminder: " + barSlot.root.plain(barSlot.root.reminders[0].text) : "Reminders"
+                            ? "Next reminder: " + barSlot.root.reminders[0].text : "Reminders"
                     }
                 }
                 QuickReveal {
@@ -988,7 +989,8 @@ PanelWindow {
         function saveSplits() {
             var serialized = serializeSplits()
             splitSaveProc.command = ["bash", "-c",
-                "mkdir -p \"$(dirname \"$2\")\" && printf '%s' \"$1\" > \"$2\"", "_", serialized, splitCachePath]
+                "d=$(dirname \"$2\"); mkdir -p \"$d\" && tmp=$(mktemp \"$d/.splits.XXXXXX\") && printf '%s' \"$1\" > \"$tmp\" && mv -f \"$tmp\" \"$2\" || { rm -f \"${tmp:-}\"; exit 1; }",
+                "_", serialized, splitCachePath]
             splitSaveProc.running = false; splitSaveProc.running = true
             if (!barSlot.root._barLayoutSyncing) barSlot.root.syncBarSplits(barSlot.screenName, serialized)
         }

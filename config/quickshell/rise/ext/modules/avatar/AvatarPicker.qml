@@ -46,13 +46,11 @@ Item {
         sortField:   FolderListModel.Name
     }
 
-    Process { id: symlinkProc }
-
     function applyAvatar(idx) {
         if (idx < 0 || idx >= folderModel.count) return
         const path = folderModel.get(idx, "filePath")
         if (!path) return
-        symlinkProc.exec(["ln", "-sf", path,
+        Quickshell.execDetached(["ln", "-sf", "--", path,
             Quickshell.env("HOME") + "/.cache/current_avatar"])
         selectedIdx = idx
         root.close()

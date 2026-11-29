@@ -203,15 +203,34 @@ function renderVerse() {
   }
 }
 
+function safeHttpUrl(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!/^https?:\/\//i.test(s)) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function safeCssImageUrl(raw) {
+  const url = safeHttpUrl(raw);
+  if (!url || /["'()\\\r\n]/.test(url)) return null;
+  return url;
+}
+
 function renderLinks() {
   const box = $("links");
   box.textContent = "";
   (data.links || []).forEach((l) => {
-    if (!l || !l.url) return;
+    const href = safeHttpUrl(l && l.url);
+    if (!href) return;
     const a = document.createElement("a");
-    a.href = l.url;
-    a.textContent = l.name || l.url;
-    a.rel = "noreferrer";
+    a.href = href;
+    a.textContent = l.name || href;
+    a.rel = "noopener noreferrer";
     box.appendChild(a);
   });
 }
@@ -329,7 +348,9 @@ function resolveQuery(raw) {
   if (bang && BANGS[bang[1].toLowerCase()]) {
     return BANGS[bang[1].toLowerCase()][0].replace("%s", encodeURIComponent(bang[2]));
   }
-  const tpl = (data && data.search_url) || "https://duckduckgo.com/?q=%s";
+  const tpl = data && typeof data.search_url === "string" && /^https?:\/\//i.test(data.search_url)
+    ? data.search_url
+    : "https://duckduckgo.com/?q=%s";
   return tpl.replace("%s", encodeURIComponent(q));
 }
 
@@ -468,27 +489,29 @@ function renderLive(live) {
     $("playingCap").textContent = p.now ? "playing now" : "last played";
     $("playingTrack").textContent = p.track;
     $("playingArtist").textContent = [p.artist, p.album].filter(Boolean).join(" — ");
-    if (p.art) {
+    const art = safeHttpUrl(p.art);
+    if (art) {
       $("playingArt").hidden = false;
-      $("playingArt").src = p.art;
-      setWallpaper(p.art);
+      $("playingArt").src = art;
+      setWallpaper(art);
     }
   }
 }
 
 function setWallpaper(url) {
-  if (url === wallCurrent) return;
+  const safe = safeCssImageUrl(url);
+  if (!safe || safe === wallCurrent) return;
   const next = new Image();
   next.onload = () => {
     const showing = wallSlot ? $("wallB") : $("wallA");
     const hiding = wallSlot ? $("wallA") : $("wallB");
-    showing.style.backgroundImage = `url("${url}")`;
+    showing.style.backgroundImage = `url("${safe}")`;
     showing.dataset.on = "true";
     hiding.dataset.on = "false";
     wallSlot = wallSlot ? 0 : 1;
-    wallCurrent = url;
+    wallCurrent = safe;
   };
-  next.src = url;
+  next.src = safe;
 }
 
 const MINUTE = 60000;

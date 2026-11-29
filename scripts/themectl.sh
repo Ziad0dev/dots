@@ -46,7 +46,16 @@ die() {
     exit 1
 }
 
+validate_name() {
+    local name="${1:-}"
+    case "$name" in
+        "" | "." | ".." | "_templates") return 1 ;;
+    esac
+    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+}
+
 theme_dir() {
+    validate_name "$1" || die "invalid theme name: $1"
     if [ "$1" = auto ]; then
         printf '%s' "$AUTO"
     else
@@ -56,6 +65,7 @@ theme_dir() {
 
 palette_file() {
     local d
+    validate_name "$1" || return 1
     d=$(theme_dir "$1")
     if [ -f "$d/colors.sh" ]; then
         printf '%s/colors.sh' "$d"
@@ -64,6 +74,28 @@ palette_file() {
     else
         return 1
     fi
+}
+
+# Palettes are sourced into bash; refuse anything other than plain key="value"
+# assignments and verify every colour is a 6-digit hex value before sourcing.
+validate_palette() {
+    local pal="$1" name="$2" bad
+    if grep -qvE '^[[:space:]]*(#.*)?$|^[A-Za-z0-9_]+="[^"\\$`]*"[[:space:]]*(#.*)?$' "$pal"; then
+        die "theme '$name' has unsafe or malformed lines in $pal"
+    fi
+    # shellcheck source=/dev/null
+    bad=$(
+        . "$pal"
+        for k in $PALETTE_KEYS; do
+            if [[ ! "${!k:-}" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+                printf ' %s' "$k"
+            fi
+        done
+        if [ -n "${border:-}" ] && [[ ! "$border" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+            printf ' border'
+        fi
+    )
+    [ -z "$bad" ] || die "theme '$name' has missing or invalid colour keys:$bad"
 }
 
 cmd_list() {
@@ -89,15 +121,9 @@ render_all() {
     local name="$1" pal t out varlist k
     pal=$(palette_file "$name") || die "no colors.sh or theme.sh in theme '$name'"
 
-    # a missing key would abort every template under set -u and leave the
-    # previous theme's files in place, so refuse up front and name them
-    local missing
-    # shellcheck source=/dev/null
-    missing=$(
-        . "$pal"
-        for k in $PALETTE_KEYS; do [ -n "${!k:-}" ] || printf ' %s' "$k"; done
-    )
-    [ -z "$missing" ] || die "theme '$name' is missing palette keys:$missing"
+    # a missing or invalid key would abort templates under set -u or inject
+    # non-hex values, so validate the palette up front before sourcing
+    validate_palette "$pal" "$name"
 
     varlist=""
     for k in $PALETTE_KEYS $DERIVED_KEYS; do varlist="$varlist\${$k}\${${k}_hex}\${${k}_rgb}\${${k}_rgb_csv}"; done
@@ -208,19 +234,24 @@ shell_compat() {
 }
 
 sddm_compat() {
-    local pal dir="/var/lib/dots-theme"
+    local pal dir="/var/lib/dots-theme" lockfile="${XDG_STATE_HOME:-$HOME/.local/state}/dots/sddm-greeter.lock"
     [ -w "$dir" ] || return 0
     pal=$(palette_file "$1") || return 0
-    # shellcheck source=/dev/null
+    validate_palette "$pal" "$1"
+    mkdir -p "${lockfile%/*}"
+    # share a lock with dots-set-wallpaper's background blur so sddm.json writes don't race
     (
+        flock -w 30 8 || exit 0
+        # shellcheck source=/dev/null
         . "$pal"
         # the live wallpaper copy is rendered by dots-set-wallpaper
         wp=""
         [ -f "$dir/wallpaper.jpg" ] && wp="file://$dir/wallpaper.jpg"
         # shellcheck disable=SC2154
         printf '{"background":"%s","foreground":"%s","accent":"%s","error":"%s","warn":"%s","wallpaper":"%s"}\n' \
-            "$background" "$foreground" "$accent" "$red" "$yellow" "$wp"
-    ) >"$dir/sddm.json.tmp" && mv -f "$dir/sddm.json.tmp" "$dir/sddm.json"
+            "$background" "$foreground" "$accent" "$red" "$yellow" "$wp" >"$dir/sddm.json.tmp" &&
+            mv -f "$dir/sddm.json.tmp" "$dir/sddm.json"
+    ) 8>"$lockfile"
 }
 kvantum_compat() {
     local out base full dir
@@ -274,9 +305,10 @@ gtk_compat() {
     [ -f "$out" ] || return 0
     local cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
     mkdir -p "$cfg/gtk-3.0" "$cfg/gtk-4.0"
-    cp -f "$out" "$cfg/gtk-3.0/gtk.css"
+    cp -f "$out" "$cfg/gtk-3.0/gtk.css.tmp" && mv -f "$cfg/gtk-3.0/gtk.css.tmp" "$cfg/gtk-3.0/gtk.css"
     # GTK 4 skips the GTK 3 only rules (between the gtk3-only markers)
-    sed '/gtk3-only:begin/,/gtk3-only:end/d' "$out" >"$cfg/gtk-4.0/gtk.css"
+    sed '/gtk3-only:begin/,/gtk3-only:end/d' "$out" >"$cfg/gtk-4.0/gtk.css.tmp" &&
+        mv -f "$cfg/gtk-4.0/gtk.css.tmp" "$cfg/gtk-4.0/gtk.css"
 }
 zen_compat() {
     local sites="$DOTS/config/zen/sites" out="$STATE/zen-sites.css" f docs
@@ -291,13 +323,13 @@ zen_compat() {
         sort -u | paste -sd, - | sed 's/,/, /g') || docs=""
     {
         # first: the page colours for glass (zen-glass.css.in)
-        [ -f "$STATE/zen-glass.css" ] && cat "$STATE/zen-glass.css"
+        if [ -f "$STATE/zen-glass.css" ]; then cat "$STATE/zen-glass.css"; fi
         if [ -n "$docs" ]; then
             # --dots-page: the theme background, see-through with glass on
             printf '@-moz-document %s {\n  html { background-color: var(--dots-page, var(--dots-background)) !important; }\n}\n\n' "$docs"
         fi
         for f in "$sites"/*.css; do
-            [ -f "$f" ] && cat "$f"
+            if [ -f "$f" ]; then cat "$f"; fi
         done
     } >"$out.tmp" && mv -f "$out.tmp" "$out"
 }
@@ -394,11 +426,16 @@ gen_auto() {
 # handler yet (just launched, e.g. by autostart): skip the young ones
 reload_ghostty() {
     local pid age comm
+    # BSD/Darwin ps has no etimes=; fall back to plain pkill there
+    if [ "$(uname -s)" != Linux ]; then
+        pkill -USR2 -x ghostty 2>/dev/null || true
+        return 0
+    fi
     while read -r pid age comm; do
         case "$comm" in
             *ghostty*) if [ "$age" -ge 3 ]; then kill -USR2 "$pid" 2>/dev/null || true; fi ;;
         esac
-    done < <(ps -u "$(id -u)" -o pid=,etimes=,comm=)
+    done < <(ps -u "$(id -u)" -o pid=,etimes=,comm= 2>/dev/null || true)
 }
 
 reload_apps() {
@@ -499,6 +536,7 @@ write_theme() {
 cmd_set() {
     local name="$1" wp
     [ -n "$name" ] || die "usage: themectl set <name>"
+    validate_name "$name" || die "invalid theme name: $name"
     if [ "$name" = auto ]; then
         gen_auto "${2:-}"
     fi
@@ -531,7 +569,7 @@ cmd_set() {
 }
 
 cmd_step() {
-    local delta="$1" cur idx n list
+    local delta="$1" cur idx n list i
     mapfile -t list < <(cmd_list)
     n="${#list[@]}"
     [ "$n" -gt 0 ] || die "no themes found in $THEMES"
@@ -559,7 +597,7 @@ follow_wallpaper() {
 }
 
 cmd_bg() {
-    local sub="${1:-}" cur list idx n
+    local sub="${1:-}" cur list idx n i
     case "$sub" in
         set)
             [ -n "${2:-}" ] || die "usage: themectl bg set <path>"
@@ -603,7 +641,7 @@ lock_state() {
 }
 
 case "${1:-}" in
-    set | next | prev | reload | render) lock_state ;;
+    set | next | prev | reload | render | restyle) lock_state ;;
     bg) [ -z "${2:-}" ] || lock_state ;; # bare `bg` only prints the current one
 esac
 

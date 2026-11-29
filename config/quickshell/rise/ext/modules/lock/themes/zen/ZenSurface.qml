@@ -319,6 +319,7 @@ Item {
                     : zen.ctx.lastLife ? "Last try before a " + Math.round(zen.ctx.unlockTime / 60) + " minute lockout"
                     : zen.ctx.denying ? "Wrong password"
                     : ""
+                textFormat: Text.PlainText
                 font.family: zen.sans
                 font.pixelSize: 14 * zen.sc
                 color: warn ? zen.danger : Qt.rgba(1, 1, 1, 0.7)

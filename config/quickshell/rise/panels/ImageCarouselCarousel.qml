@@ -165,9 +165,9 @@ PanelWindow {
                 cacheProc.requestMode = mode
                 cacheProc.command = ["cat", panel.scanCachePathFor(mode)]
                 cacheProc.running = false; cacheProc.running = true
-                // live refresh — tee the output into the cache for next time
+                // live refresh — write atomically into the cache for next time
                 var cmd = panel.buildScanCmd(mode)
-                cmd[2] = cmd[2] + " | tee " + panel.shq(panel.scanCachePathFor(mode))
+                cmd[2] = "SC=" + panel.shq(panel.scanCachePathFor(mode)) + "; mkdir -p \"$(dirname \"$SC\")\"; ST=$(mktemp \"$(dirname \"$SC\")/.scan.XXXXXX\") || exit 1; trap 'rm -f \"$ST\"' EXIT; ( " + cmd[2] + " ) > \"$ST\" && mv -f \"$ST\" \"$SC\" && cat \"$SC\""
                 scanProc.requestMode = mode
                 scanProc.command = cmd
                 scanProc.running = false; scanProc.running = true
@@ -260,7 +260,7 @@ PanelWindow {
     property string _lastScan: ""
     function thumbUrlFor(img) {
         if (!img || !img.thumbnailPath || img.thumbnailPath === img.filePath) return ""
-        return "file://" + img.thumbnailPath
+        return root.fileUrl(img.thumbnailPath)
     }
     function scanHasOriginalThumbs(text) {
         var rows = String(text || "").split("\n")
@@ -422,7 +422,7 @@ PanelWindow {
             panel.persistScanCache(mode)
         }
         if (hasGeneratedThumbs) {
-            panel.readyThumbUrl = "file://" + readyPath
+            panel.readyThumbUrl = root.fileUrl(readyPath)
             panel.thumbEpoch++
         }
     }
@@ -503,6 +503,7 @@ PanelWindow {
         visible: root.imagePickerVisible && panel.active && panel.ready && Model.matchCount(panel.imageArray, panel.filterApplied) === 0
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: "No matches: " + panel.filterText + "\n\nBackspace to edit, or Esc to clear"
         color: root.ink
         font.family: root.mono; font.pixelSize: 16; font.letterSpacing: 1
@@ -692,6 +693,7 @@ PanelWindow {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
+            textFormat: Text.PlainText
             text: panel.currentLabel()
             color: panel.footerText
             renderType: Text.NativeRendering
@@ -703,6 +705,7 @@ PanelWindow {
             visible: panel.filterText.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
+            textFormat: Text.PlainText
             text: panel.filterText
             color: panel.footerText; opacity: 0.95
             renderType: Text.NativeRendering

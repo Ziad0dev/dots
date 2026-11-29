@@ -33,8 +33,23 @@ set)
     v6=${3:-}
     host=${4:-}
     [ -n "$v4" ] || die "usage: qs-dns set auto | <v4,...> [v6,...] [host]"
+    if [ -n "$host" ] && ! [[ $host =~ ^[A-Za-z0-9.-]+$ ]]; then
+        die "invalid TLS hostname: $host"
+    fi
+    if [ "$v4" != auto ]; then
+        [[ $v4 =~ ^[0-9.,]+$ ]] || die "invalid IPv4 DNS list: $v4"
+        if [ -n "$v6" ] && ! [[ $v6 =~ ^[0-9a-fA-F:,]+$ ]]; then
+            die "invalid IPv6 DNS list: $v6"
+        fi
+    fi
     # "a,b" -> "a#host,b#host" (no host: leave the list as it is)
-    tag() { [ -n "$host" ] && [ -n "$1" ] && printf '%s' "$1" | sed "s/,/#$host,/g; s/\$/#$host/" || printf '%s' "$1"; }
+    tag() {
+        if [ -n "$host" ] && [ -n "$1" ]; then
+            printf '%s#%s' "${1//,/#$host,}" "$host"
+        else
+            printf '%s' "$1"
+        fi
+    }
     if [ "$v4" != auto ]; then
         v4=$(tag "$v4")
         v6=$(tag "$v6")

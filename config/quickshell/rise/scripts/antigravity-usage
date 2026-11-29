@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""
+Antigravity CLI & Google Neon usage for the Quickshell bar widget.
+
+Reads local conversation transcripts under
+~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl
+and ~/.gemini/antigravity-cli/settings.json — no network calls, 0 tokens.
+
+Writes ~/.cache/antigravity-usage.json atomically with 5h / today / 7d token
+totals and hourly rate for Antigravity overall and for Google Neon models.
+"""
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+AGY_DIR = Path.home() / ".gemini" / "antigravity-cli"
+BRAIN_DIR = AGY_DIR / "brain"
+SETTINGS_FILE = AGY_DIR / "settings.json"
+CACHE_FILE = Path.home() / ".cache" / "antigravity-usage.json"
+
+
+def write_cache(obj: dict) -> None:
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CACHE_FILE.with_name(f"{CACHE_FILE.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(obj), encoding="utf-8")
+        os.replace(tmp, CACHE_FILE)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def iso_ts(s: str) -> int:
+    try:
+        return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+    except Exception:
+        return 0
+
+
+def active_model() -> str:
+    try:
+        data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return str(data.get("model") or "").strip()
+    except (OSError, ValueError):
+        pass
+    return ""
+
+
+def is_neon(model: str) -> bool:
+    m = model.lower()
+    return "neon" in m
+
+
+def count_usage() -> dict:
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.timestamp()
+    since_7d = now - 7 * 86400
+    since_5h = now - 5 * 3600
+    since_1h = now - 3600
+    today = now_dt.strftime("%Y-%m-%d")
+
+    tot = {"5h": 0, "1h": 0, "today": 0, "7d": 0, "turns_today": 0}
+    neon = {"5h": 0, "1h": 0, "today": 0, "7d": 0, "turns_today": 0}
+
+    if BRAIN_DIR.is_dir():
+        for f in BRAIN_DIR.glob("*/.system_generated/logs/transcript.jsonl"):
+            try:
+                if f.stat().st_mtime < since_7d:
+                    continue
+                with f.open("r", encoding="utf-8", errors="replace") as fh:
+                    for line in fh:
+                        if '"input_tokens"' not in line and '"output_tokens"' not in line:
+                            continue
+                        try:
+                            e = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if not isinstance(e, dict):
+                            continue
+                        tok = (
+                            int(e.get("input_tokens") or 0)
+                            + int(e.get("output_tokens") or 0)
+                            + int(e.get("cache_read_tokens") or 0)
+                        )
+                        if tok <= 0:
+                            continue
+                        created = str(e.get("created_at") or "")
+                        ts = iso_ts(created)
+                        if ts < since_7d:
+                            continue
+                        model = str(e.get("model") or "")
+                        buckets = (tot, neon) if is_neon(model) else (tot,)
+                        is_today = created[:10] == today
+                        for b in buckets:
+                            b["7d"] += tok
+                            if ts >= since_5h:
+                                b["5h"] += tok
+                            if ts >= since_1h:
+                                b["1h"] += tok
+                            if is_today:
+                                b["today"] += tok
+                                b["turns_today"] += 1
+            except OSError:
+                continue
+
+    return {
+        "updated_at": datetime.now().strftime("%H:%M:%S"),
+        "_written_at": int(now),
+        "_source": "transcripts",
+        "active_model": active_model(),
+        "tokens_5h": tot["5h"],
+        "tokens_today": tot["today"],
+        "tokens_7d": tot["7d"],
+        "rate_per_hour": tot["1h"],
+        "turns_today": tot["turns_today"],
+        "neon_tokens_5h": neon["5h"],
+        "neon_tokens_today": neon["today"],
+        "neon_tokens_7d": neon["7d"],
+        "neon_rate_per_hour": neon["1h"],
+        "neon_turns_today": neon["turns_today"],
+    }
+
+
+def main() -> None:
+    if not AGY_DIR.is_dir():
+        return
+    write_cache(count_usage())
+
+
+if __name__ == "__main__":
+    main()

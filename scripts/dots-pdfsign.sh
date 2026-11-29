@@ -82,12 +82,12 @@ need_pdf() {
 
 # page size in points: "W H" for page $2 of $1
 page_size() {
-    pdfinfo -f "$2" -l "$2" "$1" |
+    pdfinfo -f "$2" -l "$2" -- "$1" |
         awk -v p="$2" '$1 == "Page" && $2 == p && $3 == "size:" { print $4, $6; exit }'
 }
 
 page_count() {
-    pdfinfo "$1" | awk '$1 == "Pages:" { print $2 }'
+    pdfinfo -- "$1" | awk '$1 == "Pages:" { print $2 }'
 }
 
 cmd_init() {
@@ -95,6 +95,8 @@ cmd_init() {
 
     local cn="${1:-$(id -un)}"
     local mail="${2:-$(id -un)@localhost}"
+    [[ $cn != */* && $cn != *$'\n'* && $mail != */* && $mail != *$'\n'* ]] ||
+        die "CN and email cannot contain '/' or newlines"
     mkdir -p "$STATE" "$CONF"
     chmod 700 "$STATE" "$CONF"
 
@@ -146,9 +148,9 @@ cmd_import() {
         rm -f "$TRUST.tmp"
         die "could not read the certificate out of $src"
     }
-    mv -f "$TRUST.tmp" "$TRUST"
+    mv -f -- "$TRUST.tmp" "$TRUST"
     chmod 644 "$TRUST"
-    install -m 600 "$src" "$CERT"
+    install -m 600 -- "$src" "$CERT"
     rm -f "$PASS"
     if ((store)); then
         (umask 077 && printf '%s' "$pass" >"$PASS")
@@ -169,7 +171,13 @@ cmd_image() {
         return
     fi
     [[ -f $src ]] || die "not a file: $src"
-    magick "$src" -fuzz 18% -transparent white -trim +repage "$SIGIMG"
+    local tmp
+    tmp="$(mktemp "$STATE/.signature.XXXXXX")"
+    if ! magick "$src" -fuzz 18% -transparent white -trim +repage "png:$tmp"; then
+        rm -f -- "$tmp"
+        die "could not process signature image: $src"
+    fi
+    mv -f -- "$tmp" "$SIGIMG"
     printf 'signature image: %s\n' "$SIGIMG"
 }
 
@@ -264,21 +272,28 @@ cmd_sign() {
     local reason="Signed" location="" contact="" name="" certify=0 pades=0 tsa=""
     while (($#)); do
         case "$1" in
-        --field) field="$2"; shift 2 ;;
-        --page) page="$2"; shift 2 ;;
-        --box) box="$2"; shift 2 ;;
-        --where) where="$2"; shift 2 ;;
-        --at) at="$2"; shift 2 ;;
-        --image) image="$2"; shift 2 ;;
+        --field | --page | --box | --where | --at | --image | --out | --reason | --location | --contact | --name | --timestamp-url)
+            (($# >= 2)) || die "$1 requires a value"
+            case "$1" in
+            --field) field="$2" ;;
+            --page) page="$2" ;;
+            --box) box="$2" ;;
+            --where) where="$2" ;;
+            --at) at="$2" ;;
+            --image) image="$2" ;;
+            --out) out="$2" ;;
+            --reason) reason="$2" ;;
+            --location) location="$2" ;;
+            --contact) contact="$2" ;;
+            --name) name="$2" ;;
+            --timestamp-url) tsa="$2" ;;
+            esac
+            shift 2
+            ;;
         --no-image) image=""; shift ;;
-        --out) out="$2"; shift 2 ;;
-        --reason) reason="$2"; shift 2 ;;
-        --location) location="$2"; shift 2 ;;
-        --contact) contact="$2"; shift 2 ;;
-        --name) name="$2"; shift 2 ;;
         --certify) certify=1; shift ;;
         --pades) pades=1; shift ;;
-        --timestamp-url) tsa="$2"; shift 2 ;;
+        --) shift; break ;;
         -*) die "unknown option: $1" ;;
         *) break ;;
         esac

@@ -50,6 +50,7 @@ WidgetFrame {
 
     Process {
         id: fetch
+        stdinEnabled: false
         command: ["curl", "-fs", "--max-time", "8", "https://wttr.in?format=j1"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -71,6 +72,7 @@ WidgetFrame {
         spacing: 14
         Text {
             text: root.temp === "" ? "…" : root.conv(root.temp)
+            textFormat: Text.PlainText
             font.family: root.st.display
             font.pixelSize: 44
             font.weight: Font.Light
@@ -83,6 +85,7 @@ WidgetFrame {
                 width: 170
                 elide: Text.ElideRight
                 text: root.desc
+                textFormat: Text.PlainText
                 font.family: root.st.font
                 font.pixelSize: 15
                 color: root.ink
@@ -91,6 +94,7 @@ WidgetFrame {
                 width: 170
                 elide: Text.ElideRight
                 text: root.place
+                textFormat: Text.PlainText
                 font.family: root.st.font
                 font.pixelSize: 12
                 color: Colors.withAlpha(root.ink, 0.6)

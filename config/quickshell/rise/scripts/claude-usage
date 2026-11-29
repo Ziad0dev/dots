@@ -25,8 +25,12 @@ def write_cache(obj: dict) -> None:
     is visible half-written (truncated JSON) for a moment."""
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = CACHE_FILE.with_name(f"{CACHE_FILE.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(obj))
-    os.replace(tmp, CACHE_FILE)
+    try:
+        tmp.write_text(json.dumps(obj))
+        os.replace(tmp, CACHE_FILE)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def claude_version() -> str:
@@ -81,26 +85,34 @@ def count_tokens_since(since_ts: int) -> tuple[int, int, int]:
         try:
             if f.stat().st_mtime < since_ts:      # untouched before the window → skip fast
                 continue
-            for line in f.read_text().splitlines():
-                if '"usage"' not in line:
-                    continue
-                e = json.loads(line)
-                msg = e.get("message", {})
-                if msg.get("role") != "assistant":
-                    continue
-                ts = iso_ts(e.get("timestamp", ""))
-                if ts < since_ts:
-                    continue
-                u = msg.get("usage", {})
-                tok = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
-                       + u.get("cache_read_input_tokens", 0)
-                       + u.get("cache_creation_input_tokens", 0))
-                total += tok
-                if ts >= now - 3600:
-                    recent += tok
-                if e.get("timestamp", "")[:10] == today:
-                    today_total += tok
-        except Exception:
+            with f.open("r", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    if '"usage"' not in line:
+                        continue
+                    try:
+                        e = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(e, dict):
+                        continue
+                    msg = e.get("message")
+                    if not isinstance(msg, dict) or msg.get("role") != "assistant":
+                        continue
+                    ts = iso_ts(e.get("timestamp", ""))
+                    if ts < since_ts:
+                        continue
+                    u = msg.get("usage")
+                    if not isinstance(u, dict):
+                        continue
+                    tok = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
+                           + u.get("cache_read_input_tokens", 0)
+                           + u.get("cache_creation_input_tokens", 0))
+                    total += tok
+                    if ts >= now - 3600:
+                        recent += tok
+                    if e.get("timestamp", "")[:10] == today:
+                        today_total += tok
+        except OSError:
             continue
     return total, recent, today_total
 

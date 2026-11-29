@@ -11,6 +11,9 @@ cd "$REPO" || die "no repo at $REPO"
 
 travel() {
     local commit="$1" branch
+    if [[ $commit == -* ]] || ! git rev-parse --verify --quiet "${commit}^{commit}" >/dev/null; then
+        die "not a valid commit: $commit"
+    fi
     if [ -f "$MARK" ]; then
         git switch --detach --quiet "$commit"
         printf 'now at %s\n' "$(git log -1 --format='%h %s (%cr)')"
@@ -53,10 +56,11 @@ back() {
 }
 
 pick() {
-    git log --color=always --format='%C(yellow)%h%C(reset) %C(blue)%cr%C(reset) %s' |
+    local sel
+    sel=$(git log --color=always --format='%C(yellow)%h%C(reset) %C(blue)%cr%C(reset) %s' |
         fzf --ansi --no-sort --prompt 'travel to > ' \
-            --preview 'git show --stat --color=always {1}' --preview-window 'right,60%' |
-        awk '{print $1}'
+            --preview 'git show --stat --color=always {1}' --preview-window 'right,60%') || return 0
+    awk '{print $1}' <<<"$sel"
 }
 
 case "${1:-}" in

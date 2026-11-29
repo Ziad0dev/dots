@@ -13,10 +13,12 @@ Scope {
     onCurrentTextChanged: showFailure = false
 
     property string errorText: ""
+    property bool _responded: false
 
     function tryUnlock() {
         if (currentText === "" || unlockInProgress) return
         unlockInProgress = true
+        _responded = false
         if (!pam.start()) {
             unlockInProgress = false
             showFailure = true
@@ -31,11 +33,21 @@ Scope {
         config: "quickshell-lock"
 
         onPamMessage: {
-            if (this.responseRequired) this.respond(root.currentText)
+            if (this.responseRequired) {
+                if (!root._responded) {
+                    root._responded = true
+                    this.respond(root.currentText)
+                } else {
+                    // Avoid resending the password blindly on secondary PAM prompts.
+                    this.respond("")
+                }
+            }
         }
 
         onCompleted: result => {
+            root._responded = false
             if (result === PamResult.Success) {
+                root.currentText = ""
                 root.unlocked()
             } else {
                 root.currentText = ""

@@ -3,7 +3,7 @@
 #![enable(unwrap_variant_newtypes)]
 (
     address: "127.0.0.1:6600",
-    cache_dir: Some("/tmp/rmpc/cache"),
+    cache_dir: Some("~/.cache/rmpc"),
     // .lrc files sit next to the songs (written by `music-lyrics`)
     lyrics_dir: "/mnt/media/music/",
     password: None,
@@ -32,7 +32,7 @@
             ".":       VolumeUp,
             "<Tab>":   NextTab,
             "<S-Tab>": PreviousTab,
-            "1":       SwitchToTab("Queue"),
+            "1":       SwitchToTab("⛧ Queue"),
             "2":       SwitchToTab("Artists"),
             "3":       SwitchToTab("Albums"),
             "4":       SwitchToTab("Search"),

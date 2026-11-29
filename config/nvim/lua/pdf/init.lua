@@ -183,14 +183,23 @@ local actions = {
     id = "compare",
     label = "Compare with another PDF (diff)",
     run = function(pdf)
+      if vim.fn.executable("pdftotext") == 0 then
+        return core.notify("pdftotext (poppler-utils) is not installed", vim.log.levels.ERROR)
+      end
       core.pick("Compare with", function(other)
         local dir = vim.fn.stdpath("cache") .. "/pdf"
         vim.fn.mkdir(dir, "p")
         local a, b =
           dir .. "/a-" .. vim.fn.fnamemodify(pdf, ":t") .. ".txt",
           dir .. "/b-" .. vim.fn.fnamemodify(other, ":t") .. ".txt"
-        vim.fn.system({ "pdftotext", "-layout", pdf, a })
-        vim.fn.system({ "pdftotext", "-layout", other, b })
+        -- bounded: a huge or hostile PDF must not freeze the editor
+        for _, pair in ipairs({ { pdf, a }, { other, b } }) do
+          local res = vim.system({ "pdftotext", "-layout", pair[1], pair[2] }, { text = true, timeout = 15000 }):wait()
+          if res.code ~= 0 then
+            local msg = res.code == 124 and "pdftotext timed out after 15s" or vim.trim(res.stderr or "")
+            return core.notify("compare failed: " .. msg, vim.log.levels.ERROR)
+          end
+        end
         vim.cmd("tabnew " .. vim.fn.fnameescape(a))
         vim.cmd("vert diffsplit " .. vim.fn.fnameescape(b))
       end)

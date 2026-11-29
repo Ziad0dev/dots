@@ -10,7 +10,16 @@ mode=${1:-region}
 dir=${DOTS_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$(xdg-user-dir PICTURES 2>/dev/null || true)}}
 case "$dir" in "" | "$HOME") dir="$HOME/Pictures" ;; esac
 mkdir -p "$dir"
-file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
+base="$dir/$(date +%Y-%m-%d_%H-%M-%S)"
+file="$base.png"
+n=2
+while [ -e "$file" ]; do
+    file="$base-$n.png"
+    n=$((n + 1))
+done
+
+freeze=""
+trap '[ -z "${freeze:-}" ] || kill "$freeze" 2>/dev/null || true' EXIT
 
 case "$mode" in
 region)
@@ -25,6 +34,7 @@ region)
     sleep 0.1
     geom=$(slurp -d) || geom=""
     kill "$freeze" 2>/dev/null || true
+    freeze=""
     [ -n "$geom" ] || exit 0
     grim -g "$geom" "$file"
     ;;

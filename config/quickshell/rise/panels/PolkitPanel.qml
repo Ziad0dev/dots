@@ -134,6 +134,7 @@ PanelWindow {
 
             Text {
                 width: parent.width
+                textFormat: Text.PlainText
                 text: win.flow ? win.flow.message : ""
                 color: root.ink
                 font.family: root.mono
@@ -185,6 +186,7 @@ PanelWindow {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
                         visible: input.text === ""
+                        textFormat: Text.PlainText
                         text: win.busy ? "checking…" : (win.flow && win.flow.inputPrompt ? win.flow.inputPrompt.replace(/:\s*$/, "") : "Password")
                         color: root.sumiHi
                         font: input.font

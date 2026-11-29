@@ -9,9 +9,9 @@ import Quickshell.Services.Mpris
 // machine's load and the notifications that came in. Only on screens wide
 // enough to keep them clear of the clock and password card.
 //
-// Notifications come from the bar's saved history and show only the app and
-// the title: anyone at the desk can read a lock screen, so message bodies stay
-// hidden. Everything external is plain text.
+// Notifications come from the bar's saved history and show only the count
+// and app names: anyone at the desk can read a lock screen, so notification
+// summaries and bodies stay hidden. Everything external is plain text.
 Item {
     id: centre
     required property var theme
@@ -151,8 +151,8 @@ Item {
                     clip: true
                     Image {
                         anchors.fill: parent
-                        // the player's own art: a local file or https, nothing else
-                        source: /^(file|https):\/\//.test(media.art) ? media.art : ""
+                        // Only local file:// art while locked — avoid network fetches on the lock screen.
+                        source: /^file:\/\//.test(media.art) ? media.art : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize: Qt.size(144, 144)
@@ -301,24 +301,14 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         color: modelData.time >= centre.lockedAt ? centre.theme.seal : centre.tint(centre.theme.ink, 0.2)
                     }
-                    Column {
+                    Text {
                         width: parent.width - 16 - 40
-                        Text {
-                            width: parent.width
-                            text: modelData.appName
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: centre.theme.sumi
-                            font.family: centre.theme.mono; font.pixelSize: 10
-                        }
-                        Text {
-                            width: parent.width
-                            text: modelData.summary
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            color: centre.theme.ink
-                            font.family: centre.theme.mono; font.pixelSize: 12
-                        }
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.appName
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: centre.theme.ink
+                        font.family: centre.theme.mono; font.pixelSize: 12
                     }
                     Text {
                         width: 40
@@ -342,9 +332,12 @@ Item {
         property string extra: ""
         property var days: []
     }
+    // Automatic wttr.in fetch disabled on lock to avoid unprompted network
+    // traffic while the session is locked.
     Process {
         id: weatherProc
-        running: centre.roomy
+        running: false
+        stdinEnabled: false
         command: ["curl", "-fs", "--max-time", "5", "https://wttr.in?format=j1"]
         stdout: StdioCollector {
             waitForEnd: true
@@ -460,7 +453,6 @@ Item {
                 notes.items = h.slice(0, 5).map(function (n) {
                     return {
                         appName: String((n && n.appName) || "App"),
-                        summary: String((n && n.summary) || ""),
                         time: Number((n && n.time) || 0)
                     }
                 })

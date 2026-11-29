@@ -50,6 +50,7 @@ WidgetFrame {
                 width: 300
                 elide: Text.ElideRight
                 text: parent.modelData.text
+                textFormat: Text.PlainText
                 font.family: root.st.font
                 font.pixelSize: 14
                 color: root.ink

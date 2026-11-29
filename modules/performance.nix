@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 
@@ -15,7 +14,8 @@ let
 in
 {
 
-  swapDevices = [
+  # On impermanence /var/lib is tmpfs, where a swapfile makes no sense.
+  swapDevices = lib.mkIf (!config.dots.impermanence.enable) [
     {
       device = "/var/lib/swapfile";
       size = 8 * 1024;
@@ -95,6 +95,7 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       PrivateNetwork = true;
+      ProtectSystem = "strict";
       ProtectKernelTunables = false;
       RestrictAddressFamilies = [ "AF_UNIX" ];
       EnvironmentFile = "-/var/lib/dots/cpu-power-limit.env";
@@ -103,23 +104,32 @@ in
       for d in /sys/class/powercap/intel-rapl:0 /sys/class/powercap/intel-rapl-mmio:0; do
         [ -d "$d" ] || continue
         if [ -n "''${PL1_WATTS:-}" ]; then
-          pl1=$((PL1_WATTS * 1000000))
+          if [[ "$PL1_WATTS" =~ ^[0-9]+$ ]]; then
+            pl1=$((PL1_WATTS * 1000000))
+          else
+            echo "cpu-power-limit: ignoring non-numeric PL1_WATTS" >&2
+            pl1=0
+          fi
         else
           pl1=$(cat "$d/constraint_0_max_power_uw" 2>/dev/null || echo 0)
         fi
-        if [ "$pl1" -gt 0 ] && [ -w "$d/constraint_0_power_limit_uw" ]; then
+        if [[ "$pl1" =~ ^[0-9]+$ ]] && [ "$pl1" -gt 0 ] && [ -w "$d/constraint_0_power_limit_uw" ]; then
           echo "$pl1" > "$d/constraint_0_power_limit_uw"
         fi
         if [ -n "''${PL2_WATTS:-}" ] && [ -w "$d/constraint_1_power_limit_uw" ]; then
-          echo $((PL2_WATTS * 1000000)) > "$d/constraint_1_power_limit_uw"
+          if [[ "$PL2_WATTS" =~ ^[0-9]+$ ]]; then
+            echo $((PL2_WATTS * 1000000)) > "$d/constraint_1_power_limit_uw"
+          else
+            echo "cpu-power-limit: ignoring non-numeric PL2_WATTS" >&2
+          fi
         fi
       done
       exit 0
     '';
   };
 
-  environment.systemPackages = with pkgs; [
-    linuxPackages.cpupower
-    linuxPackages.turbostat
+  environment.systemPackages = [
+    config.boot.kernelPackages.cpupower
+    config.boot.kernelPackages.turbostat
   ];
 }

@@ -11,7 +11,7 @@ get() { [ -f "$STATE/$1" ] && head -n1 "$STATE/$1" || true; }
 put() {
     mkdir -p "$STATE"
     if [ -n "$2" ]; then
-        printf '%s\n' "$2" >"$STATE/$1"
+        printf '%s\n' "$2" >"$STATE/$1.tmp.$$" && mv -f "$STATE/$1.tmp.$$" "$STATE/$1"
     else
         rm -f "$STATE/$1"
     fi
@@ -22,7 +22,7 @@ apply() {
     if out=$(hyprctl eval "$1" 2>&1) && ! grep -qiE 'unknown|error|invalid' <<<"$out"; then
         return 0
     fi
-    hyprctl reload >/dev/null
+    hyprctl reload >/dev/null || true
 }
 
 names() { find "$1" -maxdepth 1 -name "*.$2" -printf '%f\n' | sed "s/\.$2\$//" | sort; }
@@ -30,7 +30,7 @@ names() { find "$1" -maxdepth 1 -name "*.$2" -printf '%f\n' | sed "s/\.$2\$//" |
 pick() {
     local prompt="$1" cur="$2"
     shift 2
-    printf '%s\n' "$@" | sed "s/^$cur\$/$cur  (current)/" |
+    printf '%s\n' "$@" | awk -v cur="$cur" '{ print ($0 == cur) ? $0 "  (current)" : $0 }' |
         fuzzel --dmenu --prompt "$prompt " | sed 's/  (current)$//'
 }
 
@@ -53,7 +53,7 @@ cmd_anim() {
     valid "$name"
     [ -f "$HYPR/animations/$name.lua" ] || die "no animation preset '$name'"
     if [ "$name" = snap ]; then put animation ""; else put animation "$name"; fi
-    hyprctl reload >/dev/null
+    hyprctl reload >/dev/null || true
     notify "Animations" "$name"
 }
 
@@ -111,7 +111,7 @@ cmd_glass() {
         status) if [ "$(get glass)" = on ]; then echo on; else echo off; fi; return ;;
         *) die "usage: dots-look glass [on|off|toggle|status]" ;;
     esac
-    hyprctl reload >/dev/null
+    hyprctl reload >/dev/null || true
     # GTK, ghostty and Zen take their see-through amounts from the theme files
     command -v themectl >/dev/null && themectl restyle >/dev/null 2>&1 || true
     notify "Glass $want" "Zen picks it up when restarted"

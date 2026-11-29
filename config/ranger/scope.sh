@@ -4,6 +4,9 @@ set -o noclobber -o noglob -o nounset -o pipefail
 IFS=$'\n'
 
 FILE_PATH="${1}"
+SAFE_PATH="${FILE_PATH}"
+# prefix relative paths starting with `-` so tools without `--` don't parse them as flags
+[[ "${SAFE_PATH}" == -* ]] && SAFE_PATH="./${SAFE_PATH}"
 PV_WIDTH="${2}"
 # shellcheck disable=SC2034  # part of the scope.sh calling convention
 PV_HEIGHT="${3}"
@@ -11,7 +14,7 @@ IMAGE_CACHE_PATH="${4}"
 PV_IMAGE_ENABLED="${5}"
 
 FILE_EXTENSION="${FILE_PATH##*.}"
-FILE_EXTENSION_LOWER=$(echo ${FILE_EXTENSION} | tr '[:upper:]' '[:lower:]')
+FILE_EXTENSION_LOWER=$(printf '%s\n' "${FILE_EXTENSION}" | tr '[:upper:]' '[:lower:]')
 
 HIGHLIGHT_SIZE_MAX=262143
 HIGHLIGHT_TABWIDTH=8
@@ -38,9 +41,9 @@ handle_extension() {
 
         pdf)
 
-            pdftotext -l 10 -nopgbrk -q -- "${FILE_PATH}" - | fmt -w ${PV_WIDTH} && exit 5
-            mutool draw -F txt -i -- "${FILE_PATH}" 1-10 | fmt -w ${PV_WIDTH} && exit 5
-            exiftool "${FILE_PATH}" && exit 5
+            pdftotext -l 10 -nopgbrk -q -- "${FILE_PATH}" - | fmt -w "${PV_WIDTH}" && exit 5
+            mutool draw -F txt -i -- "${FILE_PATH}" 1-10 | fmt -w "${PV_WIDTH}" && exit 5
+            exiftool -- "${SAFE_PATH}" && exit 5
             exit 1;;
 
         torrent)
@@ -49,14 +52,14 @@ handle_extension() {
 
         odt|ods|odp|sxw)
 
-            odt2txt "${FILE_PATH}" && exit 5
+            odt2txt -- "${SAFE_PATH}" && exit 5
             exit 1;;
 
         htm|html|xhtml)
 
-            w3m -dump "${FILE_PATH}" && exit 5
+            w3m -dump -- "${SAFE_PATH}" && exit 5
             lynx -dump -- "${FILE_PATH}" && exit 5
-            elinks -dump "${FILE_PATH}" && exit 5
+            elinks -dump "${SAFE_PATH}" && exit 5
             ;;
     esac
 }
@@ -103,18 +106,18 @@ handle_mime() {
 
         image/*)
 
-            exiftool "${FILE_PATH}" && exit 5
+            exiftool -- "${SAFE_PATH}" && exit 5
             exit 1;;
 
         video/* | audio/*)
-            mediainfo "${FILE_PATH}" && exit 5
-            exiftool "${FILE_PATH}" && exit 5
+            mediainfo -- "${SAFE_PATH}" && exit 5
+            exiftool -- "${SAFE_PATH}" && exit 5
             exit 1;;
     esac
 }
 
 handle_fallback() {
-    echo '----- File Type Classification -----' && file --dereference --brief -- "${FILE_PATH}" && exit 5
+    printf '%s\n' '----- File Type Classification -----' && file --dereference --brief -- "${FILE_PATH}" && exit 5
     exit 1
 }
 

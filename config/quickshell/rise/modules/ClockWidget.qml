@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -46,11 +45,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "calendarVisible" }
 
-    Process {
-        id: tzRunner
-        command: ["bash", "-c", "dots-launch-floating-terminal-with-presentation dots-tz-select 2>/dev/null"]
-    }
-
     MouseArea {
         id: mouse
         anchors.fill: parent
@@ -63,8 +57,7 @@ Item {
                 root.clock12h = !root.clock12h;          // toggle 24h / 12h
             } else if (e.button === Qt.RightButton) {
                 tip.hide();
-                tzRunner.running = false;                // timezone picker (unchanged)
-                tzRunner.running = true;
+                Quickshell.execDetached(["dots-launch-floating-terminal-with-presentation", "dots-tz-select"]);
             } else {
                 tip.hide();
                 root.openCalendar();                     // middle: the calendar

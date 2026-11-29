@@ -155,8 +155,8 @@ PanelWindow {
                             // the unchanged link path reload)
                             source: !Services.WallpaperEngine.current ? ""
                                 : Services.WallpaperEngine.kind(Services.WallpaperEngine.current) === "video"
-                                    ? "file://" + Services.WallpaperEngine.link + "?" + Services.WallpaperEngine.stillSerial
-                                    : "file://" + Services.WallpaperEngine.current
+                                    ? "file://" + String(Services.WallpaperEngine.link).split("/").map(encodeURIComponent).join("/") + "?" + Services.WallpaperEngine.stillSerial
+                                    : "file://" + String(Services.WallpaperEngine.current).split("/").map(encodeURIComponent).join("/")
                             fillMode: Image.PreserveAspectCrop
                             sourceSize.width: 480
                             asynchronous: true
@@ -249,6 +249,7 @@ PanelWindow {
                             Text {
                                 id: num
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: cell.modelData.name && cell.modelData.name !== "" ? cell.modelData.name : String(cell.modelData.id)
                                 font.family: "Google Sans Flex"
                                 font.pixelSize: 13

@@ -40,7 +40,36 @@ ThemeGithub {
     property int    aiClReset7dTs: 0
     property int    aiClToday: 0
 
+    // Antigravity CLI + Google Neon (local transcript telemetry)
+    property bool   aiAgyHas: false
+    property string aiAgySource: ""
+    property int    aiAgyWrittenAt: 0
+    property string aiAgyModel: ""
+    property real   aiAgyTokens5h: 0
+    property real   aiAgyTokensToday: 0
+    property real   aiAgyTokens7d: 0
+    property string aiAgyRate: ""
+    property int    aiAgyTurnsToday: 0
+
+    property bool   aiNeonHas: false
+    property real   aiNeonTokens5h: 0
+    property real   aiNeonTokensToday: 0
+    property real   aiNeonTokens7d: 0
+    property string aiNeonRate: ""
+    property int    aiNeonTurnsToday: 0
+    readonly property int aiNeonShare7d: aiAgyTokens7d > 0
+        ? Math.max(0, Math.min(100, Math.round(aiNeonTokens7d * 100 / aiAgyTokens7d)))
+        : 0
+
     property int    aiClockTick: 0
+
+    function aiFmtTok(n) {
+        var v = Number(n) || 0
+        if (v >= 1e9) return (v / 1e9).toFixed(2) + "B"
+        if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 1 : 2) + "M"
+        if (v >= 1e3) return Math.round(v / 1e3) + "k"
+        return String(Math.round(v))
+    }
 
     // F15: clamp an external 0..1 utilization to a 0–100 int (a negative/over-range value would
     // otherwise produce wrong text and negative/overwide usage bars)
@@ -88,12 +117,25 @@ ThemeGithub {
         return aiClHas && aiClSource !== "stale"
             && aiClWrittenAt > 0 && (Date.now() / 1000 - aiClWrittenAt) < 900
     }
+    readonly property bool aiAgyFresh: {
+        aiClockTick
+        return aiAgyHas && aiAgySource !== "stale"
+            && aiAgyWrittenAt > 0 && (Date.now() / 1000 - aiAgyWrittenAt) < 900
+    }
 
     function aiClReset() {
         aiClHas = false; aiClSource = ""; aiClWrittenAt = 0
         aiClPct5h = 0; aiClPct7d = 0
         aiClBlocked = false; aiClTokens = ""; aiClRate = ""
         aiClReset5hTs = 0; aiClReset7dTs = 0; aiClToday = 0
+    }
+
+    function aiAgyReset() {
+        aiAgyHas = false; aiAgySource = ""; aiAgyWrittenAt = 0
+        aiAgyModel = ""; aiAgyTokens5h = 0; aiAgyTokensToday = 0
+        aiAgyTokens7d = 0; aiAgyRate = ""; aiAgyTurnsToday = 0
+        aiNeonHas = false; aiNeonTokens5h = 0; aiNeonTokensToday = 0
+        aiNeonTokens7d = 0; aiNeonRate = ""; aiNeonTurnsToday = 0
     }
 
     // dots-ai-usage.timer rewrites this file (write-then-rename) every 10 min;
@@ -127,9 +169,44 @@ ThemeGithub {
         }
     }
 
+    FileView {
+        id: aiAgyFile
+        path: Quickshell.env("HOME") + "/.cache/antigravity-usage.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: aiAgyFile.reload()
+        onLoadFailed: theme.aiAgyReset()
+        onLoaded: {
+            try {
+                var d = JSON.parse(aiAgyFile.text().trim())
+                theme.aiAgyHas = true
+                theme.aiAgySource = String(d._source || "")
+                theme.aiAgyWrittenAt = parseInt(d._written_at) || 0
+                theme.aiAgyModel = String(d.active_model || "")
+                theme.aiAgyTokens5h = Number(d.tokens_5h) || 0
+                theme.aiAgyTokensToday = Number(d.tokens_today) || 0
+                theme.aiAgyTokens7d = Number(d.tokens_7d) || 0
+                var rateA = Math.round((Number(d.rate_per_hour) || 0) / 1000)
+                theme.aiAgyRate = rateA > 0 ? rateA + "k tok/h" : ""
+                theme.aiAgyTurnsToday = parseInt(d.turns_today) || 0
+
+                theme.aiNeonTokens5h = Number(d.neon_tokens_5h) || 0
+                theme.aiNeonTokensToday = Number(d.neon_tokens_today) || 0
+                theme.aiNeonTokens7d = Number(d.neon_tokens_7d) || 0
+                var rateN = Math.round((Number(d.neon_rate_per_hour) || 0) / 1000)
+                theme.aiNeonRate = rateN > 0 ? rateN + "k tok/h" : ""
+                theme.aiNeonTurnsToday = parseInt(d.neon_turns_today) || 0
+                theme.aiNeonHas = theme.aiNeonTokens7d > 0 || theme.aiAgyModel.toLowerCase().indexOf("neon") >= 0
+            } catch (e) {
+                theme.aiAgyReset()
+            }
+        }
+    }
+
     function refreshAiUsage() {
         aiClockTick++
         aiClaudeFile.reload()
+        aiAgyFile.reload()
     }
 
     Timer {

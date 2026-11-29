@@ -202,6 +202,59 @@ PanelWindow {
                     DetailRow { visible: root.aiClHas && root.aiClTokens !== ""; k: "Tokens"; v: root.aiClTokens }
                     DetailRow { visible: root.aiClHas && root.aiClRate !== "";   k: "Rate"; v: root.aiClRate }
                     DetailRow { visible: root.aiClHas && root.aiClToday > 0; k: "Today"; v: (root.aiClToday / 1e6).toFixed(2) + "M tok" }
+
+                    Rectangle { width: parent.width; height: 1; color: root.sep }
+
+                    // ── Antigravity CLI ──
+                    Item {
+                        width: parent.width; height: 16
+                        UiText {
+                            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                            text: "Antigravity"; color: root.ink
+                            font.family: root.mono; font.pixelSize: 12; font.weight: Font.Medium
+                        }
+                        UiText {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            text: root.aiAgyFresh ? "live" : "stale"
+                            color: root.aiAgyFresh ? root.sumi : root.sealRaw
+                            font.family: root.mono; font.pixelSize: 10
+                        }
+                    }
+                    UiText {
+                        visible: !root.aiAgyHas
+                        width: parent.width
+                        text: "no data — run agy"
+                        color: root.sumiHi; font.family: root.mono; font.pixelSize: 11
+                    }
+                    DetailRow { visible: root.aiAgyHas && root.aiAgyModel !== ""; k: "Model"; v: root.aiAgyModel }
+                    DetailRow { visible: root.aiAgyHas; k: "5h"; v: root.aiFmtTok(root.aiAgyTokens5h) + " tok" }
+                    DetailRow { visible: root.aiAgyHas; k: "Today"; v: root.aiFmtTok(root.aiAgyTokensToday) + " tok" + (root.aiAgyTurnsToday > 0 ? " (" + root.aiAgyTurnsToday + " turns)" : "") }
+                    DetailRow { visible: root.aiAgyHas; k: "7d"; v: root.aiFmtTok(root.aiAgyTokens7d) + " tok" }
+                    DetailRow { visible: root.aiAgyHas && root.aiAgyRate !== ""; k: "Rate"; v: root.aiAgyRate }
+
+                    Rectangle { visible: root.aiNeonHas; width: parent.width; height: 1; color: root.sep }
+
+                    // ── Google Neon ──
+                    Item {
+                        visible: root.aiNeonHas
+                        width: parent.width; height: 16
+                        UiText {
+                            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                            text: "Google Neon"; color: root.ink
+                            font.family: root.mono; font.pixelSize: 12; font.weight: Font.Medium
+                        }
+                        UiText {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            text: root.aiNeonShare7d + "% of 7d"
+                            color: root.sumi
+                            font.family: root.mono; font.pixelSize: 10
+                        }
+                    }
+                    UsageRow { visible: root.aiNeonHas; label: "7d"; pct: root.aiNeonShare7d; dim: !root.aiAgyFresh }
+                    DetailRow { visible: root.aiNeonHas; k: "5h"; v: root.aiFmtTok(root.aiNeonTokens5h) + " tok" }
+                    DetailRow { visible: root.aiNeonHas; k: "Today"; v: root.aiFmtTok(root.aiNeonTokensToday) + " tok" + (root.aiNeonTurnsToday > 0 ? " (" + root.aiNeonTurnsToday + " turns)" : "") }
+                    DetailRow { visible: root.aiNeonHas; k: "7d"; v: root.aiFmtTok(root.aiNeonTokens7d) + " tok" }
+                    DetailRow { visible: root.aiNeonHas && root.aiNeonRate !== ""; k: "Rate"; v: root.aiNeonRate }
                 }
             }
         }

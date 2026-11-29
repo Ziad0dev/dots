@@ -11,9 +11,12 @@
     description = "Install the flatpak GL extension for the loaded NVIDIA driver";
     wantedBy = [ "default.target" ];
     after = [ "flatpak-managed-install.service" ];
+    restartIfChanged = false;
     unitConfig = {
       ConditionUser = "!@system";
       ConditionPathExists = "/sys/module/nvidia/version";
+      StartLimitIntervalSec = 600;
+      StartLimitBurst = 3;
     };
     path = [ pkgs.flatpak ];
     serviceConfig = {
@@ -21,9 +24,15 @@
       RemainAfterExit = true;
       Restart = "on-failure";
       RestartSec = 30;
+      Nice = 19;
+      IOSchedulingClass = "idle";
     };
     script = ''
       nv=$(tr . - < /sys/module/nvidia/version)
+      if flatpak info --user "org.freedesktop.Platform.GL.nvidia-$nv" >/dev/null 2>&1 \
+        && flatpak info --user "org.freedesktop.Platform.GL32.nvidia-$nv" >/dev/null 2>&1; then
+        exit 0
+      fi
       flatpak install --user -y --noninteractive flathub \
         "org.freedesktop.Platform.GL.nvidia-$nv" \
         "org.freedesktop.Platform.GL32.nvidia-$nv"

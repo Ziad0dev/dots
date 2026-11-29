@@ -21,13 +21,15 @@ in
       description = "The herdr package to use.";
     };
     pi.enable = lib.mkEnableOption "Pi coding agent (pi.dev)";
+    antigravity.enable = lib.mkEnableOption "Google Antigravity CLI (agy)";
   };
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [
       cfg.herdr.package
     ]
-    ++ lib.optional cfg.pi.enable agentPkgs.pi;
+    ++ lib.optional cfg.pi.enable agentPkgs.pi
+    ++ lib.optional cfg.antigravity.enable agentPkgs.antigravity-cli;
 
     nix.settings = {
       extra-substituters = [ "https://cache.numtide.com" ];

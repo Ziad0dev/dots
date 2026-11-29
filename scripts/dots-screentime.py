@@ -1,17 +1,23 @@
 import datetime as dt
 import glob
 import os
+import signal
 import socket
 import sqlite3
 import sys
 import time
+from urllib.parse import quote
 
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "dots")
 DB = os.path.join(STATE, "screentime.db")
 FLUSH = 30
 
 
-def db():
+def db(readonly=False):
+    if readonly:
+        if not os.path.exists(DB):
+            return None
+        return sqlite3.connect(f"file:{quote(os.path.abspath(DB))}?mode=ro", uri=True)
     os.umask(0o077)
     os.makedirs(STATE, exist_ok=True)
     con = sqlite3.connect(DB)
@@ -23,6 +29,13 @@ def db():
     return con
 
 
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
 def socket_path():
     run = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
@@ -30,7 +43,7 @@ def socket_path():
         p = os.path.join(run, "hypr", sig, ".socket2.sock")
         if os.path.exists(p):
             return p
-    found = sorted(glob.glob(os.path.join(run, "hypr", "*", ".socket2.sock")), key=os.path.getmtime)
+    found = sorted(glob.glob(os.path.join(run, "hypr", "*", ".socket2.sock")), key=_mtime)
     return found[-1] if found else None
 
 
@@ -46,7 +59,7 @@ def locked():
         if args and args[0].endswith(b"quickshell"):
             # the classic lock is `quickshell -c lock`; the default one is
             # rise's `quickshell -p .../ExtLock.qml` (ext/scripts/lock)
-            for a, b in zip(args, args[1:]):
+            for a, b in zip(args, args[1:], strict=False):
                 if a == b"-c" and b == b"lock":
                     return True
                 if a in (b"-p", b"--path") and b.endswith(b"/ExtLock.qml"):
@@ -81,6 +94,13 @@ class Tracker:
 
 def daemon():
     tracker = Tracker(db())
+
+    def _stop(*_):
+        tracker.focus(None)
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
     while True:
         path = socket_path()
         if not path:
@@ -137,10 +157,15 @@ def report(arg):
             start = end = dt.date.fromisoformat(arg)
         except ValueError:
             sys.exit("usage: dots-screentime [today|yesterday|week|month|YYYY-MM-DD|daemon]")
-    rows = db().execute(
-        "SELECT app, SUM(seconds) FROM usage WHERE day BETWEEN ? AND ? GROUP BY app ORDER BY 2 DESC",
-        (start.isoformat(), end.isoformat()),
-    ).fetchall()
+    con = db(readonly=True)
+    rows = (
+        con.execute(
+            "SELECT app, SUM(seconds) FROM usage WHERE day BETWEEN ? AND ? GROUP BY app ORDER BY 2 DESC",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        if con is not None
+        else []
+    )
     total = sum(r[1] for r in rows)
     span = start.isoformat() if start == end else f"{start.isoformat()} → {end.isoformat()}"
     print(f"\033[1m{span}  total {fmt(total)}\033[0m")

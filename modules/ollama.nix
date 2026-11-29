@@ -25,6 +25,8 @@
       "devstral-small-2:24b"
       # OMP's default for every role (config/omp/config.yml)
       "qwen3.6:35b-a3b"
+      # Inkling 2 Mini (26B looped MoE, IQ4_NL GGUF; runs via Ollama's llama.cpp b12651+ runner on Linux)
+      "hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL"
     ];
 
     environmentVariables = {

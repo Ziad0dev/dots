@@ -62,6 +62,8 @@ def jpeg_size(f):
         if m == 0x01 or 0xD0 <= m <= 0xD7:
             continue
         length = struct.unpack(">H", f.read(2))[0]
+        if length < 2:
+            return 0, 0
         if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
             f.read(1)
             h, w = struct.unpack(">HH", f.read(4))
@@ -108,7 +110,7 @@ def still(path):
 def scheme(path):
     try:
         out = subprocess.run(
-            ["matugen", "image", path, "--source-color-index", "0", "--mode", "dark", "--dry-run", "-j", "hex", "-q"],
+            ["matugen", "image", "--source-color-index", "0", "--mode", "dark", "--dry-run", "-j", "hex", "-q", "--", path],
             capture_output=True, text=True, timeout=90,
         )
         colors = json.loads(out.stdout)["colors"]
@@ -142,6 +144,8 @@ def main():
                 if not queue:
                     return
                 name = queue.popleft()
+            if not name or "/" in name or "\\" in name or ".." in name:
+                continue
             path = os.path.join(folder, name)
             try:
                 st = os.stat(path)

@@ -16,7 +16,7 @@ in
 {
   # the screen-recording shim records the focused output instead
   options.dots.recording.monitor = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.strMatching "[A-Za-z0-9._-]+";
     default = "DP-1";
     description = "Output the replay buffer captures.";
   };
@@ -39,6 +39,10 @@ in
 
       partOf = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
+      unitConfig = {
+        StartLimitIntervalSec = 60;
+        StartLimitBurst = 5;
+      };
 
       serviceConfig = {
         Type = "simple";
@@ -55,7 +59,7 @@ in
           "-q very_high"
           "-a default_output"
           "-r 300"
-          "-o ${replayDir}"
+          "-o %h/Videos/Replays"
         ];
 
         ExecReload = "${pkgs.coreutils}/bin/kill -USR1 $MAINPID";

@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import NoReturn
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 MANIFEST = "https://tux.superwhisper.com/stable.json"
 # app/assets/linux-release.pub in every release; a new key fails closed.
@@ -52,10 +52,20 @@ def trusted(url):
     )
 
 
+class _TrustedRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not trusted(newurl):
+            die(f"redirected to an untrusted URL: {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = build_opener(_TrustedRedirectHandler)
+
+
 def open_url(url):
     if not trusted(url):
         die(f"untrusted URL: {url}")
-    resp = urlopen(Request(url, headers={"User-Agent": "superwhisper-bump"}), timeout=TIMEOUT)
+    resp = _OPENER.open(Request(url, headers={"User-Agent": "superwhisper-bump"}), timeout=TIMEOUT)
     if not trusted(resp.geturl()):
         resp.close()
         die(f"redirected to an untrusted URL: {resp.geturl()}")
@@ -117,7 +127,7 @@ def main():
             size = art.get("size")
             if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
                 die(f"{arch}: invalid sha256 in manifest")
-            if not isinstance(size, int) or size <= 0:
+            if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
                 die(f"{arch}: invalid size in manifest")
             name = f"superwhisper-omarchy-{arch}-{version}.tar.zst"
             if Path(urlparse(art.get("url", "")).path).name != name:
@@ -139,7 +149,7 @@ def main():
             # The signed comment names the version, so an older signed
             # archive can't be passed off as this one.
             # (1.3.1's: "superwhisper-linux 1.3.1 <commit>")
-            if not re.search(rf"\bsuperwhisper-linux {re.escape(version)}(\s|$)", res.stdout, re.M):
+            if not re.search(rf"^Trusted comment:.*\bsuperwhisper-linux {re.escape(version)}(\s|$)", res.stdout, re.M):
                 die(f"{arch}: signature is not for {version}")
             hashes[system] = "sha256-" + base64.b64encode(bytes.fromhex(sha)).decode()
 

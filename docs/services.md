@@ -66,7 +66,7 @@ host ─── bridge ────┤
 - IPv6 is disabled inside `wg` after the namespace starts. This fixed uIndex: FlareSolverr solved the Cloudflare challenge, but Prowlarr's follow-up request still failed until both used IPv4.
 - `accessibleFrom = [ tailnet ]` routes replies to tailnet clients back out of the bridge instead of into the tunnel.
 - A firewall rule drops forwarded traffic to 8081/9696 unless it came in on `tailscale0` — the mappings are tailnet-only, not LAN.
-- **qBittorrent** runs as its own system user in group `media`, saves to `/mnt/media/.incoming`, no UPnP, pauses at ratio 2 or after 24 h seeding, `MemoryHigh = 2G`. Web UI auth is skipped for the namespace subnet (`192.168.15.0/24`); the host reaches it at `http://192.168.15.1:8081`, which is what the bar's `dots-qbt` widget polls.
+- **qBittorrent** runs as its own system user in group `media`, saves to `/mnt/media/.incoming`, no UPnP, pauses at ratio 2 or after 24 h seeding, `MemoryHigh = 2G`. Web UI binds to the namespace address (`192.168.15.1`) and skips auth only for the host bridge address (`192.168.15.5/32`, with `LocalHostAuth = true` so processes inside the namespace cannot bypass auth); the host reaches it at `http://192.168.15.1:8081`, which is what the bar's `dots-qbt` widget polls.
 - **Prowlarr** is hardened with `lib/hardening.nix`.
 - **FlareSolverr** gets a browser-friendly variant of the hardening (Chromium needs namespaces and devices) and waits for DNS inside the tunnel before starting.
 
@@ -92,7 +92,7 @@ Mullvad for the host itself is separate (`modules/mullvad.nix`, the GUI and `dot
 | `llama-gemma` | Gemma 4 12B Q4_K_M | 8080 | general, vision, audio |
 | `llama-coder` | Gemma 4 26B-A4B MoE Q4_K_M | 8080 | coding / agentic — 10 expert layers on CPU, q8_0 KV cache |
 | `llama-fim` | Qwen2.5-Coder-3B Q8_0 | 8012 | llama.vim fill-in-the-middle |
-| `ollama` | Qwen3.6 35B-A3B (OMP default), Qwen3.5 9B, Qwen2.5-Coder 14B + 7B, Devstral Small 2 24B; other models on demand | 11434 | local coding agents and trying models quickly |
+| `ollama` | Qwen3.6 35B-A3B (OMP default), Qwen3.5 9B, Qwen2.5-Coder 14B + 7B, Devstral Small 2 24B, Inkling 2 Mini IQ4_NL (`hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`); other models on demand | 11434 | local coding agents and trying models quickly |
 
 How they behave:
 
@@ -117,11 +117,12 @@ Anthropic-compatible API, capped at 32k context so it compacts early. For the
 heavier coding model, run `omp --model ollama/devstral-small-2:24b` or
 `env CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 ollama launch claude --model devstral-small-2:24b`.
 
-Inkling 2 Mini (`inkling-2-mini`) needs an Ollama that supports it on Linux.
-Ollama 0.40.17 supports it on Apple silicon only. Once a release with PC
-support reaches nixpkgs, add `inkling-2-mini` to `loadModels` in
-`modules/ollama.nix`, switch, and point `modelRoles.default` at
-`ollama/inkling-2-mini`. It is about 20 GB, so expect part of it on the CPU.
+Inkling 2 Mini is loaded via `hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL` in
+`modules/ollama.nix` (using Ollama 0.40.18's bundled `llama.cpp` `b12651`
+runner for `inkling2_loop` on Linux, while Ollama's official `inkling-2-mini`
+library tag remains Apple silicon MLX-only). Launch OMP on it with
+`omp-inkling` or `omp --model ollama/hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`.
+It is ~18 GB, so expect part of it on the CPU.
 
 ```fish
 systemctl start llama-coder      # swap models
@@ -133,7 +134,7 @@ gpu-free                         # stop all llama units, unload Ollama models
 
 ## Backups
 
-`modules/backup.nix` — restic, `$HOME`, quiesced media/download application state, and the Secure Boot keys → `/mnt/backup/restic-new`, daily (persistent, up to 1 h random delay).
+`modules/backup.nix` — restic, `$HOME`, quiesced media/download application state, and (when Secure Boot is enabled) the Secure Boot keys → `/mnt/backup/restic-new`, daily (persistent, up to 1 h random delay).
 
 - Before each run, `scripts/restic-snapshot.sh` records which of Sonarr, Radarr, Prowlarr, qBittorrent, Jellyfin, Audiobookshelf, and calibre-web are active, stops them, and copies their state into root-only `/var/lib/restic-backup-staging`. It restarts only the previously active services before Restic starts, so upload/prune/check time causes no application downtime.
 - A failed stop or copy skips Restic and restores the recorded services. Initially inactive services stay inactive. Restic never reads a partially copied staging tree.
@@ -142,7 +143,7 @@ gpu-free                         # stop all llama units, unload Ollama models
 - Excludes caches, Steam and other game libraries, replay recordings, flatpak and container storage, Downloads, Trash, and build junk (`node_modules`, `target`, `zig-cache`, `zig-out`, `.venv`, `.direnv`, `__pycache__`).
 - Retention: 7 daily, 4 weekly, 6 monthly. Each run checks a random 5 % of pack data.
 - Skips cleanly when the backup drive isn't mounted or writable; runs at nice 19, idle I/O.
-- Password at `/etc/restic/password`; the unit refuses to start if the file is empty.
+- Password at `/etc/restic/password`; the unit is skipped (`ConditionFileNotEmpty`) if the file is missing or empty.
 
 For recovery, restore the Restic snapshot to a temporary target, stop the application, then `rsync -aHAX --numeric-ids` its staged directory back to the live path. Staged names match `/var/lib` except `prowlarr`, which restores to `/var/lib/private/prowlarr`; the other six restore to `/var/lib/<staged-name>`. Preserve the staged numeric owners and permissions, and do not restore over a running service.
 
@@ -150,6 +151,20 @@ For recovery, restore the Restic snapshot to a temporary target, stop the applic
 sudo systemctl start restic-backups-home
 journalctl -u restic-backups-home -e
 sudo restic -r /mnt/backup/restic-new -p /etc/restic/password snapshots
+```
+
+### Offsite media backup (rclone)
+
+`home/cloud-backup.nix` (`dots.cloudBackup.*`) installs `rclone` and `dots-cloud-backup` (`scripts/dots-cloud-backup.sh`) with a daily user timer (`dots-cloud-backup.timer`, nice 19, idle I/O, `X-SwitchMethod=keep-old` so switches don't interrupt a running upload) that runs `rclone copy` (non-destructive) for non-sensitive media directories (`/mnt/media/music`, `playlists`, `wallpapers`, `books`, `bookD`, `callib`, `papers`, `images` by default) to the configured `gdrive` remote under `dots-backup/`, stopping automatically if remote free space drops below `minFreeGiB` (default 250 GiB). The OAuth refresh token stays outside the repo in `~/.config/rclone/rclone.conf`, and your Google Cloud OAuth `client_id` / `client_secret` can live in SOPS (`rclone-gdrive-client-id` and `rclone-gdrive-client-secret` in `secrets/nixos.yaml`, decrypted to `/run/secrets/` and synced automatically into `rclone.conf` before each run). The timer skips cleanly until `rclone.conf` exists and `/mnt/media` is mounted.
+
+```fish
+rclone config                                 # create the 'gdrive' remote once
+sops secrets/nixos.yaml                       # add rclone-gdrive-client-id and rclone-gdrive-client-secret
+nh os switch ~/dots                           # decrypts them to /run/secrets/
+dots-cloud-backup set-client                  # syncs sops client into rclone.conf & reconnects OAuth
+dots-cloud-backup status
+dots-cloud-backup dry-run
+systemctl --user start --no-block dots-cloud-backup
 ```
 
 ## Storage

@@ -84,7 +84,7 @@ PanelWindow {
             : (filterText ? "No matches" : "")
     function thumbUrlFor(img) {
         if (!img || !img.thumbnailPath || img.thumbnailPath === img.filePath) return ""
-        return "file://" + img.thumbnailPath
+        return root.fileUrl(img.thumbnailPath)
     }
 
     // ── open / style gating ──
@@ -128,7 +128,7 @@ PanelWindow {
                 panel.currentImage = this.text.trim()
                 cacheProc.running = false; cacheProc.running = true   // instant from cache
                 var cmd = panel.buildScanCmd()
-                cmd[2] = cmd[2] + " | tee " + panel.shq(panel.scanCachePath)
+                cmd[2] = "SC=" + panel.shq(panel.scanCachePath) + "; mkdir -p \"$(dirname \"$SC\")\"; ST=$(mktemp \"$(dirname \"$SC\")/.scan.XXXXXX\") || exit 1; trap 'rm -f \"$ST\"' EXIT; ( " + cmd[2] + " ) > \"$ST\" && mv -f \"$ST\" \"$SC\" && cat \"$SC\""
                 scanProc.command = cmd
                 scanProc.running = false; scanProc.running = true
             }
@@ -256,7 +256,7 @@ PanelWindow {
     function noteThumbReady(line) {
         var path = String(line || "").trim()
         if (!path) return
-        panel.readyThumbUrl = "file://" + path
+        panel.readyThumbUrl = root.fileUrl(path)
         panel.thumbEpoch++
     }
     function warmCommand(srcs, niceLevel) {
@@ -335,6 +335,7 @@ PanelWindow {
         var url = String(selMeta.repo)
             .replace(/^git@github\.com:/, "https://github.com/")
             .replace(/\.git$/, "")
+        if (!/^https?:\/\//i.test(url)) return
         Quickshell.execDetached(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", "xdg-open", url])
     }
 
@@ -435,6 +436,7 @@ PanelWindow {
         visible: root.imagePickerVisible && panel.active && panel.ready && panel.filtered.length === 0
         anchors.centerIn: parent
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: "No matches: " + panel.filterText + "\n\nBackspace to edit, or Esc to clear"
         color: root.ink
         font.family: root.mono; font.pixelSize: 16; font.letterSpacing: 1
@@ -564,6 +566,7 @@ PanelWindow {
                     }
                     Text {
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
+                        textFormat: Text.PlainText
                         text: card.entry ? card.entry.label : ""
                         color: panel.textLight
                         font.family: root.mono; font.pixelSize: 13; font.weight: Font.DemiBold
@@ -657,7 +660,7 @@ PanelWindow {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 820; text: panel.currentLabel
+            width: 820; textFormat: Text.PlainText; text: panel.currentLabel
             color: panel.textLight
             font.family: root.mono; font.pixelSize: 26; font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
@@ -684,7 +687,8 @@ PanelWindow {
         Text {
             visible: panel.isThemeMode && panel.selMeta && (panel.selMeta.kit || "").length > 0
             anchors.horizontalCenter: parent.horizontalCenter
-            width: panel.focusedW + 120
+            width: Math.round(panel.cardW * panel.focusScale) + 120
+            textFormat: Text.PlainText
             text: "◆ full kit  " + (panel.selMeta ? panel.selMeta.kit || "" : "")
             color: panel.textDim
             font.family: root.mono; font.pixelSize: 11
@@ -707,6 +711,7 @@ PanelWindow {
             Text {
                 visible: panel.isThemeMode && panel.selMeta && panel.selMeta.author.length > 0
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: "by " + (panel.selMeta ? panel.selMeta.author : "") + "  ↗"
                 color: authorMa.containsMouse ? root.seal : panel.textDim
                 font.family: root.mono; font.pixelSize: 11
@@ -723,6 +728,7 @@ PanelWindow {
         Text {
             visible: panel.filterText.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: panel.filterText
             color: root.seal; opacity: 0.95
             font.family: root.mono; font.pixelSize: 14

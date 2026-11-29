@@ -3,15 +3,15 @@ TERM_CMD="${DOTS_TERMINAL:-ghostty}"
 
 launch_float() {
     systemd-run --user --scope --quiet --collect \
-        -- "$TERM_CMD" --class=com.dots.float -e sh -c "$*" &
+        -- "$TERM_CMD" --class=com.dots.float -e "$@" &
 }
 
 case "$CMD" in
     dots-theme-set)
-        exec themectl set "$1"
+        exec themectl set "${1:-}"
         ;;
     dots-theme-bg-set)
-        exec themectl bg set "$1"
+        exec themectl bg set "${1:-}"
         ;;
 
     dots-swayosd-client | dots-swayosd-brightness)
@@ -169,7 +169,8 @@ case "$CMD" in
         ;;
 
     dots-update)
-        launch_float "sh -c 'cd \"$DOTS_REPO\" && nh os switch; echo; echo done - press enter; read -r _'"
+        # shellcheck disable=SC2016 # $1 expands inside the inner sh, not here
+        launch_float sh -c 'cd -- "$1" && nh os switch; echo; echo "done - press enter"; read -r _' _ "$DOTS_REPO"
         exit 0
         ;;
     dots-update-available)
@@ -189,14 +190,17 @@ case "$CMD" in
             cat "$cache"
             exit 0
         fi
+        mkdir -p "${cache%/*}"
         locked=$(nix flake metadata "$DOTS_REPO" --json 2>/dev/null \
             | jq -r '.locks.nodes.chaotic.locked.rev // empty') || true
-        remote=$(git ls-remote https://github.com/chaotic-cx/nyx HEAD 2>/dev/null | cut -f1) || true
+        remote=$(timeout 10 git ls-remote https://github.com/chaotic-cx/nyx HEAD 2>/dev/null | cut -f1) || true
+        tmp="$cache.tmp.$$"
         if [ -n "${locked:-}" ] && [ -n "${remote:-}" ] && [ "$locked" != "$remote" ]; then
-            printf '1\n' >"$cache"
+            printf '1\n' >"$tmp"
         else
-            printf '0\n' >"$cache"
+            printf '0\n' >"$tmp"
         fi
+        mv -f "$tmp" "$cache"
         cat "$cache"
         exit 0
         ;;
@@ -289,7 +293,7 @@ case "$CMD" in
         ;;
 
     dots-voxtype-config)
-        launch_float "sh -c 'voxtype models | fzf --prompt=\"whisper model > \" | xargs -r voxtype set-model'"
+        launch_float sh -c 'voxtype models | fzf --prompt="whisper model > " | xargs -r voxtype set-model'
         exit 0
         ;;
     dots-voxtype-model)
@@ -298,7 +302,7 @@ case "$CMD" in
 
     dots-shell)
         case "${1:-}" in
-            lock)    exec quickshell -c lock ;;
+            lock)    exec dots-lock ;;
             restart) exec systemctl --user restart quickshell ;;
             notifications)
                 case "${2:-}" in

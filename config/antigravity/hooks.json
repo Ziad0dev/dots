@@ -1,0 +1,16 @@
+{
+  "safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I ./hooks/safety-guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

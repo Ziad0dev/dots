@@ -5,6 +5,8 @@ import time
 
 SECTOR = 512
 INTERVAL = float(os.environ.get("DOTS_DISKIO_INTERVAL", "1"))
+if INTERVAL <= 0:
+    sys.exit("DOTS_DISKIO_INTERVAL must be > 0")
 
 
 def disks():
@@ -41,7 +43,10 @@ def parent_disk(name):
         return os.path.basename(os.path.dirname(os.path.realpath(link)))
     slaves = f"/sys/class/block/{name}/slaves"
     if os.path.isdir(slaves):
-        s = os.listdir(slaves)
+        try:
+            s = os.listdir(slaves)
+        except OSError:
+            s = []
         if s:
             return parent_disk(s[0])
     return name
@@ -98,9 +103,9 @@ def main():
             for name in sorted(cur):
                 if name not in prev:
                     continue
-                r = (cur[name][0] - prev[name][0]) / INTERVAL
-                w = (cur[name][1] - prev[name][1]) / INTERVAL
-                busy = min((cur[name][2] - prev[name][2]) / (INTERVAL * 10), 100.0)
+                r = max(0.0, (cur[name][0] - prev[name][0]) / INTERVAL)
+                w = max(0.0, (cur[name][1] - prev[name][1]) / INTERVAL)
+                busy = max(0.0, min((cur[name][2] - prev[name][2]) / (INTERVAL * 10), 100.0))
                 peak[name] = max(peak.get(name, 0) * 0.98, r + w, 1)
                 label = ", ".join(held.get(name, [])) or model(name)
                 lines.append(

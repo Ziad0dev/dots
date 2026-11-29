@@ -90,13 +90,13 @@ function evaluate(text) {
         const k = peek();
         if (k && k.t === "id") {
             p++;
-            if (FUNCS[k.v]) {
+            if (Object.prototype.hasOwnProperty.call(FUNCS, k.v)) {
                 if (!take("(")) throw "(";
                 const v = expr();
                 if (!take(")")) throw ")";
                 return FUNCS[k.v](v);
             }
-            if (CONSTS[k.v] !== undefined) return CONSTS[k.v];
+            if (Object.prototype.hasOwnProperty.call(CONSTS, k.v)) return CONSTS[k.v];
             throw "id";
         }
         return atom();

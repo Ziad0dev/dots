@@ -35,6 +35,7 @@ in
     ../theme-kits.nix
     ../obsidian.nix
     ../cleanup.nix
+    ../cloud-backup.nix
     ../soulseek.nix
     ../reversing.nix
     ../upstream-watch.nix
@@ -74,6 +75,7 @@ in
 
   programs.fish.shellAliases = {
     omp-local = "omp --model ollama/qwen3.5:9b";
+    omp-inkling = "omp --model ollama/hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL";
     claude-local = "env CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 ollama launch claude --model qwen3.5:9b";
   };
 
@@ -197,10 +199,8 @@ in
     ".config/zen-theme".source = link "zen";
     ".config/nyxt/config.lisp".source = link "nyxt/config.lisp";
     ".config/hyprland-preview-share-picker".source = link "hyprland-preview-share-picker";
-    ".omp/agent/models.yml".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.dots.repoPath}/config/omp/models.yml";
-    ".omp/agent/config.yml".source =
-      config.lib.file.mkOutOfStoreSymlink "${config.dots.repoPath}/config/omp/config.yml";
+    ".omp/agent/models.yml".source = link "omp/models.yml";
+    ".omp/agent/config.yml".source = link "omp/config.yml";
 
     # Helium ships no Widevine; point its component loader at nixpkgs' CDM so DRM
     # sites (Netflix-style players, Tidal, ...) can play. Verify at helium://components.
@@ -301,11 +301,11 @@ in
         paths = [ inputs.helium.packages.${system}.default ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
-          # NVIDIA VA-API video decode (nvidia-vaapi-driver) so Twitch offers all qualities.
+          # NVIDIA VA-API video decode (nvidia-vaapi-driver) so Twitch offers all qualities;
+          # only set the NVIDIA env vars when the driver is loaded so non-NVIDIA hosts still work.
           # Chromium honours only ONE --enable-features / --disable-features switch, so keep each merged.
           wrapProgram $out/bin/helium \
-            --set LIBVA_DRIVER_NAME nvidia \
-            --set NVD_BACKEND direct \
+            --run 'if [ -d /sys/module/nvidia ]; then export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct; fi' \
             --add-flags "--ozone-platform-hint=auto --force-color-profile=srgb" \
             --add-flags "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,VaapiOnNvidiaGPUs,WaylandWindowDecorations" \
             --add-flags "--disable-features=WaylandWpColorManagerV1"
@@ -334,6 +334,9 @@ in
       Description = "hypridle";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+      StartLimitIntervalSec = 180;
+      StartLimitBurst = 5;
     };
     Service = {
       ExecStart = "${pkgs.hypridle}/bin/hypridle";
@@ -349,33 +352,11 @@ in
     enable = true;
     storePath = "${config.home.homeDirectory}/.password-store";
   };
-  # keygrips pam-gnupg unlocks at login (modules/secrets.nix): the key behind
-  # ~/.password-store, signing + encryption subkey (gpg -K --with-keygrip)
-  xdg.configFile."pam-gnupg".text = ''
-    7BFB01517BE646B32D48809CF89185090C0758FF
-    48756139F39069A57E5F22BA9B1B35A89B46B7B9
-  '';
   services.udiskie = {
     enable = true;
     automount = true;
     notify = true;
     tray = "auto";
-    settings = {
-      device_config = [
-        {
-          id_uuid = "6087-5FAB";
-          ignore = true;
-        }
-        {
-          id_uuid = "2A0B-58D1";
-          ignore = true;
-        }
-        {
-          id_uuid = "323cb5ac-cf65-4c5a-8276-f7eebe12cda9";
-          ignore = true;
-        }
-      ];
-    };
   };
   services.mpd = {
     enable = true;

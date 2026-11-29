@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 Item {
     id: rootMod
@@ -28,8 +27,6 @@ Item {
 
     TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText }
 
-    Process { id: filesProc; command: ["bash", "-c", "ghostty --class=com.dots.float.md -e yazi"] }
-
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -37,7 +34,7 @@ Item {
         onExited:  tip.hide()
         onClicked: {
             tip.hide()
-            filesProc.running = false; filesProc.running = true
+            Quickshell.execDetached(["ghostty", "--class=com.dots.float.md", "-e", "yazi"])
         }
     }
 }

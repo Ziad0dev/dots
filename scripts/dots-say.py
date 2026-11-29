@@ -4,7 +4,9 @@ import stat
 import subprocess
 import sys
 
-RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+RUN = os.environ.get("XDG_RUNTIME_DIR") or os.path.join(
+    os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "dots"
+)
 PIDFILE = os.path.join(RUN, "dots-say.pid")
 VOICE = os.environ.get("DOTS_SAY_VOICE", "af_heart")
 SPEED = float(os.environ.get("DOTS_SAY_SPEED", "1.0"))
@@ -12,7 +14,10 @@ RATE = 24000
 
 
 def notify(*args):
-    subprocess.run(["notify-send", "-a", "dots-say", "-h", "string:x-canonical-private-synchronous:dots-say", *args], check=False)
+    subprocess.run(
+        ["notify-send", "-a", "dots-say", "-h", "string:x-canonical-private-synchronous:dots-say", "--", *args],
+        check=False,
+    )
 
 
 def running_pid():
@@ -20,8 +25,9 @@ def running_pid():
         with open(PIDFILE) as f:
             pid = int(f.read().strip())
         with open(f"/proc/{pid}/cmdline", "rb") as f:
-            if b"dots-say" in f.read():
-                return pid
+            argv = [a for a in f.read().split(b"\0") if a]
+        if any(os.path.basename(a) in (b"dots-say", b"dots-say.py") for a in argv[:2]):
+            return pid
     except (OSError, ValueError):
         pass
     return None
@@ -95,6 +101,7 @@ def main():
         notify("Text to speech", "nothing selected")
         sys.exit(1)
     stop()
+    os.makedirs(RUN, exist_ok=True)
     with open(PIDFILE, "w") as f:
         f.write(str(os.getpid()))
     try:

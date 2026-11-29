@@ -74,7 +74,7 @@ rec {
         valhalla
         offline-photon
       ];
-    text = ''exec ${python}/bin/python3 ${./sync.py} "$@"'';
+    text = ''exec ${python}/bin/python3 -I ${./sync.py} "$@"'';
   };
 
   offline-library-tools = pkgs.writeShellApplication {
@@ -85,7 +85,7 @@ rec {
           ps.fastapi
           ps.uvicorn
         ])
-      }/bin/python3 ${./library-tools.py} "$@"
+      }/bin/python3 -I ${./library-tools.py} "$@"
     '';
   };
 
