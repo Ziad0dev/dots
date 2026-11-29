@@ -81,3 +81,8 @@ exclude_follow = ["nixpkgs"]
 
 [inputs.vm-curator]
 url = "gh:mroboff/vm-curator"
+
+# Pin EdvinNilsson/ffmpeg_encoder_plugin (dvr-patched fetches mutable rev "main").
+[inputs.ffmpeg-encoder-plugin]
+url = "gh:EdvinNilsson/ffmpeg_encoder_plugin"
+flake = false

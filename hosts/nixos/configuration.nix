@@ -294,7 +294,28 @@
     coolercontrol.coolercontrol-gui
     kdePackages.ark
     kdePackages.qt6ct
-    inputs.dvr-patched.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # dvr-patched fetches EdvinNilsson/ffmpeg_encoder_plugin at mutable rev "main",
+    # so its hash breaks when upstream pushes. Pin it via .tack/pins.lock.json.
+    (
+      let
+        ffmpegPin =
+          (builtins.fromJSON (builtins.readFile ../../.tack/pins.lock.json)).ffmpeg-encoder-plugin;
+      in
+      inputs.dvr-patched.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+        fetchFromGitHub =
+          args:
+          pkgs.fetchFromGitHub (
+            if (args.repo or "") == "ffmpeg_encoder_plugin" && (args.rev or "") == "main" then
+              args
+              // {
+                inherit (ffmpegPin) rev;
+                hash = ffmpegPin.narHash;
+              }
+            else
+              args
+          );
+      }
+    )
   ];
 
   fonts = {

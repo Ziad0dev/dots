@@ -31,6 +31,14 @@
     "narHash": "sha256-M6+cTDRZyLu7ve2pDnrUvOvdj1omgi3SPt4FKpIdtA8=",
     "lastModified": 1791629552
   },
+  "ffmpeg-encoder-plugin": {
+    "type": "github",
+    "owner": "EdvinNilsson",
+    "repo": "ffmpeg_encoder_plugin",
+    "rev": "a4e954594c41fcaf32f32be996c8f5b14f7eb557",
+    "narHash": "sha256-ydIDdXargch69rUL6gLLxwPOysAtW7bsyCFyvL8Qvak=",
+    "lastModified": 1795452017
+  },
   "helium": {
     "type": "github",
     "owner": "schembriaiden",
