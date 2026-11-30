@@ -75,7 +75,7 @@ in
 
   programs.fish.shellAliases = {
     omp-local = "omp --model ollama/qwen3.5:9b";
-    omp-inkling = "omp --model ollama/hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL";
+    omp-inkling = "omp --model ollama/inkling-2-mini";
     claude-local = "env CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 ollama launch claude --model qwen3.5:9b";
     # Ladybird's Landlock sandbox blocks /nix/store and /run/opengl-driver on NixOS,
     # causing Vulkan/ANGLE/Fontconfig to fall back to CPU; keep pkgs.ladybird cached.
@@ -238,7 +238,7 @@ in
       satty
       xdg-utils
       zenity
-      (flameshot.override { enableWlrSupport = true; })
+      flameshot
       # tesseract: ../documents.nix (one trimmed build, shared with ocrmypdf)
       zbar
       gammastep
@@ -259,6 +259,19 @@ in
 
       imv
       nemo
+      baobab
+      # nwg-displays writes monitors.conf/workspaces.conf into $XDG_CONFIG_HOME/hypr
+      # on startup; ~/.config/hypr is a read-only Nix store symlink, so point it at
+      # ~/.config/dots-local (which is writable and kept out of the public repo).
+      (pkgs.symlinkJoin {
+        name = "nwg-displays-writable";
+        paths = [ pkgs.nwg-displays ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/nwg-displays \
+            --run 'mkdir -p "$HOME/.config/dots-local/hypr" && export XDG_CONFIG_HOME="$HOME/.config/dots-local"'
+        '';
+      })
       vscodium
       lnav
       (mpv.override {
@@ -317,6 +330,7 @@ in
       (pkgs.callPackage ../../pkgs/nyxt { })
       inputs.vm-curator.packages.${system}.default
       inputs.hyprland-preview-share-picker.packages.${system}.default
+      inputs.nix-software-center.packages.${system}.nix-software-center
     ];
 
   services.cliphist.enable = true;

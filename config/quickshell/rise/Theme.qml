@@ -322,7 +322,7 @@ ThemeAiUsage {
         || discoverVisible || workspaceVisible || imagePickerVisible || mediaBrowserVisible || notifVisible
         || powerProfileVisible || trayVisible || trayMenuVisible || utilitiesVisible
         || dashboardVisible || drawerVisible || sessionVisible || windowInfoVisible || settingsVisible
-        || tailscaleVisible || worldClockVisible || reminderVisible || layoutVisible
+        || tailscaleVisible || worldClockVisible || reminderVisible || layoutVisible || aiDrawerVisible || lookPickerVisible
     readonly property bool keyboardPopupVisible: imagePickerVisible || mediaBrowserVisible
 
     function registerBarLayoutController(screenName, controller) {
@@ -619,6 +619,8 @@ ThemeAiUsage {
         if (except !== "sessionVisible") sessionVisible = false
         if (except !== "windowInfoVisible") windowInfoVisible = false
         if (except !== "settingsVisible") settingsVisible = false
+        if (except !== "aiDrawerVisible") aiDrawerVisible = false
+        if (except !== "lookPickerVisible") lookPickerVisible = false
         hideTooltip()
         _closingPopups = false
     }
@@ -1528,7 +1530,7 @@ ThemeAiUsage {
     // The full-screen panels that take exclusive keyboard focus. closePopups()
     // doesn't know them (each has its own Esc / click-away), so a second
     // keybind used to stack one on top of another; opening one closes the rest.
-    readonly property var _modalFlags: ["appLauncherVisible", "clipboardVisible", "overviewVisible"]
+    readonly property var _modalFlags: ["appLauncherVisible", "clipboardVisible", "overviewVisible", "aiDrawerVisible", "lookPickerVisible"]
     function modalOpened(prop) {
         if (!theme[prop]) return
         for (var i = 0; i < _modalFlags.length; i++)
@@ -2138,11 +2140,45 @@ ThemeAiUsage {
     property bool overviewVisible: false
     onOverviewVisibleChanged: { popupOpened("overviewVisible"); modalOpened("overviewVisible") }
 
+    property bool aiDrawerVisible: false
+    onAiDrawerVisibleChanged: { popupOpened("aiDrawerVisible"); modalOpened("aiDrawerVisible") }
+
+    property bool lookPickerVisible: false
+    property string lookPickerKind: "anim"
+    onLookPickerVisibleChanged: { popupOpened("lookPickerVisible"); modalOpened("lookPickerVisible") }
+
     function gotoWorkspace(id) {
         if (hyprUsesLua)
             Hyprland.dispatch("hl.dsp.focus({ workspace = " + id + " })")
         else
             Hyprland.dispatch("workspace " + id)
+    }
+
+    function _windowSelector(address) {
+        var hex = String(address || "").replace(/^0x/i, "")
+        return /^[0-9a-fA-F]+$/.test(hex) ? ("address:0x" + hex) : ""
+    }
+
+    function moveWindowToWorkspace(address, targetWs, follow) {
+        var sel = _windowSelector(address)
+        if (!sel) return
+        var isSpecial = typeof targetWs === "string" && targetWs.indexOf("special:") === 0
+        if (hyprUsesLua) {
+            var wsExpr = isSpecial ? ("\"" + targetWs + "\"") : String(Number(targetWs))
+            Hyprland.dispatch("hl.dsp.window.move({ window = \"" + sel + "\", workspace = " + wsExpr + ", follow = " + (follow ? "true" : "false") + " })")
+        } else {
+            var cmd = follow ? "movetoworkspace " : "movetoworkspacesilent "
+            Hyprland.dispatch(cmd + targetWs + "," + sel)
+        }
+    }
+
+    function minimizeWindow(address) {
+        moveWindowToWorkspace(address, "special:minimized", false)
+    }
+
+    function restoreWindow(address, workspaceId) {
+        var ws = workspaceId || (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1)
+        moveWindowToWorkspace(address, ws, false)
     }
 
     // Positions 21, 22 and 31 of the widget cache line (saveWidgets) belonged to

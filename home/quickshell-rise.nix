@@ -351,7 +351,7 @@ in
     pkgs.cava
     pkgs.pulseaudio
     pkgs.wireplumber
-    pkgs.nvtopPackages.full
+    pkgs.nvtop
     pkgs.material-symbols
     pkgs.google-sans-flex # dashboard text (Caelestia-style)
     pkgs.rubik # dashboard clock

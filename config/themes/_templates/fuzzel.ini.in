@@ -1,11 +1,11 @@
 [main]
 font=monospace:size=12
-prompt="❯ "
+prompt="✦ "
 width=40
 lines=12
-horizontal-pad=16
-vertical-pad=12
-inner-pad=8
+horizontal-pad=20
+vertical-pad=16
+inner-pad=10
 icons-enabled=yes
 
 [colors]
@@ -24,4 +24,4 @@ border=${accent_hex}ff
 
 [border]
 width=1
-radius=0
+radius=12

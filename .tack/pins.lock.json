@@ -1,4 +1,29 @@
 {
+  "$declared": {
+    "bootvine": "git+https://codeberg.org/wvhulle/bootvine",
+    "chaotic": "github:chaotic-cx/nyx/nyxpkgs-unstable",
+    "disko": "github:nix-community/disko",
+    "dvr-patched": "git+https://git.sljusard.com/sljusard/dvr-patched-flake.git",
+    "ffmpeg-encoder-plugin": "github:EdvinNilsson/ffmpeg_encoder_plugin",
+    "helium": "github:schembriaiden/helium-browser-nix-flake",
+    "home-manager": "github:nix-community/home-manager/master",
+    "hyprland": "github:hyprwm/Hyprland",
+    "hyprland-preview-share-picker": "github:WhySoBad/hyprland-preview-share-picker",
+    "impermanence": "github:nix-community/impermanence",
+    "lanzaboote": "github:nix-community/lanzaboote/v1.2.0",
+    "llm-agents": "github:numtide/llm-agents.nix",
+    "nix-darwin": "github:nix-darwin/nix-darwin/master",
+    "nix-flatpak": "github:gmodena/nix-flatpak",
+    "nix-index-database": "github:nix-community/nix-index-database",
+    "nixcord": "github:FlameFlag/nixcord",
+    "nixpkgs": "github:NixOS/nixpkgs/nixos-unstable",
+    "obsidian-extensions": "github:karaolidis/nix-obsidian-extensions",
+    "sops-nix": "github:Mic92/sops-nix",
+    "vm-curator": "github:mroboff/vm-curator",
+    "vpn-confinement": "github:Maroka-chan/VPN-Confinement",
+    "zen-browser": "github:0xc000022070/zen-browser-flake",
+    "zig-overlay": "github:mitchellh/zig-overlay"
+  },
   "bootvine": {
     "type": "git",
     "url": "https://codeberg.org/wvhulle/bootvine",
@@ -11,9 +36,10 @@
     "type": "github",
     "owner": "chaotic-cx",
     "repo": "nyx",
-    "rev": "f8f2d2fd9ffedc12104159061742a085d6c56a27",
-    "narHash": "sha256-yKwzLMRbzNpnlV191/owGYttP7IPi8l9C+KD0jlzcug=",
-    "lastModified": 1795955833
+    "rev": "800381e7e6c53dcff880c553be1ef511969e870d",
+    "narHash": "sha256-8D/hDXwmGnCUor25cQiwJKlwbBPaFOkEYTQMMBejmd0=",
+    "lastModified": 1795996449,
+    "public": true
   },
   "disko": {
     "type": "github",
@@ -27,9 +53,9 @@
     "type": "git",
     "url": "https://git.sljusard.com/sljusard/dvr-patched-flake.git",
     "ref": "HEAD",
-    "rev": "6f6427375adfdf12639e8f43343e2ad27518cfb7",
-    "narHash": "sha256-M6+cTDRZyLu7ve2pDnrUvOvdj1omgi3SPt4FKpIdtA8=",
-    "lastModified": 1791629552
+    "rev": "5226a361944b2bdeae57c2246265b99b1c0b71f1",
+    "narHash": "sha256-mmXqu7aQjjR5V5dkh8AJ1JONBTG9FM2xO7SBDhp+cOU=",
+    "lastModified": 1796006062
   },
   "ffmpeg-encoder-plugin": {
     "type": "github",
@@ -59,9 +85,10 @@
     "type": "github",
     "owner": "hyprwm",
     "repo": "Hyprland",
-    "rev": "3e65cda7b0ac61ce5913f27aac25aa0850145a09",
-    "narHash": "sha256-EqwUPHN5gfBrlAyCbSELKQ12t4yseQckBvLES5DnXT4=",
-    "lastModified": 1795898120
+    "rev": "f27119f9d896f37d84fdf325e8a361b3f68fd9a9",
+    "narHash": "sha256-FSyz66v9u+/14vhQswJpXqy33zkzg0zPCWHZLHS1jL0=",
+    "lastModified": 1795980735,
+    "public": true
   },
   "hyprland-preview-share-picker": {
     "type": "git",
@@ -92,9 +119,10 @@
     "type": "github",
     "owner": "numtide",
     "repo": "llm-agents.nix",
-    "rev": "258e063b4dc28f433c3e3a3ec490905a466513ae",
-    "narHash": "sha256-4b3ruDKTtkiwe87hAB37LqNFZ7850sPsMruqT4h7pFo=",
-    "lastModified": 1795940014
+    "rev": "9a5a182f81dfc7e76a71296e5aa370180fdbce81",
+    "narHash": "sha256-Ffpjsk/56L1lW/BeNjYNT5diFZk0EbmVCDcpDW3tbGI=",
+    "lastModified": 1796021941,
+    "public": true
   },
   "nix-darwin": {
     "type": "github",
@@ -124,25 +152,28 @@
     "type": "github",
     "owner": "FlameFlag",
     "repo": "nixcord",
-    "rev": "d12027edccc8be14456e4b0214885f54689f40e2",
-    "narHash": "sha256-6Eooem8yKceY7SDZRjdfS2TSANmRObfBv549F5eMCnM=",
-    "lastModified": 1795953916
+    "rev": "e1d94ed4466138631f6b8b9615d57184b32d110f",
+    "narHash": "sha256-sk9MIB3cgpVih+Pj6K2ipWOLRliZpcFeZ2nq/p8mYNM=",
+    "lastModified": 1795982266,
+    "public": true
   },
   "nixpkgs": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
-    "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
-    "lastModified": 1795761588
+    "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+    "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+    "lastModified": 1795911899,
+    "public": true
   },
   "obsidian-extensions": {
     "type": "github",
     "owner": "karaolidis",
     "repo": "nix-obsidian-extensions",
-    "rev": "ac0210224eb4df30131acc6d3765a5196db032ef",
-    "narHash": "sha256-bn62lTdZmSSg/IDuK6R2j6UCb4ZmU0XeQw57CkIE/wY=",
-    "lastModified": 1795873569
+    "rev": "f5ef06b2a2b7afde3ffa7605b1ee64f1ec0ea9bf",
+    "narHash": "sha256-SpwbVSQtunlL/Y8gsSS/PdQg7EsHbvVOmci4GX3rkS4=",
+    "lastModified": 1795960729,
+    "public": true
   },
   "sops-nix": {
     "type": "github",
@@ -172,9 +203,10 @@
     "type": "github",
     "owner": "0xc000022070",
     "repo": "zen-browser-flake",
-    "rev": "ed08e41d9a627fa6cf1152533ce68bc396a9b984",
-    "narHash": "sha256-NBAj12UPxwCzkGSbiAuIxVtQHJHPrgtuXhfHZwIU1HM=",
-    "lastModified": 1795908903
+    "rev": "54a98d626fb68287179643074839db22c169bae7",
+    "narHash": "sha256-FUOzBXkIazfCeEVoaq8HwlJu7R3ZF3KSH/97sRR5WXw=",
+    "lastModified": 1795991466,
+    "public": true
   },
   "zig-overlay": {
     "type": "github",

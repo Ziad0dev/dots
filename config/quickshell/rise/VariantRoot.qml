@@ -33,6 +33,18 @@ Item {
 
     function toggleDiscover() { if (!theme.discoverVisible) theme.activateFocusedPopupScreen(); theme.discoverVisible = !theme.discoverVisible }
 
+    function toggleAiDrawer() { if (!theme.aiDrawerVisible) theme.activateFocusedPopupScreen(); theme.aiDrawerVisible = !theme.aiDrawerVisible }
+
+    function openLookPicker(kind) {
+        if (theme.lookPickerVisible && theme.lookPickerKind === kind) {
+            theme.lookPickerVisible = false
+            return
+        }
+        theme.activateFocusedPopupScreen()
+        theme.lookPickerKind = kind
+        theme.lookPickerVisible = true
+    }
+
     // the menu: the launcher in its menu mode; again (or Escape) closes it
     function openLauncherMenu() {
         if (theme.appLauncherVisible) { theme.appLauncherVisible = false; return }
@@ -382,12 +394,16 @@ Item {
     PanelLife { id: sessionLife; open: theme.sessionVisible }
     PanelLife { id: windowInfoLife; open: theme.windowInfoVisible }
     PanelLife { id: settingsLife; open: theme.settingsVisible }
+    PanelLife { id: aiDrawerLife; open: theme.aiDrawerVisible }
+    PanelLife { id: lookPickerLife; open: theme.lookPickerVisible }
     LazyLoader { active: dashLife.alive; DashboardPanel { root: theme } }
     LazyLoader { active: drawerLife.alive; StyleDrawer { root: theme } }
     LazyLoader { active: utilLife.alive; UtilitiesPanel { root: theme } }
     LazyLoader { active: sessionLife.alive; SessionMenu { root: theme } }
     LazyLoader { active: windowInfoLife.alive; WindowInfoPanel { root: theme } }
     LazyLoader { active: settingsLife.alive; SettingsPanel { root: theme } }
+    LazyLoader { active: aiDrawerLife.alive; AiDrawerPanel { root: theme } }
+    LazyLoader { active: lookPickerLife.alive; LookPickerPanel { root: theme } }
     NetworkPanel { root: theme }
     BluetoothPanel { root: theme }
     BatteryPanel { root: theme }

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import Quickshell.Widgets
 import "modules"
 
 // The app dock, after Omarchy 4.5's (shell/plugins/dock) and macOS's, on the
@@ -58,13 +59,30 @@ PanelWindow {
     property bool edgeHovered: false
     property bool dockHovered: false
     property bool menuOpen: false
+    property var previewApp: null
+    property real previewAnchorY: 0
+    property bool previewHovered: false
     // whether the dock applies right now (floating: only on floating workspaces)
     readonly property bool active: mode === "autohide" || mode === "always" || (mode === "floating" && onFloating)
-    onActiveChanged: if (!active) { menuOpen = false; dockHovered = false; edgeHovered = false }
+    onActiveChanged: if (!active) { menuOpen = false; previewApp = null; previewHovered = false; dockHovered = false; edgeHovered = false }
     readonly property bool wanted: mode === "always" || (mode === "floating" && onFloating)
-        || (mode === "autohide" && (edgeHovered || dockHovered || hideDelay.running || menuOpen))
-    readonly property bool shown: active && !fullscreen && (wanted || dockHovered || menuOpen)
+        || (mode === "autohide" && (edgeHovered || dockHovered || hideDelay.running || menuOpen || previewHovered))
+    readonly property bool shown: active && !fullscreen && (wanted || dockHovered || menuOpen || previewHovered)
     Timer { id: hideDelay; interval: 600 }
+    Timer {
+        id: previewHideTimer
+        interval: 260
+        onTriggered: if (!dock.previewHovered) dock.previewApp = null
+    }
+    function showPreview(app, item) {
+        if (!app || dock.menuOpen || windowsOf(app).length === 0) return
+        previewHideTimer.stop()
+        dock.previewApp = app
+        dock.previewAnchorY = item.mapToItem(null, 0, item.height / 2).y
+    }
+    function scheduleHidePreview() {
+        previewHideTimer.restart()
+    }
 
     // 0 → 1 as it comes out; the frame grows the shelf with it
     property real reveal: shown ? 1 : 0
@@ -77,8 +95,8 @@ PanelWindow {
     visible: mode !== "off" && !fullscreen
     color: "transparent"
     anchors { left: true; top: true; bottom: true }
-    // room for the shelf at its widest plus the name bubble / menu beside it
-    implicitWidth: edge + baseWidth + (maxIcon - iconSize) + 240
+    // room for the shelf at its widest plus the live preview card / menu beside it
+    implicitWidth: edge + baseWidth + (maxIcon - iconSize) + 290
     // always at the screen's corner: the frame draws the shelf in screen
     // coordinates from this window's (FrameCard offsets 0). Respecting the
     // bar's and frame's zones would inset the window and split the shelf
@@ -91,12 +109,13 @@ PanelWindow {
     // opens, so panels still stack above it.
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "dots-dock"
-    // input: the shelf (and its menu) while out; while hidden, a strip on the
-    // frame's left band beside the shelf, which is what calls it out
+    // input: the shelf (and its menu / live preview) while out; while hidden,
+    // a strip on the frame's left band beside the shelf, which calls it out
     mask: Region {
         Region { item: dock.active && !dock.fullscreen && dock.mode === "autohide" ? edgeStrip : null }
         Region { item: dock.shown ? shelf : null }
         Region { item: dock.shown && menu.visible ? menu : null }
+        Region { item: dock.shown && previewCard.visible ? previewCard : null }
     }
 
     Item {
@@ -182,12 +201,63 @@ PanelWindow {
         }
         if (changed) bouncing = b
     }
-    // focus the app, or cycle its windows if it already has focus
+    function hyprToplevelFor(t) {
+        if (!t || !Hyprland.toplevels) return null
+        const vals = Hyprland.toplevels.values
+        for (let i = 0; i < vals.length; i++) {
+            if (vals[i] && vals[i].wayland === t) return vals[i]
+        }
+        return null
+    }
+    function isMinimized(t) {
+        const ht = hyprToplevelFor(t)
+        return !!(ht && ht.workspace && ht.workspace.name === "special:minimized")
+    }
+    function focusWindow(t) {
+        if (!t) return
+        const ht = hyprToplevelFor(t)
+        if (ht && ht.workspace && ht.workspace.name === "special:minimized") {
+            const targetWs = dock.workspace ? dock.workspace.id : 1
+            dock.root.restoreWindow(ht.address, targetWs)
+        }
+        t.activate()
+    }
+    function minimizeApp(app) {
+        const wins = windowsOf(app)
+        for (let i = 0; i < wins.length; i++) {
+            const ht = hyprToplevelFor(wins[i])
+            if (ht && ht.address) dock.root.minimizeWindow(ht.address)
+        }
+    }
+    function restoreApp(app) {
+        const wins = windowsOf(app)
+        const targetWs = dock.workspace ? dock.workspace.id : 1
+        let restored = null
+        for (let i = 0; i < wins.length; i++) {
+            const ht = hyprToplevelFor(wins[i])
+            if (ht && ht.workspace && ht.workspace.name === "special:minimized") {
+                dock.root.restoreWindow(ht.address, targetWs)
+                if (!restored) restored = wins[i]
+            }
+        }
+        if (restored) restored.activate()
+    }
+    function hasMinimized(app) {
+        return windowsOf(app).some(function (t) { return dock.isMinimized(t) })
+    }
+    // focus the app, restore if minimized, minimize if focused on a floating
+    // workspace (Omarchy 4.5 / macOS feel), or cycle its windows
     function activate(app) {
         const wins = windowsOf(app)
         if (wins.length === 0) { launch(app); return }
+        const minWin = wins.find(function (t) { return dock.isMinimized(t) })
+        if (minWin) { focusWindow(minWin); return }
+        if (wins.length === 1 && wins[0].activated && dock.onFloating) {
+            minimizeApp(app)
+            return
+        }
         const i = wins.findIndex(function (t) { return t.activated })
-        wins[(i + 1) % wins.length].activate()
+        focusWindow(wins[(i + 1) % wins.length])
     }
     function quit(app) {
         for (const t of windowsOf(app)) t.close()
@@ -401,9 +471,9 @@ PanelWindow {
             color: di.focused ? dock.root.seal : Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, 0.7)
             Behavior on height { Anim { kind: "spatialFast" } }
         }
-        // the name, beside the icon while hovered
+        // the name, beside the icon while hovered (suppressed when live preview card is showing)
         Rectangle {
-            visible: iconMa.containsMouse && di.label !== "" && !menu.visible
+            visible: iconMa.containsMouse && di.label !== "" && !menu.visible && !(di.app && di.windows > 0)
             x: di.size + 14
             anchors.verticalCenter: parent.verticalCenter
             width: tip.implicitWidth + 16; height: tip.implicitHeight + 8
@@ -427,7 +497,13 @@ PanelWindow {
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
+            onEntered: {
+                if (di.app && di.windows > 0) dock.showPreview(di.app, di)
+                else dock.scheduleHidePreview()
+            }
+            onExited: dock.scheduleHidePreview()
             onClicked: function (e) {
+                dock.previewApp = null
                 if (e.button === Qt.MiddleButton) di.middle()
                 else if (e.button === Qt.RightButton) { if (di.app) di.menu(di) }
                 else di.picked()
@@ -460,6 +536,7 @@ PanelWindow {
         readonly property var actions: !app ? [] : [
             { label: app.pinned ? "Remove from dock" : "Keep in dock", run: function () { app.pinned ? dock.unpin(app.id) : dock.pin(app.id) } },
             { label: "New window", run: function () { dock.launch(app) }, show: !!app.entry },
+            { label: dock.hasMinimized(app) ? "Restore" : "Minimize", run: function () { dock.hasMinimized(app) ? dock.restoreApp(app) : dock.minimizeApp(app) }, show: dock.windowsOf(app).length > 0 },
             { label: "Quit", run: function () { dock.quit(app) }, show: dock.windowsOf(app).length > 0 }
         ].filter(function (a) { return a.show !== false })
 
@@ -490,5 +567,170 @@ PanelWindow {
         // leaving the menu (and the shelf) closes it
         HoverHandler { onHoveredChanged: if (!hovered && !shelfHover.hovered) menuCloser.restart() }
         Timer { id: menuCloser; interval: 900; onTriggered: if (!shelfHover.hovered) menu.close() }
+    }
+
+    // ── live window preview card, beside the hovered running icon ──
+    Rectangle {
+        id: previewCard
+        readonly property var wins: dock.previewApp ? dock.windowsOf(dock.previewApp).slice(0, 4) : []
+        readonly property bool open: dock.shown && !dock.menuOpen && dock.previewApp !== null && wins.length > 0
+        visible: opacity > 0.01
+        opacity: open ? 1 : 0
+        scale: open ? 1 : 0.94
+        Behavior on opacity { Anim { kind: "effects" } }
+        Behavior on scale { Anim { kind: "spatialFast" } }
+
+        x: shelf.x + shelf.width + 10
+        y: Math.max(dock.topReserve, Math.min(dock.height - height - 16, dock.previewAnchorY - height / 2))
+        width: 244
+        height: previewCol.implicitHeight + 18
+        radius: 14
+        color: Qt.rgba(dock.root.paper.r, dock.root.paper.g, dock.root.paper.b, dock.root.glassMode ? 0.72 : 0.94)
+        border.width: 1
+        border.color: Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, 0.14)
+
+        HoverHandler {
+            onHoveredChanged: {
+                dock.previewHovered = hovered
+                if (hovered) previewHideTimer.stop()
+                else {
+                    dock.scheduleHidePreview()
+                    hideDelay.restart()
+                }
+            }
+        }
+
+        Column {
+            id: previewCol
+            x: 10; y: 9
+            width: parent.width - 20
+            spacing: 8
+
+            Row {
+                width: parent.width
+                spacing: 6
+                UiText {
+                    width: parent.width - winCountBadge.width - 6
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: dock.previewApp
+                        ? (dock.previewApp.entry ? dock.previewApp.entry.name : (dock.previewApp.appId || ""))
+                        : ""
+                    color: dock.root.ink
+                    font.family: dock.root.mono
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                }
+                UiText {
+                    id: winCountBadge
+                    textFormat: Text.PlainText
+                    text: previewCard.wins.length > 1 ? String(previewCard.wins.length) : ""
+                    color: dock.root.sumi
+                    font.family: dock.root.mono
+                    font.pixelSize: 10
+                }
+            }
+
+            Repeater {
+                model: previewCard.wins
+                delegate: Rectangle {
+                    id: tile
+                    required property var modelData
+                    readonly property bool minimized: dock.isMinimized(modelData)
+                    width: previewCol.width
+                    height: 138
+                    radius: 10
+                    color: tileMa.containsMouse
+                        ? Qt.rgba(dock.root.seal.r, dock.root.seal.g, dock.root.seal.b, 0.14)
+                        : Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, 0.05)
+                    border.width: modelData.activated || tileMa.containsMouse ? 1.5 : 1
+                    border.color: modelData.activated
+                        ? dock.root.seal
+                        : tileMa.containsMouse
+                            ? Qt.rgba(dock.root.seal.r, dock.root.seal.g, dock.root.seal.b, 0.6)
+                            : Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, 0.1)
+                    Behavior on border.color { CAnim { ms: 120 } }
+
+                    MouseArea {
+                        id: tileMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            dock.focusWindow(tile.modelData)
+                            dock.previewApp = null
+                            dock.previewHovered = false
+                        }
+                    }
+
+                    // window title + close button
+                    Row {
+                        id: tileHdr
+                        x: 8; y: 5
+                        width: parent.width - 16
+                        height: 18
+                        spacing: 4
+
+                        UiText {
+                            width: parent.width - (tile.minimized ? minTag.width + 6 : 0) - closeBtn.width - 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: String(tile.modelData.title || tile.modelData.appId || "Window")
+                            color: tile.minimized ? dock.root.sumi : dock.root.ink
+                            font.family: dock.root.mono
+                            font.pixelSize: 10
+                        }
+                        UiText {
+                            id: minTag
+                            visible: tile.minimized
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: "min"
+                            color: dock.root.seal
+                            font.family: dock.root.mono
+                            font.pixelSize: 9
+                        }
+                        Rectangle {
+                            id: closeBtn
+                            width: 16; height: 16; radius: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: closeMa.containsMouse ? Qt.rgba(dock.root.barAlert.r, dock.root.barAlert.g, dock.root.barAlert.b, 0.28) : "transparent"
+                            UiText {
+                                anchors.centerIn: parent
+                                textFormat: Text.PlainText
+                                text: "×"
+                                color: closeMa.containsMouse ? dock.root.barAlert : dock.root.sumi
+                                font.family: dock.root.mono
+                                font.pixelSize: 12
+                            }
+                            MouseArea {
+                                id: closeMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: tile.modelData.close()
+                            }
+                        }
+                    }
+
+                    // live window thumbnail
+                    ClippingRectangle {
+                        x: 6; y: 25
+                        width: parent.width - 12
+                        height: parent.height - 31
+                        radius: 7
+                        color: Qt.rgba(0, 0, 0, 0.35)
+                        opacity: tile.minimized ? 0.55 : 1.0
+
+                        ScreencopyView {
+                            anchors.fill: parent
+                            captureSource: previewCard.open ? tile.modelData : null
+                            live: previewCard.open
+                        }
+                    }
+                }
+            }
+        }
     }
 }

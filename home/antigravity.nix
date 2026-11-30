@@ -41,11 +41,12 @@ in
     toolPermission = lib.mkOption {
       type = lib.types.enum [
         "request-review"
-        "auto"
-        "turbo"
+        "proceed-in-sandbox"
+        "always-proceed"
+        "strict"
       ];
-      default = "auto";
-      description = "Default tool permission preset seeded into settings.json.";
+      default = "proceed-in-sandbox";
+      description = "Default tool permission policy seeded into settings.json.";
     };
 
     effort = lib.mkOption {
@@ -104,6 +105,7 @@ in
             .editorMode //= $editorMode
             | .vimInsertFirst //= $vimInsertFirst
             | .colorScheme //= $colorScheme
+            | (if .toolPermission == "auto" then .toolPermission = $toolPermission else . end)
             | .toolPermission //= $toolPermission
             | .effort //= $effort
             | .permissions //= {}

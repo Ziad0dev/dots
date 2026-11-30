@@ -209,4 +209,15 @@ Item {
         function toggle(): void { router.invoke("toggleDrawer") }
     }
 
+    IpcHandler {
+        target: "ai"
+        function toggle(): void { router.invoke("toggleAiDrawer") }
+    }
+
+    IpcHandler {
+        target: "look"
+        function anim(): bool { return router.invoke("openLookPicker", "anim") }
+        function shader(): bool { return router.invoke("openLookPicker", "shader") }
+    }
+
 }

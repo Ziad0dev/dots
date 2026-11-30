@@ -35,6 +35,42 @@ PanelWindow {
 
     property int sel: 0
 
+    // drag-and-drop state for moving windows across workspace cards
+    property var dragWin: null
+    property string dragAddr: ""
+    property int dragFromWs: -1
+    property int dragTargetWs: -1
+    property real dragX: 0
+    property real dragY: 0
+    property real dragW: 120
+    property real dragH: 80
+    property string dragIcon: ""
+    Timer {
+        id: refreshAfterDrop
+        interval: 120
+        onTriggered: {
+            Hyprland.refreshMonitors()
+            Hyprland.refreshToplevels()
+        }
+    }
+    function workspaceAt(gx, gy) {
+        for (var i = 0; i < cellRepeater.count; i++) {
+            var item = cellRepeater.itemAt(i)
+            if (!item) continue
+            var p = item.mapToItem(rootLayer, 0, 0)
+            if (gx >= p.x && gx <= p.x + win.cardW && gy >= p.y && gy <= p.y + win.cardH)
+                return item.modelData.id
+        }
+        return -1
+    }
+    function clearDrag() {
+        dragWin = null
+        dragAddr = ""
+        dragFromWs = -1
+        dragTargetWs = -1
+        dragIcon = ""
+    }
+
     readonly property var cells: {
         var out = []
         var vals = Hyprland.workspaces ? Hyprland.workspaces.values : []
@@ -47,23 +83,36 @@ PanelWindow {
         out.sort(function (a, b) { return a.id - b.id })
         return out
     }
-    // the cards take the shape of the screen the overview opens on
+    // the cards take the shape of the screen the overview opens on, sized generously
     readonly property real aspect: screen ? screen.height / Math.max(1, screen.width) : 9 / 16
-    readonly property int columns: Math.min(4, Math.max(1, cells.length))
-    readonly property real cardW: Math.min(480, (width - 160) / columns - 18)
+    readonly property int columns: cells.length <= 2 ? Math.max(1, cells.length) : cells.length <= 6 ? 3 : 4
+    readonly property int rows: Math.max(1, Math.ceil(cells.length / columns))
+    readonly property real maxWByWidth: (width - 100) / columns - 22
+    readonly property real maxWByHeight: ((height - 120) / rows - 48) / Math.max(0.2, aspect)
+    readonly property real cardW: Math.max(280, Math.min(760, maxWByWidth, maxWByHeight))
     readonly property real cardH: cardW * aspect
 
     // window and monitor geometry is only fetched on request
-    onVisibleChanged: if (visible) {
-        sel = Math.max(0, cells.findIndex(c => Hyprland.focusedWorkspace && c.id === Hyprland.focusedWorkspace.id))
-        Hyprland.refreshMonitors()
-        Hyprland.refreshToplevels()
+    onVisibleChanged: {
+        if (visible) {
+            sel = Math.max(0, cells.findIndex(c => Hyprland.focusedWorkspace && c.id === Hyprland.focusedWorkspace.id))
+            Hyprland.refreshMonitors()
+            Hyprland.refreshToplevels()
+        } else {
+            clearDrag()
+        }
     }
 
     function activate(i) {
         if (i < 0 || i >= cells.length) return
         root.gotoWorkspace(cells[i].id)
         root.overviewVisible = false
+    }
+
+    // full-window coordinate anchor for drag-and-drop hit testing
+    Item {
+        id: rootLayer
+        anchors.fill: parent
     }
 
     // the scrim: dimmed, and blurred by Hyprland (the dots-* layer rule)
@@ -108,6 +157,7 @@ PanelWindow {
             spacing: 18
 
             Repeater {
+                id: cellRepeater
                 model: win.cells
 
                 Item {
@@ -118,6 +168,9 @@ PanelWindow {
                     readonly property bool isActive: Hyprland.focusedWorkspace !== null
                         && Hyprland.focusedWorkspace.id === modelData.id
                     readonly property bool isSel: index === win.sel
+                    readonly property bool isDropTarget: win.dragWin !== null
+                        && win.dragTargetWs === modelData.id
+                        && win.dragFromWs !== modelData.id
                     // the workspace's screen, for placing its windows
                     // (Quickshell's screen has the logical, rotated size; Hyprland's
                     // monitor reports the mode before rotation)
@@ -141,10 +194,10 @@ PanelWindow {
                         width: win.cardW
                         height: win.cardH
                         radius: 22
-                        color: Qt.tint(Colors.surface_container_high, Colors.withAlpha(Colors.primary, 0.10))
-                        border.width: cell.isSel || cell.isActive ? 3 : 0
-                        border.color: cell.isActive ? Colors.primary : Colors.withAlpha(Colors.primary, 0.55)
-                        scale: cardArea.containsMouse ? 1.02 : 1
+                        color: Qt.tint(Colors.surface_container_high, Colors.withAlpha(Colors.primary, cell.isDropTarget ? 0.24 : 0.10))
+                        border.width: cell.isDropTarget || cell.isSel || cell.isActive ? 3 : 0
+                        border.color: cell.isDropTarget || cell.isActive ? Colors.primary : Colors.withAlpha(Colors.primary, 0.55)
+                        scale: cell.isDropTarget ? 1.04 : cardArea.containsMouse ? 1.02 : 1
                         Behavior on scale { Anim { kind: "spatialFast" } }
 
                         Image {
@@ -187,6 +240,8 @@ PanelWindow {
                                 width: placed ? Math.max(24, ipc.size[0] * cell.k) : win.cardW * 0.4
                                 height: placed ? Math.max(18, ipc.size[1] * cell.k) : win.cardH * 0.4
                                 visible: !ipc || !ipc.hidden
+                                opacity: win.dragWin === thumb.modelData ? 0.25 : 1.0
+                                Behavior on opacity { Anim { kind: "effects" } }
 
                                 ClippingRectangle {
                                     anchors.fill: parent
@@ -204,6 +259,7 @@ PanelWindow {
 
                                 // the app, in the middle of its window
                                 IconImage {
+                                    id: thumbIcon
                                     anchors.centerIn: parent
                                     implicitSize: Math.min(40, Math.max(16, Math.min(parent.width, parent.height) * 0.35))
                                     source: {
@@ -217,10 +273,66 @@ PanelWindow {
                                     id: thumbArea
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
+                                    preventStealing: true
+                                    cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                    property real pressX: 0
+                                    property real pressY: 0
+                                    property bool down: false
+                                    property bool dragging: false
+                                    property bool justDragged: false
                                     onEntered: win.sel = cell.index
+                                    onPressed: (e) => {
+                                        justDragged = false
+                                        if (e.button === Qt.LeftButton) {
+                                            down = true
+                                            pressX = e.x
+                                            pressY = e.y
+                                            dragging = false
+                                        }
+                                    }
+                                    onPositionChanged: (e) => {
+                                        if (!down) return
+                                        if (!dragging) {
+                                            const dx = e.x - pressX
+                                            const dy = e.y - pressY
+                                            if (dx * dx + dy * dy < 36) return
+                                            dragging = true
+                                            win.dragWin = thumb.modelData
+                                            win.dragAddr = (thumb.ipc && thumb.ipc.address)
+                                                ? String(thumb.ipc.address)
+                                                : String(thumb.modelData.address || "")
+                                            win.dragFromWs = cell.modelData.id
+                                            win.dragW = thumb.width
+                                            win.dragH = thumb.height
+                                            win.dragIcon = String(thumbIcon.source)
+                                        }
+                                        const pt = thumb.mapToItem(rootLayer, e.x, e.y)
+                                        win.dragX = pt.x - pressX
+                                        win.dragY = pt.y - pressY
+                                        win.dragTargetWs = win.workspaceAt(pt.x, pt.y)
+                                    }
+                                    onReleased: (e) => {
+                                        down = false
+                                        if (dragging) {
+                                            dragging = false
+                                            justDragged = true
+                                            if (win.dragTargetWs > 0 && win.dragTargetWs !== win.dragFromWs && win.dragAddr !== "") {
+                                                win.root.moveWindowToWorkspace(win.dragAddr, win.dragTargetWs, false)
+                                                refreshAfterDrop.restart()
+                                            }
+                                            win.clearDrag()
+                                        }
+                                    }
+                                    onCanceled: {
+                                        down = false
+                                        if (dragging) {
+                                            dragging = false
+                                            win.clearDrag()
+                                        }
+                                    }
                                     onClicked: (e) => {
+                                        if (justDragged) { justDragged = false; return }
                                         const w = thumb.modelData.wayland;
                                         if (e.button === Qt.MiddleButton) {
                                             if (w) w.close();
@@ -266,6 +378,58 @@ PanelWindow {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // floating live thumbnail while dragging a window between workspaces
+    Item {
+        id: dragGhost
+        visible: win.dragWin !== null
+        x: win.dragX
+        y: win.dragY
+        width: win.dragW
+        height: win.dragH
+        scale: 1.06
+        opacity: 0.92
+        z: 100
+
+        ClippingRectangle {
+            anchors.fill: parent
+            radius: 10
+            color: Colors.surface_container_highest
+            border.width: 2
+            border.color: Colors.primary
+
+            ScreencopyView {
+                anchors.fill: parent
+                captureSource: win.dragWin && win.dragWin.wayland ? win.dragWin.wayland : null
+                live: win.dragWin !== null
+            }
+        }
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: Math.min(36, Math.max(16, Math.min(parent.width, parent.height) * 0.35))
+            source: win.dragIcon
+        }
+        Rectangle {
+            visible: win.dragTargetWs > 0 && win.dragTargetWs !== win.dragFromWs
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 6
+            width: dropLabel.implicitWidth + 12
+            height: 20
+            radius: 10
+            color: Colors.primary
+            Text {
+                id: dropLabel
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: "→ " + win.dragTargetWs
+                font.family: "Google Sans Flex"
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                color: Colors.on_primary
             }
         }
     }

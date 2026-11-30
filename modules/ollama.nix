@@ -1,9 +1,19 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
 
+let
+  inklingModelfile = pkgs.writeText "inkling-2-mini.Modelfile" ''
+    FROM hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL
+    # inkling2_loop's Vulkan compute buffer exceeds VRAM at 128k/32k;
+    # 16k + num_batch 256 fits comfortably alongside the desktop.
+    PARAMETER num_ctx 16384
+    PARAMETER num_batch 256
+  '';
+in
 {
   services.ollama = {
     enable = true;
@@ -50,6 +60,44 @@
   systemd.tmpfiles.rules = [
     "d /var/lib/ollama 0750 ollama ollama -"
   ];
+
+  # Register the `inkling-2-mini` alias pointing at the Hugging Face GGUF blob
+  # with a VRAM-safe context/batch cap (zero extra disk space).
+  systemd.services.ollama-inkling-alias = {
+    description = "Create VRAM-safe Ollama alias for Inkling 2 Mini";
+    after = [
+      "ollama.service"
+      "ollama-model-loader.service"
+    ];
+    wants = [ "ollama.service" ];
+    wantedBy = [ "multi-user.target" ];
+    restartIfChanged = false;
+    serviceConfig = import ../lib/hardening.nix // {
+      Type = "oneshot";
+      DynamicUser = true;
+      IPAddressAllow = "localhost";
+      IPAddressDeny = "any";
+      Environment = [ "OLLAMA_HOST=http://127.0.0.1:11434" ];
+      ExecStart = lib.getExe (
+        pkgs.writeShellApplication {
+          name = "ollama-inkling-alias";
+          runtimeInputs = [
+            pkgs.coreutils
+            config.services.ollama.package
+          ];
+          text = ''
+            for _ in $(seq 15); do
+              ollama list >/dev/null 2>&1 && break
+              sleep 1
+            done
+            if ollama show hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL >/dev/null 2>&1; then
+              ollama create inkling-2-mini -f ${inklingModelfile}
+            fi
+          '';
+        }
+      );
+    };
+  };
 
   users.users.ollama.extraGroups = [
     "video"

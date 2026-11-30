@@ -5,11 +5,21 @@ hl.bind(mod .. " + Return",         util.sh("ghostty +new-window || ghostty"))
 hl.bind(mod .. " + SHIFT + Return", hl.dsp.exec_cmd("ghostty -e tmux new-session -A -s main"))
 
 hl.bind(mod .. " + B", util.launch_or_focus("zen-beta", "zen-beta"))
+-- Little Zen from any workspace: forward Alt+L to Zen Browser
+hl.bind("ALT + L", function()
+    local wins = hl.get_windows({ class = "zen-beta" })
+    if wins and #wins > 0 then
+        hl.dispatch(hl.dsp.send_shortcut({ mods = "ALT", key = "L", window = "class:^(zen-beta)$" }))
+    else
+        hl.exec_cmd("zen-beta")
+    end
+end)
 hl.bind(mod .. " + O", util.launch_or_focus("obsidian", "obsidian"))
 hl.bind(mod .. " + C", util.launch_or_focus("discord",  "discord"))
 
 hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs -c rise ipc call launcher toggle"))
 hl.bind(mod .. " + A", hl.dsp.exec_cmd("qs -c rise ipc call overview toggle"))
+hl.bind(mod .. " + SHIFT + A", hl.dsp.exec_cmd("qs -c rise ipc call ai toggle"))
 -- the settings app (Rise Nexus.qml, after Caelestia's)
 hl.bind(mod .. " + CTRL + I", hl.dsp.exec_cmd("qs -c rise ipc call nexus toggle"))
 hl.bind(mod .. " + U", hl.dsp.exec_cmd("qs -c rise ipc call utilities toggle"))

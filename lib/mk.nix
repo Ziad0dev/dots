@@ -34,7 +34,12 @@ let
         standalone = false;
         hmConfigName = null;
       };
-      home-manager.users.${username} = import homeModule;
+      home-manager.users.${username} = {
+        imports = [ (import homeModule) ];
+        # nixpkgs branched to 27.05 ahead of home-manager/master bumping
+        # release.json from 26.11; drop this once home-manager catches up.
+        home.enableNixpkgsReleaseCheck = false;
+      };
     };
 
   hmNixos = args: [

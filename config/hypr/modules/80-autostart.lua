@@ -24,7 +24,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dots-appearance apply --quiet")
     hl.exec_cmd("awww-daemon --no-cache")
 
-    hl.exec_cmd("zen-beta")
+    hl.exec_cmd("zen-beta", { workspace = "1" })
     -- on its "chat" scratchpad (SUPER + CTRL + C), out of the way
     hl.exec_cmd("discord", { workspace = "special:chat silent" })
 

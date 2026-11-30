@@ -45,6 +45,9 @@ cmd_anim() {
         list) printf '%s\n' "${list[@]}"; return ;;
         "") cur=$(get animation); echo "${cur:-snap}"; return ;;
         pick)
+            if command -v qs >/dev/null 2>&1 && [ "$(qs -c rise ipc call look anim 2>/dev/null || true)" = true ]; then
+                return 0
+            fi
             cur=$(get animation)
             name=$(pick animation "${cur:-snap}" "${list[@]}") || exit 0
             [ -n "$name" ] || exit 0
@@ -64,6 +67,9 @@ cmd_shader() {
         list) printf '%s\n' off "${list[@]}"; return ;;
         "") cur=$(get shader); echo "${cur:-off}"; return ;;
         pick)
+            if command -v qs >/dev/null 2>&1 && [ "$(qs -c rise ipc call look shader 2>/dev/null || true)" = true ]; then
+                return 0
+            fi
             cur=$(get shader)
             name=$(pick shader "${cur:-off}" off "${list[@]}") || exit 0
             [ -n "$name" ] || exit 0

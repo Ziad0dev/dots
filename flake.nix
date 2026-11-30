@@ -110,6 +110,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # GUI Nix package browser / software center (keeps its own nixpkgs so its
+    # older GTK4/Rust pins don't break on nixpkgs-unstable bumps)
+    nix-software-center.url = "github:snowfallorg/nix-software-center";
+
   };
 
   outputs = inputs: import ./lib/outputs.nix inputs;

@@ -92,7 +92,8 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + M` | Music scratchpad (Tauon; started if it isn't running) |
 | `SUPER + CTRL + C` | Chat scratchpad (Discord) |
 | `SUPER + CTRL + M` | System monitor scratchpad (btop over nvtop; its own copy, the one on workspace 9 stays on the second monitor) |
-| `SUPER + A` | Overview |
+| `SUPER + A` | Overview (click to focus, middle-click to close, drag windows between workspaces) |
+| `SUPER + SHIFT + A` | Local AI quick-drawer (`AiDrawerPanel.qml`, streams from local Ollama on `127.0.0.1:11434`) |
 | `SUPER + U` | Utilities corner (quick toggles, recent captures) |
 | `SUPER + I` | Dashboard (dashboard · media · performance · weather tabs) |
 | `SUPER + CTRL + I` | Settings app (`Nexus.qml`, after Caelestia's Nexus): wallpaper & style (themes, wallpapers), network and Tailscale, Bluetooth devices, audio devices and per-app volume, notifications, bar switches, about. A centred floating window; the bar's full settings stay in the Settings panel |
@@ -102,6 +103,7 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + W` | Theme / wallpaper drawer |
 | `SUPER + SHIFT + Escape` | Session menu (lock, suspend, log out, restart, shut down) |
 | `SUPER + B` / `O` / `C` | Focus-or-launch Zen / Obsidian / Discord |
+| `ALT + L` | Trigger Little Zen from any workspace (forwards `Alt+L` to `zen-beta`) |
 | `SUPER + period` | Emoji picker (bemoji) |
 | `SUPER + SHIFT + V` | Clipboard history (cliphist → fuzzel) |
 | `SUPER + V` | Dictation — start / stop (voxtype) |
@@ -185,7 +187,7 @@ LocalSend (**Menu → Share**) sends files and text to phones and computers on t
 | Match (class) | Rule |
 |---|---|
 | `com.dots.float{,.sm,.md,.lg}` | Floating, centred, 1200×750 / 900×600 / 1100×700 / 1200×750. Every `dots-*` popup terminal uses these |
-| `zen-beta`, `dev.dots.sideterm` | Workspace 1 |
+| `dev.dots.sideterm` | Workspace 1 (main `zen-beta` starts on workspace 1 via autostart; Little Zen floats on the current workspace) |
 | `org.qbittorrent.qBittorrent` | Workspace 3 (silent) |
 | `dev.dots.sysmon` | Workspace 9, the second monitor (silent, no focus) — tmux session `sysmon` with btop over nvtop |
 | `dev.dots.sysmon.pad` | The `monitor` scratchpad (silent) — its own tmux session, `sysmon-pad` |
@@ -225,7 +227,7 @@ The bar, launcher, control panel, pickers and notifications UI. Vendored in `con
 - The unit's PATH is pinned: the `dots-*` shims, wallpaper helpers and a fixed tool set come first, so the bar behaves the same regardless of your login environment. `DOTS_SHELL_PATH` points at the repo copy.
 - Bar widgets include workspaces, clock/calendar, media (MPRIS), audio, network, CPU/GPU/memory/temps, storage and mount health, power profile, weather, VPN, night light, idle inhibitor, notification silencing, dictation state, LLM unit, qBittorrent speeds, update indicator, screen recording, tray, and AI usage (Claude Code quota and Antigravity / Google Neon local transcript usage, refreshed every 10 minutes by `dots-ai-usage.timer`).
 - The quick group folds like Omarchy 4.5's indicators (`modules/QuickReveal.qml`): tools that are on (stay-awake, night light, VPN, Tailscale connected, pending reminders, a running LLM, qBittorrent transferring) always show; the rest appear while you hover the group or one of its popouts is open, and fold away shortly after. With nothing on, a ⋯ handle marks the group. The whole group is still the `modQuick` setting.
-- **Dock** (`Dock.qml`, after Omarchy 4.5's and macOS's): on the left edge, part of the frame. With the frame on, its shelf is a frame card, so it grows out of the left band like Caelestia's drawers and swells with the icons as they magnify under the pointer; without the frame it's a glass shelf. An apps button (the launcher), your pinned apps, then everything running, in the theme's icons. The whole bar (dock, tray, launcher, panels) takes its icon theme from `dots-appearance` when it starts (`QS_ICON_THEME`: WhiteSur-dark on oled); a theme switch changes them at the next bar restart. With many apps the icons shrink to fit between the bar and the dashboard's corner. A mark on the frame side shows a running app, longer and in the accent while it has focus; an app bounces while it starts. Click opens the app, focuses it, or cycles its windows; middle-click opens a new window; right-click keeps it in the dock, removes it, or quits it. Pins are desktop ids, one per line, in `~/.local/state/dots/dock-pins`. Settings → Bar → Dock (or the settings app's Bar page): **Auto-hide** (default: every workspace, out of the left band when the pointer touches it; the band's bottom end still opens the dashboard), **Floating only** (as in Omarchy), **Always** (reserves its width) or **Off**. It steps aside for fullscreen windows.
+- **Dock** (`Dock.qml`, after Omarchy 4.5's and macOS's): on the left edge, part of the frame. With the frame on, its shelf is a frame card, so it grows out of the left band like Caelestia's drawers and swells with the icons as they magnify under the pointer; without the frame it's a glass shelf. An apps button (the launcher), your pinned apps, then everything running, in the theme's icons. The whole bar (dock, tray, launcher, panels) takes its icon theme from `dots-appearance` when it starts (`QS_ICON_THEME`: WhiteSur-dark on oled); a theme switch changes them at the next bar restart. With many apps the icons shrink to fit between the bar and the dashboard's corner. A mark on the frame side shows a running app, longer and in the accent while it has focus; an app bounces while it starts. Hovering a running app pops out a live window preview card (`ScreencopyView` thumbnails with title, click-to-focus, and close button). Click opens the app, restores it if minimized (`special:minimized`), minimizes a focused floating-workspace window, or cycles its windows; middle-click opens a new window; right-click keeps it in the dock, removes it, minimizes/restores it, or quits it. Pins are desktop ids, one per line, in `~/.local/state/dots/dock-pins`. Settings → Bar → Dock (or the settings app's Bar page): **Auto-hide** (default: every workspace, out of the left band when the pointer touches it; the band's bottom end still opens the dashboard), **Floating only** (as in Omarchy), **Always** (reserves its width) or **Off**. It steps aside for fullscreen windows.
 - Readings fold too (`modules/DetailFold.qml`, Settings → Bar → Readings on hover, on by default): at rest the bar shows glyphs only, and hovering either side unfolds that side's numbers (CPU, memory, volume, Claude usage, GPU, temperature, storage, network speed and graph, keyboard layout). A reading in trouble stays out: CPU at 80 °C or more, storage or GPU memory at 90 % or more, a blocked Claude limit.
 - One colour rule across the bar: glyphs in the accent, readings in the text colour (`barValue` in `Theme.qml`), and a reading in trouble in `barAlert`. Symbolic tray icons are filled with the accent; colour app icons are washed in it, keeping their shading (Settings → System tray → Tint tray icons).
 - Tools after Omarchy 4.5's bar (`ThemeBarTools.qml`, `scripts/dots-bar-tools.sh`; new code, ideas from basecamp/omarchy, MIT), hover to open and click to pin like the other popouts:
@@ -297,8 +299,9 @@ note, to-do, toggles and shortcuts widgets are written after
 `SUPER + A`, or a middle click on the workspaces, shows every workspace as a
 miniature of its screen: the wallpaper, and each window as a live picture
 where it really sits, its app's icon on it. Click a window to go to it,
-middle-click it to close it, click a card's empty space for the workspace.
-Keys: arrows or `hjkl` move, `1`–`9` jump, `Enter` goes, `Escape` leaves.
+middle-click it to close it, drag a window onto another workspace card to move
+it there, or click a card's empty space for the workspace. Keys: arrows or
+`hjkl` move, `1`–`9` jump, `Enter` goes, `Escape` leaves.
 Code: `panels/OverviewPanel.qml` (after lucid's workspaces overview).
 
 ### System tray icons
@@ -337,6 +340,8 @@ qs -c rise ipc call <target> <function>
 | `windowinfo` | `toggle` |
 | `settings` | `toggle` |
 | `drawer` | `toggle` |
+| `ai` | `toggle` |
+| `look` | `anim`, `shader` |
 | `picker` | `theme`, `wallpaper`, `screenshots`, `videos` |
 | `theme` | `reload`, `apply <json>`, `applyLauncher <json>` |
 | `layout` | `lock`, `unlock` |
@@ -384,7 +389,7 @@ Superwhisper (proprietary, `flakes/superwhisper`) runs next to it as the `superw
 
 `dots-look` (`scripts/dots-look.sh`) switches three things and remembers them in `~/.local/state/dots/hypr/`, which `config/hypr/modules/45-animations.lua` and `46-look.lua` read on every load:
 
-- **Animation presets** — `config/hypr/animations/*.lua`. `snap` is the default (the old `45-animations.lua`); the rest come from dusky, switched to vertical workspace slides. `dots-look anim [pick|list|<name>]`, then a `hyprctl reload`.
+- **Animation presets** — `config/hypr/animations/*.lua`. `snap` is the default (the old `45-animations.lua`), `expressive` adds Material 3 Expressive spring curves and a subtle looping border gradient, and the rest come from dusky, switched to vertical workspace slides. `dots-look anim [pick|list|<name>]`, then a `hyprctl reload`.
 - **Screen shaders** — `config/hypr/shaders/*.glsl` (dusky). `dots-look shader [pick|list|off|<name>]`. A shader forces a full composite every frame, so direct scanout is gone while one is active, and they are written for SDR output — expect them to look wrong on DP-1 while HDR is engaged.
 - **Blur** — `dots-look blur [on|off|toggle|status]`.
 

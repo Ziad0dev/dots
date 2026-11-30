@@ -66,10 +66,14 @@ hl.window_rule({
     workspace = "special:monitor silent",
 })
 
+-- Main Zen launches onto workspace 1 via 80-autostart.lua so secondary /
+-- Little Zen windows stay on whichever workspace you trigger them from.
 hl.window_rule({
-    name      = "zen",
-    match     = { class = "^(zen-beta)$" },
-    workspace = "1",
+    name   = "little-zen",
+    match  = { class = "^(zen-beta)$", title = "Little Zen" },
+    float  = true,
+    size   = {1100, 760},
+    center = true,
 })
 
 hl.window_rule({
