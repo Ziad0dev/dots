@@ -36,6 +36,7 @@ in
     ../obsidian.nix
     ../cleanup.nix
     ../cloud-backup.nix
+    ../email.nix
     ../soulseek.nix
     ../reversing.nix
     ../upstream-watch.nix

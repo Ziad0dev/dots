@@ -118,6 +118,20 @@ let
     ]
   );
 
+  # tesseract comes from ../documents.nix (trimmed build shared with ocrmypdf)
+  ocr = script "dots-ocr" (
+    with pkgs;
+    [
+      coreutils
+      gawk
+      gnused
+      grim
+      libnotify
+      slurp
+      wl-clipboard
+    ]
+  );
+
   lens = script "dots-lens" (
     with pkgs;
     [
@@ -276,6 +290,7 @@ in
       songrec
       lens
       shot
+      ocr
       mediaClip
       micMode
       usbSound

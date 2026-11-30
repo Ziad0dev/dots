@@ -91,6 +91,7 @@ Item {
     }
 
     function lockNow() {
+        Services.LockScreen.flush();
         close();
         Quickshell.execDetached(["dots-lock"]);
     }

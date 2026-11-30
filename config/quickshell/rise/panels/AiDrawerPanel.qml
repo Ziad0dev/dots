@@ -184,6 +184,18 @@ PanelWindow {
         opacity: ai.reveal
         transform: Translate { x: (1 - ai.reveal) * 64 }
 
+        // AMOLED liquid-glass top specular sheen (theme-aware)
+        Rectangle {
+            visible: !root.frameOn || root.glassMode
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, parent.radius - 1)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, root.paperIsDark ? 0.10 : 0.05) }
+                GradientStop { position: 0.25; color: "transparent" }
+            }
+        }
+
         MouseArea { anchors.fill: parent; onClicked: {} }
 
         Column {

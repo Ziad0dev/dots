@@ -35,6 +35,10 @@ Item {
 
     function toggleAiDrawer() { if (!theme.aiDrawerVisible) theme.activateFocusedPopupScreen(); theme.aiDrawerVisible = !theme.aiDrawerVisible }
 
+    function toggleProcesses() { if (!theme.processVisible) theme.activateFocusedPopupScreen(); theme.processVisible = !theme.processVisible }
+
+    function toggleDynamicIsland() { theme.styleDynamicIsland = !theme.styleDynamicIsland }
+
     function openLookPicker(kind) {
         if (theme.lookPickerVisible && theme.lookPickerKind === kind) {
             theme.lookPickerVisible = false
@@ -358,6 +362,7 @@ Item {
     }
 
     Screensaver { id: screensaver; root: theme; screens: root.outputScreens }
+    DynamicIsland { root: theme }
     TooltipOverlay { root: theme }
     OsdPanel { root: theme }
     NotificationPopups { root: theme }
@@ -396,6 +401,7 @@ Item {
     PanelLife { id: settingsLife; open: theme.settingsVisible }
     PanelLife { id: aiDrawerLife; open: theme.aiDrawerVisible }
     PanelLife { id: lookPickerLife; open: theme.lookPickerVisible }
+    PanelLife { id: processLife; open: theme.processVisible }
     LazyLoader { active: dashLife.alive; DashboardPanel { root: theme } }
     LazyLoader { active: drawerLife.alive; StyleDrawer { root: theme } }
     LazyLoader { active: utilLife.alive; UtilitiesPanel { root: theme } }
@@ -404,6 +410,7 @@ Item {
     LazyLoader { active: settingsLife.alive; SettingsPanel { root: theme } }
     LazyLoader { active: aiDrawerLife.alive; AiDrawerPanel { root: theme } }
     LazyLoader { active: lookPickerLife.alive; LookPickerPanel { root: theme } }
+    LazyLoader { active: processLife.alive; ProcessPanel { root: theme } }
     NetworkPanel { root: theme }
     BluetoothPanel { root: theme }
     BatteryPanel { root: theme }

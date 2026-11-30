@@ -112,6 +112,9 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + ALT + G` | Region → Google Lens (`dots-lens`) |
 | `SUPER + ALT + T` | Read the selection aloud / stop (`dots-say`) |
 | `SUPER + ALT + I` | Live disk I/O monitor (`dots-diskio`) |
+| `SUPER + ALT + K` | Process killer / resource drawer (`ProcessPanel.qml`, click `×` for SIGTERM, again/right-click for SIGKILL) |
+| `SUPER + ALT + P` | Toggle Dynamic Island morphing pill (`DynamicIsland.qml`) |
+| `SUPER + ALT + X` | Screen-text OCR grab (`dots-ocr`: region → tesseract → clipboard) |
 
 ### Look
 
@@ -342,6 +345,8 @@ qs -c rise ipc call <target> <function>
 | `drawer` | `toggle` |
 | `ai` | `toggle` |
 | `look` | `anim`, `shader` |
+| `processes` | `toggle` |
+| `island` | `toggle` |
 | `picker` | `theme`, `wallpaper`, `screenshots`, `videos` |
 | `theme` | `reload`, `apply <json>`, `applyLauncher <json>` |
 | `layout` | `lock`, `unlock` |

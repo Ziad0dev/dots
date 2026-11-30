@@ -48,6 +48,11 @@
         config.dots.secrets.enable
         && lib.hasInfix "\n${k}:" ("\n" + builtins.readFile config.dots.secrets.file);
       hasRcloneOAuth = hasSecret "rclone-gdrive-client-id" && hasSecret "rclone-gdrive-client-secret";
+      mailSecrets = lib.filter hasSecret [
+        "mail-gmail-password"
+        "mail-proton-password"
+        "mail-custom-password"
+      ];
     in
     lib.mkIf config.dots.secrets.enable (
       {
@@ -58,6 +63,9 @@
         rclone-gdrive-client-id.owner = username;
         rclone-gdrive-client-secret.owner = username;
       }
+      // lib.genAttrs mailSecrets (_: {
+        owner = username;
+      })
     );
 
   dots.recording.monitor = "DP-1";

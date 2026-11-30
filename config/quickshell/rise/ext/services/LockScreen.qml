@@ -223,6 +223,11 @@ Singleton {
             adapter.last = id;
     }
 
+    function flush() {
+        writeTimer.stop();
+        settingsFile.writeAdapter();
+    }
+
     Timer {
         id: writeTimer
         interval: 100
@@ -240,6 +245,7 @@ Singleton {
     FileView {
         id: settingsFile
         path: Quickshell.env("HOME") + "/.local/state/dots/shell/ext/lockscreen.json"
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reloadTimer.restart()

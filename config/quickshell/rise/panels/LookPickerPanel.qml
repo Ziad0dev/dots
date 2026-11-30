@@ -124,6 +124,17 @@ PanelWindow {
         scale: 0.94 + 0.06 * picker.reveal
         PillShadow { theme: root; visible: root.styleShadow }
 
+        // AMOLED liquid-glass top specular sheen (theme-aware)
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, parent.radius - 1)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, root.paperIsDark ? 0.11 : 0.06) }
+                GradientStop { position: 0.28; color: "transparent" }
+            }
+        }
+
         // subtle inner double-rule frame (grimoire border)
         Rectangle {
             anchors.fill: parent

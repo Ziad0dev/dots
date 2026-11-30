@@ -220,4 +220,14 @@ Item {
         function shader(): bool { return router.invoke("openLookPicker", "shader") }
     }
 
+    IpcHandler {
+        target: "processes"
+        function toggle(): void { router.invoke("toggleProcesses") }
+    }
+
+    IpcHandler {
+        target: "island"
+        function toggle(): void { router.invoke("toggleDynamicIsland") }
+    }
+
 }

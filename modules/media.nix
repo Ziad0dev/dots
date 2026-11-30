@@ -155,6 +155,16 @@ in
   systemd.services.sonarr.unitConfig.RequiresMountsFor = [ mediaRoot ];
   systemd.services.sonarr.serviceConfig = hardening;
 
+  # Seerr (formerly Jellyseerr/Overseerr): mobile-friendly media request UI
+  # connected to Jellyfin/Plex, Radarr and Sonarr. Admitted on LAN and tailnet
+  # only (never globally).
+  services.seerr = {
+    enable = true;
+    port = 5055;
+    openFirewall = false;
+    stateRevision = 1;
+  };
+
   services.tailscale = {
     enable = true;
     openFirewall = true;
@@ -178,8 +188,10 @@ in
     });
   '';
 
+  # 5055: Seerr (Jellyseerr/Overseerr) media requests from phone/tailnet
   # 8443: Jellyfin over HTTPS via `tailscale serve --https 8443` (set by hand)
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
+    5055
     8096
     8443
     8920

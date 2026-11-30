@@ -858,6 +858,7 @@ Singleton {
     FileView {
         id: settingsFile
         path: Quickshell.env("HOME") + "/.local/state/dots/shell/ext/desktoptheme.json"
+        blockLoading: true
         watchChanges: true
         printErrors: false
         onFileChanged: reloadTimer.restart()

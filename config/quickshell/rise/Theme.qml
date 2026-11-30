@@ -224,6 +224,7 @@ ThemeAiUsage {
     property bool styleAutoHide: false      // bar collapses to the frame edge until hovered
     property bool styleDeskClock: true      // large clock on the wallpaper (DeskClock.qml)
     property bool styleDeskVisualiser: false // audio bars on an empty desktop (DeskVisualiser.qml)
+    property bool styleDynamicIsland: true  // morphing pill for live media/recording/dictation (DynamicIsland.qml)
     // panels opened by hovering a frame edge close again when the pointer leaves
     // them, and don't take keyboard focus
     property bool notifHoverOpened: false
@@ -322,7 +323,7 @@ ThemeAiUsage {
         || discoverVisible || workspaceVisible || imagePickerVisible || mediaBrowserVisible || notifVisible
         || powerProfileVisible || trayVisible || trayMenuVisible || utilitiesVisible
         || dashboardVisible || drawerVisible || sessionVisible || windowInfoVisible || settingsVisible
-        || tailscaleVisible || worldClockVisible || reminderVisible || layoutVisible || aiDrawerVisible || lookPickerVisible
+        || tailscaleVisible || worldClockVisible || reminderVisible || layoutVisible || aiDrawerVisible || lookPickerVisible || processVisible
     readonly property bool keyboardPopupVisible: imagePickerVisible || mediaBrowserVisible
 
     function registerBarLayoutController(screenName, controller) {
@@ -621,6 +622,7 @@ ThemeAiUsage {
         if (except !== "settingsVisible") settingsVisible = false
         if (except !== "aiDrawerVisible") aiDrawerVisible = false
         if (except !== "lookPickerVisible") lookPickerVisible = false
+        if (except !== "processVisible") processVisible = false
         hideTooltip()
         _closingPopups = false
     }
@@ -1530,7 +1532,7 @@ ThemeAiUsage {
     // The full-screen panels that take exclusive keyboard focus. closePopups()
     // doesn't know them (each has its own Esc / click-away), so a second
     // keybind used to stack one on top of another; opening one closes the rest.
-    readonly property var _modalFlags: ["appLauncherVisible", "clipboardVisible", "overviewVisible", "aiDrawerVisible", "lookPickerVisible"]
+    readonly property var _modalFlags: ["appLauncherVisible", "clipboardVisible", "overviewVisible", "aiDrawerVisible", "lookPickerVisible", "processVisible"]
     function modalOpened(prop) {
         if (!theme[prop]) return
         for (var i = 0; i < _modalFlags.length; i++)
@@ -1946,7 +1948,7 @@ ThemeAiUsage {
         },
         styleBorder: "bool", styleShadow: "bool", styleFrost: "bool",
         styleRadiusSmall: "bool", styleIconLabels: "bool", styleDepth: "bool",
-        styleFrame: "bool", popoutHover: "bool", styleFrameEdge: "bool", styleAutoHide: "bool", styleDeskClock: "bool", styleDeskVisualiser: "bool",
+        styleFrame: "bool", popoutHover: "bool", styleFrameEdge: "bool", styleAutoHide: "bool", styleDeskClock: "bool", styleDeskVisualiser: "bool", styleDynamicIsland: "bool",
         motionHover: "bool", motionSweep: "bool", motionDigits: "bool",
         weatherImperial: "bool", clock12h: "bool",
         splitArch: "bool", splitMon: "bool", splitMprisL: "bool", splitNet: "bool",
@@ -2146,6 +2148,9 @@ ThemeAiUsage {
     property bool lookPickerVisible: false
     property string lookPickerKind: "anim"
     onLookPickerVisibleChanged: { popupOpened("lookPickerVisible"); modalOpened("lookPickerVisible") }
+
+    property bool processVisible: false
+    onProcessVisibleChanged: { popupOpened("processVisible"); modalOpened("processVisible") }
 
     function gotoWorkspace(id) {
         if (hyprUsesLua)

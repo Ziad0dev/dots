@@ -10,6 +10,8 @@
 
   config.networking.firewall.interfaces.${config.dots.lanInterface} = {
     allowedTCPPorts = [
+      # Seerr (Jellyseerr/Overseerr) media request UI (modules/media.nix)
+      5055
       8096
       8920
       # soulseek-rs listener (home/soulseek.nix); peers reach it through a

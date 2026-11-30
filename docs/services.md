@@ -7,6 +7,7 @@ On the LAN only Jellyfin, the Soulseek listener and mDNS are admitted; on the ta
 | Service | Address | Reachable from |
 |---|---|---|
 | Jellyfin | `:8096` http, `:8920` https; `tailscale serve` on 8443 | LAN (`enp5s0`) and tailnet (`tailscale0`) |
+| Seerr (Jellyseerr) | `:5055` | LAN (`enp5s0`) and tailnet (`tailscale0`) |
 | soulseek-rs | `:2234` | LAN (router port forward) |
 | qBittorrent web UI | `:8081` in namespace `wg` | tailnet via port mapping; host at `http://192.168.15.1:8081` (only Sonarr, Radarr and your user) |
 | Prowlarr | `:9696` in namespace `wg` | tailnet via port mapping; host at the namespace address |
@@ -30,6 +31,7 @@ On the LAN only Jellyfin, the Soulseek listener and mDNS are admitted; on the ta
 |---|---|
 | **Jellyfin** | NVENC. Decode: h264, hevc, hevc10, vp8, vp9, av1, mpeg2, vc1. Encode: HEVC on, AV1 off. Tone mapping on, transcode throttling on, CRF 21 (h264) / 26 (h265). `DeviceAllow` adds `nvidia0`, `nvidia-uvm(-tools)`, `nvidia-modeset`. `forceEncodingConfig = true` — encoding settings changed in the web UI are overwritten on restart; change them in Nix |
 | **Radarr / Sonarr** | group `media`, `lib/hardening.nix` with `ReadWritePaths = /mnt/media` |
+| **Seerr** | `services.seerr` on `:5055` (formerly Jellyseerr/Overseerr, `modules/media.nix`). Mobile-friendly PWA request UI for Jellyfin/Plex + Radarr + Sonarr; admitted on LAN and `tailscale0` only |
 | **Bazarr** | `modules/subtitles.nix`. Downloads missing English subtitles for everything Sonarr and Radarr manage and saves them as `.en.srt` next to the video; an embedded English track counts as present. Group `media`, the nixpkgs sandbox. Its settings come from Nix (`services.bazarr.settings`, applied at every start, so web-UI edits to those keys don't stick). Sources that need no account: gestdown, yifysubtitles, bsplayer, subtitlecat, subf2m (sent a browser User-Agent, which it requires). Sources with a free account or key each switch on by themselves once their keys are in `secrets/nixos.yaml`, and each has its own daily limit: OpenSubtitles.com (`opensubtitles-username` and `opensubtitles-password`, 20 downloads a day, hash matching), subdl (`subdl-api-key`, from subdl.com) and SubSource (`subsource-api-key`, from subsource.net). Bazarr reads them through `LoadCredential`, and changing one restarts it. An episode needs a 66% match (series, season and episode; Bazarr's default 90% also needs the year, which bare `Show.S01E01.mkv` files rarely get), and anything below 90% is re-timed to the audio with ffsubsync. Bazarr runs at the lowest CPU and disk priority, since syncing decodes the audio. `bazarr-setup` (root oneshot, loopback only) creates the language profiles (Profile 1 `English` as default, Profile 2 `English + French` opt-in per show/movie) and hands Bazarr the Sonarr/Radarr API keys from their `config.xml`. It runs at boot, not on a switch (`restartIfChanged = false`): saving settings makes Bazarr reconnect to the *arrs before it replies, which can take minutes, so it posts each setting once and checks or retries at the next run; `bazarr-search` (timer, 10 min after start) kicks off the first missing-subtitle search, later ones run every 6 h. The web UI is locked on purpose (form login, no password can match): unauthenticated, its page gives the API key to anything on loopback, and the key can set a post-processing command. Use `sudo dots-bazarr profiles|list|set|search|search-all` to manage profiles and trigger per-show/movie searches over loopback without unlocking the web UI. To log in, put the MD5 of a password in sops as `bazarr-ui-password` (`python3 -c 'import getpass,hashlib;print(hashlib.md5(getpass.getpass().encode()).hexdigest())'`) and switch; the user is `admin`. Remove the key to lock it again. Post-processing is pinned off |
 | **Audiobookshelf** | loopback only, group `media`, hardened |
 | **calibre-web** | loopback only, library at `/mnt/media/books`, uploads disabled. `GOOGLE_BOOKS_API_KEY` (optional) comes from secretspec |
@@ -195,6 +197,20 @@ Games and wallpaper folders are created in your home directory. Replay captures 
 ## hello-page
 
 `modules/hello-page.nix` runs the store-owned source in `pkgs/hello-page` with system Python as your user on `127.0.0.1:8137`. Mutable state stays in `~/the-page`; the sandbox makes home read-only except for the database, config, content, and backups. `hello-page-serve` waits for tailscaled, then publishes it with `tailscale serve --bg --https 443`. Environment overrides go in `/var/lib/secrets/the-page.env`.
+
+## Local terminal email
+
+`home/email.nix` (`dots.email.*`) installs `aerc`, `isync` (`mbsync`), `msmtp`, `notmuch`, `protonmail-bridge`, `w3m` (local-only HTML filter with cookies and remote images off), and `dots-mail` (`scripts/dots-mail.sh`). Generic `aerc` config and vim keybinds live in `config/aerc/`, and `aerc`'s palette follows `themectl` (`config/themes/_templates/aerc.in`). All personal account addresses and hostnames stay outside the repo in `~/.config/dots-local/mail/` (`chmod 600`), with app/bridge passwords stored in SOPS (`mail-gmail-password`, `mail-proton-password`, `mail-custom-password` in `secrets/nixos.yaml`, decrypted to `/run/secrets/` by `sops-nix`, or `pass` if preferred).
+
+- `protonmail-bridge.service` runs headless on loopback (`127.0.0.1:1143` / `1025`), guarded by `ConditionPathExists = %h/.config/protonmail/bridge-v3`.
+- `dots-mail-sync.timer` runs `dots-mail sync` every `syncInterval` (default `5min`) at idle CPU/IO priority once `~/.config/dots-local/mail/mbsyncrc` exists, indexes with `notmuch`, and sends a desktop notification on new unread mail.
+
+```fish
+dots-mail init        # create ~/.config/dots-local/mail/ templates and ~/Maildir
+dots-mail sync        # sync IMAP -> ~/Maildir and index with notmuch
+dots-mail status      # bridge state + unread counts per account
+aerc                  # open terminal mail client
+```
 
 ## Containers and VMs
 

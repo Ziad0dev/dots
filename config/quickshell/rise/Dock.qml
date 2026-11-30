@@ -587,7 +587,18 @@ PanelWindow {
         radius: 14
         color: Qt.rgba(dock.root.paper.r, dock.root.paper.g, dock.root.paper.b, dock.root.glassMode ? 0.72 : 0.94)
         border.width: 1
-        border.color: Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, 0.14)
+        border.color: Qt.rgba(dock.root.seal.r, dock.root.seal.g, dock.root.seal.b, 0.32)
+
+        // AMOLED liquid-glass top specular sheen (theme-aware)
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, parent.radius - 1)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(dock.root.ink.r, dock.root.ink.g, dock.root.ink.b, dock.root.paperIsDark ? 0.11 : 0.06) }
+                GradientStop { position: 0.30; color: "transparent" }
+            }
+        }
 
         HoverHandler {
             onHoveredChanged: {

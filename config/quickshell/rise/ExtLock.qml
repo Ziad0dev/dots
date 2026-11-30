@@ -30,8 +30,20 @@ ShellRoot {
     readonly property bool settingsReady: Services.LockScreen.ready && Services.DesktopTheme.ready
 
     function maybeEngage() {
-        if (settingsReady)
+        if (!settingsReady)
+            return;
+        if (!engaged) {
             engage();
+            return;
+        }
+        // If the 450ms safety timer fired before settings finished loading,
+        // swap to the chosen theme once it arrives.
+        const wanted = Services.DesktopTheme.lockTheme || Services.LockScreen.pick();
+        if (wanted && wanted !== themeId) {
+            themeId = wanted;
+            Services.LockScreen.remember(themeId);
+            lockCtx.configure(Services.LockScreen.theme(themeId));
+        }
     }
 
     function engage() {
