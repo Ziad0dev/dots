@@ -406,6 +406,23 @@ Item {
         shuffleAnim.restart();
     }
 
+    // Shift+Enter: the card in front for the focused workspace only (a
+    // local file; a Wallhaven result is set normally first). Pressed on the
+    // workspace's own wallpaper, it goes back to the global one.
+    function pickForWorkspace() {
+        const e = currentEntry;
+        if (!e)
+            return;
+        const path = !e.item ? e.path : (isSaved(e) ? Wallhaven.savePathFor(e.item) : "");
+        if (!path)
+            return;
+        const ws = WallpaperEngine.focusedWorkspace();
+        if (WallpaperEngine.workspaceWalls[ws] === WallpaperEngine.resolve(path))
+            WallpaperEngine.unassign(ws);
+        else
+            WallpaperEngine.assign(ws, path);
+    }
+
     // ── Acting on the card in front ──────────────────────────────────────
     // Sets it and stays open, so browsing can go on. A Wallhaven result is
     // downloaded first (once; a saved one is set from disk).
@@ -736,6 +753,8 @@ Item {
                 window.step(-window.side);
             } else if (k === Qt.Key_PageDown) {
                 window.step(window.side);
+            } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier)) {
+                window.pickForWorkspace();
             } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
                 window.pickCurrent();
             } else if (k === Qt.Key_Space) {
@@ -1410,7 +1429,7 @@ Item {
         StyledText {
             id: hints
             anchors.centerIn: parent
-            text: "←→ or wheel browse  ·  Enter set  ·  F favourite  ·  S sort  ·  D folder  ·  R random  ·  Space peek  ·  Tab source  ·  Esc close"
+            text: "←→ or wheel browse  ·  Enter set  ·  Shift+Enter this workspace  ·  F favourite  ·  S sort  ·  D folder  ·  R random  ·  Space peek  ·  Tab source  ·  Esc close"
             font.pixelSize: 12 * window.u
             color: Colors.withAlpha(tint.ink, 0.78)
         }

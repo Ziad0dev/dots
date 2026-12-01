@@ -13,20 +13,34 @@ import os
 import re
 import sys
 
+# Where a command can start: a line start, after ; & | ( ` or $(, or after a
+# wrapper that runs its arguments (env, exec, xargs, nohup, nice, ionice,
+# time, command, timeout N, bash/sh/fish -c '…'). Matching only after ; & |
+# let "cd x\nsudo …", "$(sudo …)" and "bash -c 'sudo …'" through.
+START = (
+    r"(?:^|[\n;&|(`]|\$\()\s*"
+    r"(?:(?:env(?:\s+\w+=\S*)*|exec|xargs(?:\s+-\S+)*|nohup|nice(?:\s+-n\s*-?\d+)?|ionice(?:\s+-\S+)*"
+    r"|time|command|timeout\s+\S+|(?:ba|z|fi)?sh\s+-c)\s+['\"]?\s*)*"
+)
+SWITCH = r"(?:nh\s+(?:os|darwin|home)\s+switch|nixos-rebuild\s+switch|darwin-rebuild\s+switch|home-manager\s+switch)\b"
+POWER = r"(?:systemctl\s+(?:reboot|poweroff|halt|kexec)|reboot|poweroff|shutdown|halt)\b"
+
 DENY_CMD_PATTERNS = [
-    (re.compile(r"(?:^|[;&|]\s*)(?:sudo|doas)\b"), "Never run sudo/doas autonomously."),
-    (
-        re.compile(r"(?:^|[;&|]\s*)(?:nh\s+(?:os|darwin|home)\s+switch|nixos-rebuild\s+switch)\b"),
-        "Never run system/home switches autonomously; ask the user to run them.",
-    ),
-    (
-        re.compile(r"(?:^|[;&|]\s*)(?:systemctl\s+(?:reboot|poweroff|halt)|reboot|poweroff|shutdown)\b"),
-        "Never reboot or shut down the host autonomously.",
-    ),
+    (re.compile(START + r"(?:sudo|doas|run0|pkexec)\b", re.M), "Never run sudo/doas autonomously."),
+    (re.compile(START + SWITCH, re.M), "Never run system/home switches autonomously; ask the user to run them."),
+    (re.compile(START + POWER, re.M), "Never reboot or shut down the host autonomously."),
     (
         re.compile(r"\brm\s+-[^\s]*r[^\s]*f[^\s]*\s+/(?:\s|$)|\brm\s+-[^\s]*f[^\s]*r[^\s]*\s+/(?:\s|$)"),
         "Refusing destructive root deletion.",
     ),
+]
+
+# The same words anywhere else (a quoted script, a variable, an alias): not
+# provably a command, so ask rather than deny or allow.
+SUSPECT_CMD_PATTERNS = [
+    (re.compile(r"(?<![\w./-])(?:sudo|doas|run0|pkexec)(?![\w-])"), "Mentions sudo/doas; confirm it isn't run."),
+    (re.compile(SWITCH), "Mentions a system/home switch; confirm it isn't run."),
+    (re.compile(r"(?<![\w./-])(?:reboot|poweroff|shutdown)(?![\w-])"), "Mentions reboot/shutdown; confirm it isn't run."),
 ]
 
 ASK_CMD_PATTERNS = [
@@ -67,7 +81,7 @@ def main() -> None:
             if pat.search(cmd):
                 emit("deny", reason)
                 return
-        for pat, reason in ASK_CMD_PATTERNS:
+        for pat, reason in ASK_CMD_PATTERNS + SUSPECT_CMD_PATTERNS:
             if pat.search(cmd):
                 emit("force_ask", reason)
                 return

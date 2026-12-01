@@ -853,8 +853,16 @@ class Handler(BaseHTTPRequestHandler):
         return bool(CFG.get("https", True)) or self.headers.get("X-Forwarded-Proto", "").lower() == "https"
 
     def client_ip(self):
-        fwd = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        return fwd or self.client_address[0]
+        # The page listens on 127.0.0.1 behind `tailscale serve`, which appends
+        # the real client to X-Forwarded-For: only that last hop, and only on a
+        # connection from the proxy, is trusted. The first entry is whatever
+        # the client sent, so a lockout keyed on it was a fresh IP per guess.
+        peer = self.client_address[0]
+        if peer in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            hops = [h.strip() for h in self.headers.get("X-Forwarded-For", "").split(",") if h.strip()]
+            if hops:
+                return hops[-1]
+        return peer
 
     def admin_session_valid(self):
         return admin_auth_enabled() and verify_admin_token(self.cookie("admin_session"))

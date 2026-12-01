@@ -70,6 +70,8 @@
 
   dots.recording.monitor = "DP-1";
   dots.sddm.theme = "demon";
+  # a click per key press (modules/keysounds.nix); joins the group at next login
+  dots.keysounds.enable = true;
   networking.hostName = hostname;
   networking.networkmanager.enable = true;
   dots.lanInterface = "enp5s0";
@@ -163,8 +165,10 @@
   security.polkit.enable = true;
 
   security.polkit.extraConfig = ''
+    // a fixed action list and the one user; not subject.active, which is
+    // false outside a login session (SSH, a user service), as AGENTS.md says
     polkit.addRule(function(action, subject) {
-      if (subject.local && subject.active && subject.isInGroup("wheel") &&
+      if (subject.user == "${username}" &&
           (action.id == "org.freedesktop.udisks2.filesystem-mount" ||
            action.id == "org.freedesktop.udisks2.filesystem-unmount-others" ||
            action.id == "org.freedesktop.udisks2.eject-media" ||
@@ -369,33 +373,55 @@
   programs.git.enable = true;
   programs.dconf.enable = true;
   home-manager.users.${username} =
-    { lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       home.activation.createUserDataDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         $DRY_RUN_CMD mkdir -p "$HOME/Games" "$HOME/Pictures/wallpapers"
       '';
 
-      # keygrips pam-gnupg unlocks at login (modules/secrets.nix): the key behind
-      # ~/.password-store, signing + encryption subkey (gpg -K --with-keygrip)
-      xdg.configFile."pam-gnupg".text = ''
-        7BFB01517BE646B32D48809CF89185090C0758FF
-        48756139F39069A57E5F22BA9B1B35A89B46B7B9
-      '';
-
-      services.udiskie.settings.device_config = [
-        {
-          id_uuid = "6087-5FAB";
-          ignore = true;
-        }
-        {
-          id_uuid = "2A0B-58D1";
-          ignore = true;
-        }
-        {
-          id_uuid = "323cb5ac-cf65-4c5a-8276-f7eebe12cda9";
-          ignore = true;
-        }
-      ];
+      # Kept out of this public repo (AGENTS.md), in ~/.config/dots-local/:
+      #   pam-gnupg       keygrips pam-gnupg unlocks at login (modules/secrets.nix):
+      #                   the key behind ~/.password-store; derived from its
+      #                   .gpg-id on activation when the file is missing
+      #   udiskie-ignore  filesystem UUIDs udiskie leaves alone, one per line
+      xdg.configFile."pam-gnupg".source =
+        config.lib.file.mkOutOfStoreSymlink "${config.xdg.configHome}/dots-local/pam-gnupg";
+      xdg.configFile."udiskie/config.yml".source = lib.mkForce (
+        config.lib.file.mkOutOfStoreSymlink "${config.xdg.stateHome}/dots/udiskie.yml"
+      );
+      home.activation.dotsLocalPrivate = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+        let
+          base = builtins.toJSON {
+            program_options = {
+              inherit (config.services.udiskie) automount notify tray;
+            };
+          };
+        in
+        ''
+          if [[ ! -v DRY_RUN ]]; then
+            local_dir=${lib.escapeShellArg "${config.xdg.configHome}/dots-local"}
+            state_dir=${lib.escapeShellArg "${config.xdg.stateHome}/dots"}
+            mkdir -p "$local_dir" "$state_dir"
+            if [ ! -s "$local_dir/pam-gnupg" ] && [ -s "$HOME/.password-store/.gpg-id" ]; then
+              id=$(head -n1 "$HOME/.password-store/.gpg-id")
+              (umask 077; ${pkgs.gnupg}/bin/gpg --batch --with-colons --with-keygrip -K -- "$id" 2>/dev/null \
+                | ${pkgs.gawk}/bin/awk -F: '$1 == "grp" { print $10 }' >"$local_dir/pam-gnupg.tmp") || true
+              if [ -s "$local_dir/pam-gnupg.tmp" ]; then mv -f "$local_dir/pam-gnupg.tmp" "$local_dir/pam-gnupg"; else rm -f "$local_dir/pam-gnupg.tmp"; fi
+            fi
+            ign="$local_dir/udiskie-ignore"
+            [ -f "$ign" ] || ign=/dev/null
+            # JSON is YAML; only UUID-shaped lines are taken
+            ${lib.getExe pkgs.jq} -n --argjson base ${lib.escapeShellArg base} --rawfile ign "$ign" \
+              '$base + { device_config: ($ign | split("\n") | map(select(test("^[0-9A-Fa-f-]{4,36}$")) | { id_uuid: ., ignore: true })) }' \
+              >"$state_dir/udiskie.yml.tmp" && mv -f "$state_dir/udiskie.yml.tmp" "$state_dir/udiskie.yml"
+          fi
+        ''
+      );
     };
 
   system.stateVersion = "24.05";

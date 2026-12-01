@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   options,
@@ -23,7 +24,7 @@ in
   programs.nixcord = {
     enable = true;
 
-    # no theme, just hide the upsell: Nitro, Shop, Quests and the gift button
+    # hide the upsell: Nitro, Shop, Quests and the gift button (palette lives in dots.css)
     quickCss = ''
       li:has(a[href="/store"]),
       li:has(a[href="/shop"]),
@@ -57,6 +58,10 @@ in
     };
 
     config = {
+      # the current dots theme (themectl renders it). Linked below rather than
+      # through nixcord's `themes`, which copies a snapshot at activation;
+      # themectl touches the link so Vencord reloads it on a theme switch.
+      enabledThemes = [ "dots.css" ];
       frameless = true;
       transparent = false;
       useQuickCss = true;
@@ -92,4 +97,7 @@ in
       };
     };
   };
+
+  xdg.configFile."Vencord/themes/dots.css".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.xdg.stateHome}/dots/theme/vencord.css";
 }

@@ -1,0 +1,60 @@
+/* The current dots colour theme (themectl renders this; enabled as the
+   dots-theme snippet in every vault by home/obsidian.nix). */
+.theme-dark,
+.theme-light {
+  --background-primary: ${background};
+  --background-primary-alt: ${surface};
+  --background-secondary: ${surface};
+  --background-secondary-alt: ${color0};
+  --background-modifier-border: rgba(${foreground_rgb_csv}, 0.1);
+  --background-modifier-hover: rgba(${foreground_rgb_csv}, 0.06);
+  --background-modifier-active-hover: rgba(${accent_rgb_csv}, 0.15);
+  --background-modifier-form-field: ${surface};
+  --titlebar-background: ${background};
+  --titlebar-background-focused: ${surface};
+  --text-normal: ${foreground};
+  --text-muted: ${muted};
+  --text-faint: ${dim};
+  --text-accent: ${accent};
+  --text-accent-hover: ${accent_dim};
+  --text-on-accent: ${background};
+  --text-selection: rgba(${accent_rgb_csv}, 0.3);
+  --text-highlight-bg: rgba(${yellow_rgb_csv}, 0.3);
+  --interactive-accent: ${accent};
+  --interactive-accent-hover: ${accent_dim};
+  --interactive-normal: ${surface};
+  --interactive-hover: ${color0};
+  --color-accent: ${accent};
+  --color-red: ${red};
+  --color-green: ${green};
+  --color-yellow: ${yellow};
+  --color-blue: ${blue};
+  --color-purple: ${magenta};
+  --color-cyan: ${cyan};
+  --color-pink: ${pink};
+  --h1-color: ${accent};
+  --h2-color: ${blue};
+  --h3-color: ${magenta};
+  --h4-color: ${cyan};
+  --h5-color: ${green};
+  --h6-color: ${yellow};
+  --link-color: ${accent};
+  --link-external-color: ${cyan};
+  --code-background: ${surface};
+  --code-normal: ${foreground};
+  --code-comment: ${dim};
+  --code-keyword: ${magenta};
+  --code-string: ${green};
+  --code-function: ${blue};
+  --code-value: ${yellow};
+  --code-operator: ${cyan};
+  --code-tag: ${red};
+  --caret-color: ${cursor};
+  --tag-color: ${accent};
+  --tag-background: rgba(${accent_rgb_csv}, 0.12);
+  --checkbox-color: ${accent};
+  --blockquote-border-color: ${accent};
+  --graph-node: ${muted};
+  --graph-node-focused: ${accent};
+  --graph-line: ${color8};
+}

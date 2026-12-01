@@ -37,6 +37,7 @@ in
     ../cleanup.nix
     ../cloud-backup.nix
     ../email.nix
+    ../music-prod.nix
     ../soulseek.nix
     ../reversing.nix
     ../upstream-watch.nix

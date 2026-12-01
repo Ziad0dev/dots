@@ -17,6 +17,7 @@ import qs.ext.modules.avatar as ExtModulesAvatar
 import qs.ext.modules.cava as ExtModulesCava
 import qs.ext.modules.desktoptheme as ExtModulesDesktoptheme
 import qs.ext.modules.desktopwidgets as ExtModulesDesktopwidgets
+import qs.ext.modules.depth as ExtModulesDepth
 import qs.ext.modules.expose as ExtModulesExpose
 import qs.ext.modules.keybinds as ExtModulesKeybinds
 import qs.ext.modules.lock as ExtModulesLock
@@ -102,6 +103,8 @@ Scope {
     // wallpaper command is set in the picker's settings).
     LazyLoader { active: true; source: Qt.resolvedUrl("ext/modules/wallpaper/WallpaperLayer.qml") }
     LazyLoader { active: true; source: Qt.resolvedUrl("ext/modules/desktopwidgets/DesktopWidgetsLayer.qml") }
+    // depth wallpapers: the subject over the desktop widgets (off until switched on)
+    ExtModulesDepth.DepthLayer { theme: ext.theme }
     LazyLoader { active: Services.WorkspaceDiscService.enabled; source: Qt.resolvedUrl("ext/modules/workspacedisc/WorkspaceDiscWindow.qml") }
     LazyLoader { id: cavaWidget; active: true; source: Qt.resolvedUrl("ext/modules/cava/CavaWidget.qml") }
 
@@ -375,6 +378,18 @@ Scope {
         // play `video` once, then show `still` (themectl, on a theme switch)
         function intro(video: string, still: string): bool { return Services.WallpaperEngine.intro(video, still); }
         function current(): string { return Services.WallpaperEngine.current; }
+        // per-workspace wallpapers: "" = the focused workspace / what it shows now
+        function assign(workspace: string, path: string): bool { return Services.WallpaperEngine.assign(workspace, path); }
+        function unassign(workspace: string): bool { return Services.WallpaperEngine.unassign(workspace); }
+        function assignments(): string { return JSON.stringify(Services.WallpaperEngine.workspaceWalls); }
+    }
+
+    IpcHandler {
+        target: "depth"
+        function toggle(): bool { Services.Depth.setEnabled(!Services.Depth.enabled); return Services.Depth.enabled; }
+        function on(): void { Services.Depth.setEnabled(true); }
+        function off(): void { Services.Depth.setEnabled(false); }
+        function status(): bool { return Services.Depth.enabled; }
     }
 
     IpcHandler {

@@ -42,7 +42,7 @@ PanelWindow {
     readonly property string mode: recActive ? "record" : voxActive ? "vox" : mediaActive ? "media" : ""
     property bool expanded: false
 
-    readonly property bool shown: root.styleDynamicIsland && hasContent && !fullscreen && !root.anyPopupVisible
+    readonly property bool shown: root.styleDynamicIsland && hasContent && !fullscreen && !root.anyPopupVisible && root.barStyle !== "island"
     property real reveal: shown ? 1 : 0
     Behavior on reveal { Anim { kind: shown ? "spatial" : "exit" } }
     visible: reveal > 0.01

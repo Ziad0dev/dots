@@ -17,6 +17,8 @@ let
         findutils
         gawk # kvantum_compat merges the Kvantum config
         gettext
+        gnutar # export/import theme bundles
+        gzip
         gnugrep
         gnused
         jq

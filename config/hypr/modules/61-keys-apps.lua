@@ -39,9 +39,16 @@ hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("qs -c rise ipc call clipboard to
 hl.bind(mod .. " + ALT + A", hl.dsp.exec_cmd("dots-look anim pick"))
 hl.bind(mod .. " + ALT + S", hl.dsp.exec_cmd("dots-look shader pick"))
 hl.bind(mod .. " + ALT + B", hl.dsp.exec_cmd("dots-look blur toggle"))
+-- bar style: rise (the full bar) → island → rail (Theme.barStyle)
+hl.bind(mod .. " + CTRL + ALT + B", hl.dsp.exec_cmd("qs -c rise ipc call bar cycle"))
 hl.bind(mod .. " + ALT + V", hl.dsp.exec_cmd("dots-look glass toggle"))
+-- depth wallpaper: the wallpaper's subject over the desktop clock and widgets
+hl.bind(mod .. " + CTRL + ALT + D", hl.dsp.exec_cmd("qs -c rise ipc call depth toggle"))
 -- game mode: no animations, blur, shadows, gaps or notifications
 hl.bind(mod .. " + CTRL + G", hl.dsp.exec_cmd("dots-look game toggle"))
+-- Game Bar: capture, resources, tasks, media and sound over a running game;
+-- never takes the keyboard (panels/GameBar.qml)
+hl.bind(mod .. " + CTRL + SHIFT + G", hl.dsp.exec_cmd("qs -c rise ipc call gamebar toggle"))
 -- everything in one searchable menu (Omarchy's SUPER + ALT + Space)
 hl.bind(mod .. " + ALT + SPACE", hl.dsp.exec_cmd("dots-menu"))
 -- pick a colour anywhere on screen; its hex goes to the clipboard

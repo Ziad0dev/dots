@@ -255,6 +255,30 @@ let
 
   screentime = pyScript "dots-screentime" pkgs.python3 [ pkgs.procps ];
 
+  # depth wallpapers: rembg's isnet-general-use model, pinned here so rembg
+  # never downloads it (it checks the file's md5 and finds it in U2NET_HOME)
+  depthModels = pkgs.linkFarm "dots-depth-models" [
+    {
+      name = "isnet-general-use.onnx";
+      path = pkgs.fetchurl {
+        url = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx";
+        hash = "sha256-YJIOmcRUZPK6V77irQjJGaUrv4UnOelpR/u0NYwNlko=";
+      };
+    }
+  ];
+  depth = pkgs.writeShellApplication {
+    name = "dots-depth";
+    text = ''
+      export U2NET_HOME=${depthModels}
+      exec ${
+        pkgs.python3.withPackages (ps: [
+          ps.rembg
+          ps.pillow
+        ])
+      }/bin/python3 -I ${../scripts/dots-depth.py} "$@"
+    '';
+  };
+
   say =
     pyScript "dots-say"
       (pkgs.python3.withPackages (ps: [
@@ -300,6 +324,7 @@ in
       wallpapers
       diskio
       screentime
+      depth
       pkgs.songrec
     ]
     ++ lib.optional config.dots.tts.enable say;

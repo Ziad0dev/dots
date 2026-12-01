@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/services/WallpaperEngine.qml), GPL-3.0-or-later.
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 import qs.ext.settings
 
@@ -215,6 +216,67 @@ Singleton {
                 if (!ok)
                     console.warn("wallpaper command:", root.commandError);
                 root.commandFinished(ok, root.commandError);
+            }
+        }
+    }
+
+    // ── Per-workspace wallpapers (after Ryoku's Ryogami) ──
+    // A workspace can keep a wallpaper of its own; each screen's layer draws
+    // its active workspace's one, else `current`. Display only: the recorded
+    // wallpaper, the auto theme and the lock screens follow `current`. Keyed
+    // by workspace name, which Hyprland keeps across restarts (its ids for
+    // named workspaces don't). Kept in ~/.local/state/dots/workspace-wallpapers.json.
+    property var workspaceWalls: ({})
+    readonly property string workspaceWallsPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/dots/workspace-wallpapers.json"
+
+    function wallFor(workspace) {
+        const n = String(workspace ?? "");
+        return (n && workspaceWalls[n]) ? workspaceWalls[n] : current;
+    }
+    function focusedWorkspace() {
+        return Hyprland.focusedWorkspace?.name ?? "";
+    }
+    // `path` "" pins what the workspace shows now
+    function assign(workspace, path) {
+        const n = String(workspace ?? "") || focusedWorkspace();
+        const p = path ? resolve(path) : wallFor(n);
+        if (!n || !p)
+            return false;
+        const next = Object.assign({}, workspaceWalls);
+        next[n] = p;
+        workspaceWalls = next;
+        saveWorkspaceWalls();
+        return true;
+    }
+    function unassign(workspace) {
+        const n = String(workspace ?? "") || focusedWorkspace();
+        if (!n || !(n in workspaceWalls))
+            return false;
+        const next = Object.assign({}, workspaceWalls);
+        delete next[n];
+        workspaceWalls = next;
+        saveWorkspaceWalls();
+        return true;
+    }
+    function saveWorkspaceWalls() {
+        workspaceWallsFile.setText(JSON.stringify(workspaceWalls, null, 1) + "\n");
+    }
+
+    FileView {
+        id: workspaceWallsFile
+        path: root.workspaceWallsPath
+        printErrors: false
+        atomicWrites: true
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                const clean = {};
+                for (const k in d)
+                    if (typeof d[k] === "string" && d[k].startsWith("/"))
+                        clean[k] = d[k];
+                root.workspaceWalls = clean;
+            } catch (e) {
+                root.workspaceWalls = {};
             }
         }
     }

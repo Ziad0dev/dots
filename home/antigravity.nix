@@ -103,7 +103,8 @@ in
           --argjson deny ${lib.escapeShellArg (builtins.toJSON cfg.denyPermissions)} \
           '
             .editorMode //= $editorMode
-            | .vimInsertFirst //= $vimInsertFirst
+            # has(), not //=: //= treats false as missing and undid a false
+            | (if has("vimInsertFirst") then . else .vimInsertFirst = $vimInsertFirst end)
             | .colorScheme //= $colorScheme
             | (if .toolPermission == "auto" then .toolPermission = $toolPermission else . end)
             | .toolPermission //= $toolPermission

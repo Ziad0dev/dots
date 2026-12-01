@@ -219,7 +219,7 @@ ThemeAiUsage {
     // false when Caelestia.Blobs can't load (no QML_IMPORT_PATH): the bar then
     // keeps the classic island look instead of failing to start
     property bool frameAvailable: true
-    readonly property bool frameOn: styleFrame && frameAvailable
+    readonly property bool frameOn: styleFrame && frameAvailable && barStyle === "rise"
     property bool styleFrameEdge: true      // accent rim along the frame's inner edge
     property bool styleAutoHide: false      // bar collapses to the frame edge until hovered
     property bool styleDeskClock: true      // large clock on the wallpaper (DeskClock.qml)
@@ -1516,6 +1516,35 @@ ThemeAiUsage {
     property bool motionDigits: true
     signal barPulse(string kind)
 
+    // ── bar style (after Ryoku's bar styles) ──
+    // "rise": this bar (BarSlot), "island": one pill at the top centre carrying
+    // the clock (IslandBar.qml), "rail": a monochrome rail down the left edge
+    // (RailBar.qml). The Rise bar stays loaded but hidden under the others:
+    // its layout controllers are what the shell waits on to be ready. Kept in
+    // ~/.local/state/dots/shell/bar-style. `qs -c rise ipc call bar style <name>`
+    readonly property var barStyles: ["rise", "island", "rail"]
+    property string barStyle: "rise"
+    function setBarStyle(s) {
+        if (barStyles.indexOf(s) < 0) return false
+        barStyle = s
+        barStyleFile.setText(s + "\n")
+        return true
+    }
+    function cycleBarStyle() {
+        setBarStyle(barStyles[(barStyles.indexOf(barStyle) + 1) % barStyles.length])
+        return barStyle
+    }
+    FileView {
+        id: barStyleFile
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/dots/shell/bar-style"
+        printErrors: false
+        atomicWrites: true
+        onLoaded: {
+            var v = text().trim()
+            if (theme.barStyles.indexOf(v) >= 0) theme.barStyle = v
+        }
+    }
+
     // ── bar screen position (persisted) ──
     property string barPosition: "top"   // "top" or "bottom"
     // the dock (Dock.qml): "autohide" (every workspace, up from the bottom
@@ -2151,6 +2180,10 @@ ThemeAiUsage {
 
     property bool processVisible: false
     onProcessVisibleChanged: { popupOpened("processVisible"); modalOpened("processVisible") }
+
+    // the Game Bar overlay (panels/GameBar.qml). Not a popup: opening a
+    // panel leaves it open, and it never takes the keyboard
+    property bool gameBarVisible: false
 
     function gotoWorkspace(id) {
         if (hyprUsesLua)

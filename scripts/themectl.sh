@@ -17,7 +17,7 @@ DERIVED_KEYS="dim muted surface accent_dim accent_container"
 
 # substituted verbatim (no _hex/_rgb variants)
 # glass_*: how see-through windows are; `dots-look glass` switches the set
-RAW_KEYS="border_colors scheme glass_window glass_view glass_bar glass_dialog glass_chrome glass_term glass_page glass_fill glass_raise glass_menu glass_menu_pct glass_hex"
+RAW_KEYS="border_colors scheme is_dark glass_window glass_view glass_bar glass_dialog glass_chrome glass_term glass_page glass_fill glass_raise glass_menu glass_menu_pct glass_hex"
 
 # dark or light, from the background's perceived brightness
 scheme_of() {
@@ -51,7 +51,7 @@ validate_name() {
     case "$name" in
         "" | "." | ".." | "_templates") return 1 ;;
     esac
-    [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+    [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
 }
 
 theme_dir() {
@@ -79,10 +79,18 @@ palette_file() {
 # Palettes are sourced into bash; refuse anything other than plain key="value"
 # assignments and verify every colour is a 6-digit hex value before sourcing.
 validate_palette() {
-    local pal="$1" name="$2" bad
-    if grep -qvE '^[[:space:]]*(#.*)?$|^[A-Za-z0-9_]+="[^"\\$`]*"[[:space:]]*(#.*)?$' "$pal"; then
-        die "theme '$name' has unsafe or malformed lines in $pal"
+    local pal="$1" name="$2" bad line k
+    if grep -qvE '^[[:space:]]*(#.*)?$|^[A-Za-z0-9_]+="#[0-9a-fA-F]{6}"[[:space:]]*(#.*)?$' "$pal"; then
+        die "theme '$name' has unsafe or malformed lines in $pal (only key=\"#rrggbb\" lines)"
     fi
+    # Only palette keys: the file is sourced under `set -a`, so any other name
+    # (LD_PRELOAD, PATH, BASH_ENV, PALETTE_KEYS…) would reach the programs run
+    # after it. Imported themes (themectl import) make this a real boundary.
+    while IFS= read -r line; do
+        [[ "$line" =~ ^([A-Za-z0-9_]+)= ]] || continue
+        k="${BASH_REMATCH[1]}"
+        [[ " ${PALETTE_KEYS//$'\n'/ } border " == *" $k "* ]] || die "theme '$name' sets '$k', which isn't a palette key ($pal)"
+    done <"$pal"
     # shellcheck source=/dev/null
     bad=$(
         . "$pal"
@@ -169,6 +177,8 @@ render_all() {
             done
             # shellcheck disable=SC2034
             scheme=$(scheme_of "$background")
+            # shellcheck disable=SC2034  # true/false, for formats that want a boolean (OBS)
+            if [ "$scheme" = dark ]; then is_dark=true; else is_dark=false; fi
             # shellcheck disable=SC2034
             if [ "$(head -n1 "${XDG_STATE_HOME:-$HOME/.local/state}/dots/hypr/glass" 2>/dev/null)" = on ]; then
                 glass_window=0.55 glass_view=0.15 glass_bar=0.3 glass_dialog=0.7 glass_chrome=55% glass_term=0.55 glass_page=40%
@@ -192,6 +202,213 @@ render_all() {
             grep -noE '\$\{[A-Za-z_][A-Za-z0-9_]*\}' "$out" | head -n5 >&2
         fi
     done
+}
+
+# A theme's window styling (after Ryoku's rices): an optional style.conf of
+# plain key=value lines, rendered to hypr-style.lua for 41-theme-style.lua.
+# That module loads before 46-look.lua, so glass and game mode still win. A
+# theme without one renders an empty file, so the last theme's styling
+# doesn't stick. Values are checked per type; a bad line is skipped with a
+# warning (import refuses it outright).
+STYLE_INT="gaps_in gaps_out gaps_workspaces border_size rounding shadow_range shadow_power blur_size blur_passes"
+STYLE_FLOAT="rounding_power active_opacity inactive_opacity dim_strength"
+STYLE_BOOL="shadow blur dim_inactive"
+STYLE_COLOR="shadow_color"
+
+style_check() {
+    local k="$1" v="$2"
+    if [[ " $STYLE_INT " == *" $k "* ]]; then
+        [[ "$v" =~ ^[0-9]{1,3}$ ]]
+    elif [[ " $STYLE_FLOAT " == *" $k "* ]]; then
+        [[ "$v" =~ ^[0-9]{1,2}(\.[0-9]{1,3})?$ ]]
+    elif [[ " $STYLE_BOOL " == *" $k "* ]]; then
+        [[ "$v" =~ ^(on|off)$ ]]
+    elif [[ " $STYLE_COLOR " == *" $k "* ]]; then
+        [[ "$v" =~ ^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$ ]]
+    else
+        return 2
+    fi
+}
+
+# style.conf -> "key value" lines; strict=1 dies on the first bad line
+style_read() {
+    local f="$1" strict="${2:-0}" line k v rc
+    [ -f "$f" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        # a comment is a whole line, or follows the value after a space
+        # (colours hold a #, so `key=#…` is a value, not a comment)
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+        rc=0
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_]+)[[:space:]]*=[[:space:]]*([^[:space:]]+)([[:space:]]+#.*)?[[:space:]]*$ ]]; then
+            k="${BASH_REMATCH[1]}" v="${BASH_REMATCH[2]}"
+            style_check "$k" "$v" || rc=$?
+        else
+            rc=1
+        fi
+        line="${line#"${line%%[![:space:]]*}"}"
+        if [ "$rc" -ne 0 ]; then
+            [ "$strict" = 1 ] && die "bad line in $f: $line"
+            printf 'themectl: warning: skipping %s in %s\n' "$line" "$f" >&2
+            continue
+        fi
+        printf '%s %s\n' "$k" "$v"
+    done <"$f"
+}
+
+render_style() {
+    local d out k v general="" deco="" shadow="" blur="" col
+    d=$(theme_dir "$1")
+    out="$STATE/hypr-style.lua"
+    mkdir -p "$STATE"
+    while read -r k v; do
+        case "$v" in on) v=true ;; off) v=false ;; esac
+        case "$k" in
+            gaps_in | gaps_out | gaps_workspaces | border_size) general="$general $k = $v," ;;
+            rounding | rounding_power | active_opacity | inactive_opacity | dim_inactive | dim_strength)
+                deco="$deco $k = $v," ;;
+            shadow) shadow="$shadow enabled = $v," ;;
+            shadow_range) shadow="$shadow range = $v," ;;
+            shadow_power) shadow="$shadow render_power = $v," ;;
+            shadow_color)
+                col="${v#\#}"
+                [ "${#col}" -eq 6 ] && col="${col}ff"
+                # Hyprland's rgba() is rrggbbaa
+                shadow="$shadow color = \"rgba($col)\","
+                ;;
+            blur) blur="$blur enabled = $v," ;;
+            blur_size) blur="$blur size = $v," ;;
+            blur_passes) blur="$blur passes = $v," ;;
+        esac
+    done < <(style_read "$d/style.conf")
+    [ -n "$shadow" ] && deco="$deco shadow = {$shadow },"
+    [ -n "$blur" ] && deco="$deco blur = {$blur },"
+    {
+        printf -- '-- rendered by themectl from %s/style.conf; edit that, not this\n' "$1"
+        if [ -n "$general$deco" ]; then
+            printf 'hl.config({ general = {%s }, decoration = {%s } })\n' "$general" "$deco"
+        fi
+    } >"$out.tmp" && mv -f "$out.tmp" "$out"
+}
+
+# Theme bundles: one theme directory as a .tar.gz, to share or keep. Only
+# these files travel, and import checks every one before anything lands.
+BUNDLE_FILES="colors.sh look.conf style.conf wallpaper.jpg wallpaper.jpeg wallpaper.png wallpaper.webp preview.png preview.jpg"
+
+cmd_export() {
+    local name="${1:-}" out="${2:-}" d f files=()
+    [ -n "$name" ] || die "usage: themectl export <name> [file.tar.gz]"
+    validate_name "$name" || die "export: invalid theme name: $name"
+    [ "$name" != auto ] || die "export: auto has no files of its own; save it first (themectl save <name>)"
+    d=$(theme_dir "$name")
+    [ -d "$d" ] || die "no such theme: $name"
+    for f in $BUNDLE_FILES; do [ -f "$d/$f" ] && files+=("$f"); done
+    [ "${#files[@]}" -gt 0 ] || die "export: theme '$name' has no bundleable files"
+    out="${out:-$PWD/$name.dots-theme.tar.gz}"
+    tar --force-local -C "$d" --owner=0 --group=0 --numeric-owner -czf "$out.tmp" -- "${files[@]}" || die "export: tar failed"
+    mv -f -- "$out.tmp" "$out"
+    printf '%s\n' "$out"
+}
+
+cmd_import() {
+    local file="${1:-}" name="${2:-}" m dest
+    [ -f "$file" ] || die "usage: themectl import <file.tar.gz> [name]"
+    if [ -z "$name" ]; then
+        name=$(basename -- "$file")
+        name="${name%%.dots-theme.tar.gz}"
+        name="${name%%.tar.gz}"
+    fi
+    validate_name "$name" || die "import: invalid theme name: $name"
+    [ "$name" != auto ] || die "import: 'auto' is reserved"
+    dest="$THEMES/$name"
+    [ -w "$THEMES" ] || die "$THEMES is read-only (dots.liveConfig off?)"
+    [ -e "$dest" ] && die "import: theme '$name' already exists; pass another name"
+    # list first: plain files with known names only, no paths, links or
+    # devices. Captured whole, not piped into `grep -q`: under pipefail an
+    # early grep exit makes tar's SIGPIPE the result and the check passes.
+    local names long
+    names=$(tar --force-local -tzf "$file") || die "import: not a readable .tar.gz"
+    long=$(tar --force-local -tvzf "$file") || die "import: not a readable .tar.gz"
+    while IFS= read -r m; do
+        [ -n "$m" ] || continue
+        [[ " $BUNDLE_FILES " == *" ${m#./} "* ]] || die "import: unexpected member '$m'"
+    done <<<"$names"
+    if grep -qv '^-' <<<"$long"; then die "import: bundle holds something other than plain files"; fi
+    awk '{s+=$3} END {exit !(s <= 67108864)}' <<<"$long" || die "import: bundle is over 64 MiB"
+    # global: the EXIT trap runs after this function's locals are gone
+    IMPORT_TMP=$(mktemp -d)
+    STAGE_TMP="$dest.tmp"
+    trap 'rm -rf -- "$IMPORT_TMP" "$STAGE_TMP"' EXIT
+    local tmp="$IMPORT_TMP"
+    tar --force-local -C "$tmp" --no-same-owner --no-same-permissions -xzf "$file" || die "import: extract failed"
+    # and again on disk, whatever the listing said
+    [ -z "$(find "$tmp" -mindepth 1 ! -type f -print -quit)" ] || die "import: bundle holds something other than plain files"
+    [ -f "$tmp/colors.sh" ] || die "import: bundle has no colors.sh"
+    [ "$(du -sm "$tmp" | cut -f1)" -le 64 ] || die "import: bundle is over 64 MiB"
+    validate_palette "$tmp/colors.sh" "$name"
+    style_read "$tmp/style.conf" 1 >/dev/null
+    if [ -f "$tmp/look.conf" ] &&
+        grep -qvE '^[[:space:]]*(#.*)?$|^[a-z]+=[A-Za-z0-9 ._+-]*$' "$tmp/look.conf"; then
+        die "import: look.conf has unexpected lines"
+    fi
+    find "$tmp" -mindepth 1 -maxdepth 1 -type f -exec chmod 0644 {} +
+    mkdir -p "$THEMES"
+    rm -rf -- "$STAGE_TMP"
+    cp -r -- "$tmp" "$STAGE_TMP" && mv -- "$STAGE_TMP" "$dest"
+    chmod 0755 -- "$dest"
+    printf 'imported %s (git add config/themes/%s to keep it)\n' "$name" "$name"
+}
+
+# The live desktop as a new theme: the current palette and look.conf, the
+# wallpaper on screen, and Hyprland's live gaps, borders, rounding, shadow
+# and blur as its style.conf.
+cmd_save() {
+    local name="${1:-}" cur src dest wp ext opt val
+    [ -n "$name" ] || die "usage: themectl save <name>"
+    validate_name "$name" || die "invalid theme name: $name"
+    [ "$name" != auto ] || die "save: 'auto' is reserved"
+    dest="$THEMES/$name"
+    [ -w "$THEMES" ] || die "$THEMES is read-only (dots.liveConfig off?)"
+    [ -e "$dest" ] && die "save: theme '$name' already exists"
+    cur=$(cmd_current)
+    src=$(palette_file "$cur") || die "save: current theme has no palette"
+    STAGE_TMP="$dest.tmp"
+    trap 'rm -rf -- "$STAGE_TMP"' EXIT
+    rm -rf -- "$STAGE_TMP"
+    mkdir -p -- "$STAGE_TMP"
+    cp -- "$src" "$STAGE_TMP/colors.sh"
+    [ -f "$(theme_dir "$cur")/look.conf" ] && cp -- "$(theme_dir "$cur")/look.conf" "$STAGE_TMP/"
+    if wp=$(dots-current-wallpaper 2>/dev/null) && [ -f "$wp" ]; then
+        ext="${wp##*.}"
+        ext="${ext,,}"
+        case "$ext" in jpg | jpeg | png | webp) cp -L -- "$wp" "$STAGE_TMP/wallpaper.$ext" ;; esac
+    fi
+    if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+        {
+            printf '# saved from the live desktop by themectl save\n'
+            for opt in general:gaps_in:gaps_in general:gaps_out:gaps_out general:border_size:border_size \
+                decoration:rounding:rounding decoration:rounding_power:rounding_power \
+                decoration:active_opacity:active_opacity decoration:inactive_opacity:inactive_opacity \
+                decoration:shadow:enabled:shadow decoration:shadow:range:shadow_range \
+                decoration:blur:enabled:blur decoration:blur:size:blur_size decoration:blur:passes:blur_passes; do
+                val=$(hyprctl -j getoption "${opt%:*}" 2>/dev/null |
+                    jq -r '
+                        if has("css") then (.css | split(" ")[0])
+                        elif has("custom") then (.custom | split(" ")[0])
+                        elif has("bool") then (if .bool then 1 else 0 end)
+                        elif has("int") then .int
+                        elif has("float") then .float
+                        else empty end' 2>/dev/null) || continue
+                [ -n "$val" ] || continue
+                case "${opt##*:}" in
+                    shadow | blur) if [ "$val" = 1 ]; then val=on; else val=off; fi ;;
+                    rounding_power | active_opacity | inactive_opacity) val=$(LC_NUMERIC=C printf '%.2f' "$val") ;;
+                esac
+                style_check "${opt##*:}" "$val" && printf '%s=%s\n' "${opt##*:}" "$val"
+            done
+        } >"$STAGE_TMP/style.conf"
+    fi
+    mv -- "$STAGE_TMP" "$dest"
+    printf 'saved %s (git add config/themes/%s to keep it)\n' "$name" "$name"
 }
 
 # ln -sfn into a path that is a real directory creates the link INSIDE it
@@ -291,6 +508,31 @@ kvantum_compat() {
     mkdir -p "$dir"
     relink "$full" "$dir/KvGlass#.kvconfig"
     relink "${base%.kvconfig}.svg" "$dir/KvGlass#.svg"
+}
+# KDE apps (Kdenlive, Dolphin, Okular) read their colours from kdeglobals,
+# not Kvantum or qt6ct. Replace only its colour groups with the rendered ones
+# and keep everything else in the file (file dialog settings and the like).
+# The file as it was before dots first touched it is kept beside it.
+kde_compat() {
+    local out="$STATE/kdeglobals" cfg tmp
+    [ -f "$out" ] || return 0
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+    [ -L "$cfg" ] && return 0 # managed elsewhere (a store link): leave it
+    mkdir -p -- "${cfg%/*}"
+    if [ -f "$cfg" ] && [ ! -e "$cfg.dots-backup" ]; then cp -p -- "$cfg" "$cfg.dots-backup"; fi
+    tmp=$(mktemp "${cfg}.XXXXXX")
+    if {
+        if [ -f "$cfg" ]; then
+            awk '/^\[/ { skip = ($0 ~ /^\[(Colors:[A-Za-z]+(\]\[[A-Za-z]+)?|WM)\]$/) } !skip' "$cfg" | cat -s
+        fi
+        printf '\n'
+        cat "$out"
+    } >"$tmp" && mv -f -- "$tmp" "$cfg"; then
+        :
+    else
+        rm -f -- "$tmp"
+        return 1
+    fi
 }
 gtk_compat() {
     local out d scheme
@@ -458,6 +700,14 @@ reload_apps() {
         fi
     fi
 
+    # Vencord and Obsidian watch their theme/snippet folders, not the files
+    # behind the links in them; bumping the link's own mtime reloads the CSS
+    local link
+    for link in "${XDG_CONFIG_HOME:-$HOME/.config}/Vencord/themes/dots.css" \
+        "$HOME"/Documents/*/.obsidian/snippets/dots-theme.css; do
+        if [ -L "$link" ]; then touch -h -- "$link" 2>/dev/null || true; fi
+    done
+
     # btop re-reads btop.conf and its theme file on SIGUSR2 (checked on 1.4.7)
     pkill -USR2 -x btop >/dev/null 2>&1 || true
 
@@ -523,11 +773,13 @@ theme_intro() {
 write_theme() {
     local name="$1"
     render_all "$name"
+    render_style "$name"
     mkdir -p "$STATE"
     printf '%s\n' "$name" >"$CURRENT"
     shell_compat "$name"
     sddm_compat "$name"
     kvantum_compat "$name"
+    kde_compat
     gtk_compat
     zen_compat
     vscode_compat
@@ -620,11 +872,24 @@ cmd_bg() {
             dots-set-wallpaper "${list[$idx]}"
             follow_wallpaper "${list[$idx]}"
             ;;
+        workspace)
+            # the focused workspace's own wallpaper (drawn by Rise only); no
+            # path pins what it shows now, `clear` gives it the global one back
+            command -v qs >/dev/null 2>&1 || die "bg workspace: needs the Rise shell (qs)"
+            case "${2:-}" in
+                clear) qs -c rise ipc call wallpaper unassign "" >/dev/null ;;
+                "") qs -c rise ipc call wallpaper assign "" "" >/dev/null ;;
+                *)
+                    [ -f "$2" ] || die "bg workspace: no such file: $2"
+                    qs -c rise ipc call wallpaper assign "" "$(realpath -- "$2")" >/dev/null
+                    ;;
+            esac
+            ;;
         "")
             dots-current-wallpaper
             ;;
         *)
-            die "usage: themectl bg [set <path>|next|prev]"
+            die "usage: themectl bg [set <path>|next|prev|workspace [<path>|clear]]"
             ;;
     esac
 }
@@ -641,7 +906,7 @@ lock_state() {
 }
 
 case "${1:-}" in
-    set | next | prev | reload | render | restyle) lock_state ;;
+    set | next | prev | reload | render | restyle | import | save) lock_state ;;
     bg) [ -z "${2:-}" ] || lock_state ;; # bare `bg` only prints the current one
 esac
 
@@ -656,5 +921,8 @@ case "${1:-}" in
     # re-render the current theme and reload apps, without the wallpaper step
     restyle) KEEP_WALLPAPER=1 write_theme "$(cmd_current)"; reload_apps ;;
     bg) shift; cmd_bg "$@" ;;
-    *) die "usage: themectl {set <name>|set auto [image]|current|list|next|prev|reload|render|bg [set <path>|next|prev]}" ;;
+    export) cmd_export "${2:-}" "${3:-}" ;;
+    import) cmd_import "${2:-}" "${3:-}" ;;
+    save) cmd_save "${2:-}" ;;
+    *) die "usage: themectl {set <name>|set auto [image]|current|list|next|prev|reload|render|bg [set <path>|next|prev|workspace [<path>|clear]]|export <name> [file]|import <file> [name]|save <name>}" ;;
 esac

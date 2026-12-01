@@ -226,6 +226,18 @@ Item {
     }
 
     IpcHandler {
+        target: "bar"
+        function style(name: string): bool { return router.canDispatch() && router.variantHost.activeItem.setBarStyle(name) }
+        function cycle(): string { return router.canDispatch() ? router.variantHost.activeItem.cycleBarStyle() : "" }
+        function current(): string { return router.canDispatch() ? router.variantHost.activeItem.barStyleName() : "" }
+    }
+
+    IpcHandler {
+        target: "gamebar"
+        function toggle(): void { router.invoke("toggleGameBar") }
+    }
+
+    IpcHandler {
         target: "island"
         function toggle(): void { router.invoke("toggleDynamicIsland") }
     }

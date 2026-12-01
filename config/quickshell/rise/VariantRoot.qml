@@ -37,6 +37,12 @@ Item {
 
     function toggleProcesses() { if (!theme.processVisible) theme.activateFocusedPopupScreen(); theme.processVisible = !theme.processVisible }
 
+    function setBarStyle(name) { return theme.setBarStyle(name) }
+    function cycleBarStyle() { return theme.cycleBarStyle() }
+    function barStyleName() { return theme.barStyle }
+
+    function toggleGameBar() { if (!theme.gameBarVisible) theme.activateFocusedPopupScreen(); theme.gameBarVisible = !theme.gameBarVisible }
+
     function toggleDynamicIsland() { theme.styleDynamicIsland = !theme.styleDynamicIsland }
 
     function openLookPicker(kind) {
@@ -183,6 +189,8 @@ Item {
 
         function schedule(reason_) {
             if (pending) return
+            // hidden on purpose under another bar style: nothing to recover
+            if (targetWindow.root && targetWindow.root.barStyle !== "rise") return
 
             pending = true
             attempt = 0
@@ -214,7 +222,11 @@ Item {
                 recovery.attempt++
                 console.warn("[BarWindowRecovery] recreating bar window (attempt "
                              + recovery.attempt + "/3)")
-                recovery.targetWindow.visible = true
+                // re-show through the binding, not a plain true: that would
+                // replace BarSlot's `visible: barStyle === "rise"` for good,
+                // and a later switch to the island or rail left it on screen
+                const w = recovery.targetWindow
+                w.visible = Qt.binding(() => !w.root || w.root.barStyle === "rise")
                 verifyTimer.restart()
             }
         }
@@ -302,6 +314,28 @@ Item {
             DeskVisualiser {
                 required property var modelData
 
+                root: theme
+                screen: modelData
+            }
+        }
+    }
+
+    // the other bar styles (Theme.barStyle); nothing of them exists otherwise
+    Variants {
+        model: theme.barStyle === "island" ? root.barScreens : []
+        delegate: Component {
+            IslandBar {
+                required property var modelData
+                root: theme
+                screen: modelData
+            }
+        }
+    }
+    Variants {
+        model: theme.barStyle === "rail" ? root.barScreens : []
+        delegate: Component {
+            RailBar {
+                required property var modelData
                 root: theme
                 screen: modelData
             }
@@ -402,6 +436,7 @@ Item {
     PanelLife { id: aiDrawerLife; open: theme.aiDrawerVisible }
     PanelLife { id: lookPickerLife; open: theme.lookPickerVisible }
     PanelLife { id: processLife; open: theme.processVisible }
+    PanelLife { id: gameBarLife; open: theme.gameBarVisible }
     LazyLoader { active: dashLife.alive; DashboardPanel { root: theme } }
     LazyLoader { active: drawerLife.alive; StyleDrawer { root: theme } }
     LazyLoader { active: utilLife.alive; UtilitiesPanel { root: theme } }
@@ -411,6 +446,7 @@ Item {
     LazyLoader { active: aiDrawerLife.alive; AiDrawerPanel { root: theme } }
     LazyLoader { active: lookPickerLife.alive; LookPickerPanel { root: theme } }
     LazyLoader { active: processLife.alive; ProcessPanel { root: theme } }
+    LazyLoader { active: gameBarLife.alive; GameBar { root: theme } }
     NetworkPanel { root: theme }
     BluetoothPanel { root: theme }
     BatteryPanel { root: theme }

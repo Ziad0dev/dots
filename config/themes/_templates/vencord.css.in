@@ -1,0 +1,89 @@
+/**
+ * @name Dots
+ * @author dots
+ * @description The current dots colour theme (themectl renders this file).
+ * @version 1.0.0
+ */
+
+/* Discord's 2025 refresh names (base/surface/text-*) and the older ones,
+   both, so either client generation picks the palette up. */
+.theme-dark,
+.theme-light,
+.visual-refresh,
+:root {
+  --background-base-lowest: ${background};
+  --background-base-lower: ${background};
+  --background-base-low: ${surface};
+  --background-surface-high: ${surface};
+  --background-surface-higher: ${color0};
+  --background-surface-highest: ${color0};
+  --background-mod-subtle: rgba(${foreground_rgb_csv}, 0.05);
+  --background-mod-normal: rgba(${foreground_rgb_csv}, 0.08);
+  --background-mod-strong: rgba(${foreground_rgb_csv}, 0.12);
+  --chat-background-default: ${background};
+  --bg-overlay-chat: ${background};
+  --bg-base-primary: ${background};
+  --bg-base-secondary: ${surface};
+  --bg-base-tertiary: ${background};
+
+  --background-primary: ${background};
+  --background-secondary: ${surface};
+  --background-secondary-alt: ${surface};
+  --background-tertiary: ${background};
+  --background-floating: ${surface};
+  --background-accent: ${accent_container};
+  --background-modifier-hover: rgba(${foreground_rgb_csv}, 0.06);
+  --background-modifier-active: rgba(${foreground_rgb_csv}, 0.1);
+  --background-modifier-selected: rgba(${accent_rgb_csv}, 0.18);
+  --channeltextarea-background: ${surface};
+  --modal-background: ${surface};
+  --modal-footer-background: ${background};
+
+  --text-default: ${foreground};
+  --text-normal: ${foreground};
+  --text-strong: ${foreground};
+  --text-muted: ${muted};
+  --text-subtle: ${dim};
+  --text-link: ${accent};
+  --header-primary: ${foreground};
+  --header-secondary: ${muted};
+  --channels-default: ${muted};
+  --interactive-normal: ${muted};
+  --interactive-hover: ${foreground};
+  --interactive-active: ${foreground};
+  --interactive-muted: ${dim};
+  --interactive-text-default: ${muted};
+  --interactive-text-hover: ${foreground};
+  --interactive-text-active: ${foreground};
+  --icon-default: ${muted};
+  --icon-strong: ${foreground};
+
+  --brand-500: ${accent};
+  --brand-560: ${accent_dim};
+  --brand-experiment: ${accent};
+  --control-brand-foreground: ${accent};
+  --button-filled-brand-background: ${accent};
+  --button-filled-brand-background-hover: ${accent_dim};
+  --button-filled-brand-text: ${background};
+  --text-brand: ${accent};
+  --mention-foreground: ${accent};
+  --mention-background: rgba(${accent_rgb_csv}, 0.18);
+  --info-danger-foreground: ${red};
+  --text-danger: ${red};
+  --text-positive: ${green};
+  --text-warning: ${yellow};
+  --status-danger: ${red};
+  --status-positive: ${green};
+  --status-warning: ${yellow};
+  --scrollbar-thin-thumb: ${color8};
+  --scrollbar-auto-thumb: ${color8};
+  --scrollbar-auto-track: transparent;
+  --border-subtle: rgba(${foreground_rgb_csv}, 0.08);
+  --border-normal: rgba(${foreground_rgb_csv}, 0.12);
+  --border-strong: rgba(${foreground_rgb_csv}, 0.2);
+}
+
+::selection {
+  background: ${selection_background};
+  color: ${selection_foreground};
+}

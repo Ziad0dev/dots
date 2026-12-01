@@ -1,0 +1,68 @@
+/* The current dots colour theme, a variant of OBS's Yami (themectl renders
+   this; linked as ~/.config/obs-studio/themes/Dots.ovt). Pick it once in
+   Settings > Appearance > Theme: Yami, Style: Dots. */
+
+@OBSThemeMeta {
+    name: 'Dots';
+    id: 'dev.dots.Yami.Dots';
+    extends: 'com.obsproject.Yami';
+    author: 'dots';
+    dark: '${is_dark}';
+}
+
+@OBSThemeVars {
+    --grey1: ${color8};
+    --grey2: ${muted};
+    --grey3: ${dim};
+    --grey4: ${color0};
+    --grey5: ${surface};
+    --grey6: ${background};
+    --grey7: ${surface};
+    --grey8: ${color0};
+
+    --bg_window: ${surface};
+    --bg_base: ${background};
+    --bg_preview: ${background};
+
+    --primary: ${accent_container};
+    --primary_light: ${accent_dim};
+    --primary_dark: ${accent_container};
+
+    --text: ${foreground};
+    --text_light: ${muted};
+    --text_muted: ${dim};
+    --text_disabled: ${dim};
+
+    --border_color: ${color0};
+    --input_bg: ${color0};
+    --input_bg_hover: ${color8};
+    --input_bg_focus: ${background};
+
+    --list_item_bg_selected: ${accent_container};
+    --list_item_bg_hover: ${accent_dim};
+
+    --button_bg: ${color0};
+    --button_bg_hover: ${color8};
+    --button_bg_down: ${accent_container};
+    --button_border: ${color0};
+    --button_border_hover: ${accent};
+    --button_border_focus: ${accent};
+
+    --tab_bg: ${surface};
+    --tab_bg_hover: ${color0};
+    --tab_bg_down: ${accent_container};
+    --tab_border: ${color0};
+    --tab_border_hover: ${accent};
+    --tab_border_focus: ${accent};
+    --tab_border_selected: ${accent};
+
+    --scrollbar_handle: ${color8};
+    --scrollbar_bg: ${background};
+    --scrollbar_hover: ${muted};
+    --scrollbar_down: ${accent};
+
+    --highlight_color: ${accent};
+    --red1: ${red};
+    --green1: ${green};
+    --blue1: ${blue};
+}

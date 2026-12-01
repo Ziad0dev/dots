@@ -16,8 +16,8 @@ Item {
     property bool editable: false
 
     // every widget, also used by the Widgets tab"s gallery for its previews
-    readonly property var ids: ["clock", "music", "sysmon", "quote", "calendar", "progress", "timer", "lyrics", "weather", "glance", "network", "devices", "note", "todo", "toggles", "shortcuts"]
-    readonly property var components: ({ clock: clockC, music: musicC, sysmon: sysmonC, quote: quoteC, calendar: calendarC, progress: progressC, timer: timerC, lyrics: lyricsC, weather: weatherC, glance: glanceC, network: networkC, devices: devicesC, note: noteC, todo: todoC, toggles: togglesC, shortcuts: shortcutsC })
+    readonly property var ids: ["clock", "music", "sysmon", "quote", "calendar", "progress", "timer", "lyrics", "weather", "glance", "network", "devices", "note", "todo", "toggles", "shortcuts", "ornament"]
+    readonly property var components: ({ clock: clockC, music: musicC, sysmon: sysmonC, quote: quoteC, calendar: calendarC, progress: progressC, timer: timerC, lyrics: lyricsC, weather: weatherC, glance: glanceC, network: networkC, devices: devicesC, note: noteC, todo: todoC, toggles: togglesC, shortcuts: shortcutsC, ornament: ornamentC })
 
     width: Services.DesktopWidgets.screen?.width ?? 1920
     height: Services.DesktopWidgets.screen?.height ?? 1080
@@ -199,5 +199,10 @@ Item {
     Component {
         id: shortcutsC
         ShortcutsWidget { themeId: root.themeId }
+    }
+
+    Component {
+        id: ornamentC
+        OrnamentWidget { themeId: root.themeId; preview: true }
     }
 }

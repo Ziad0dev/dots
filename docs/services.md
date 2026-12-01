@@ -212,6 +212,21 @@ dots-mail status      # bridge state + unread counts per account
 aerc                  # open terminal mail client
 ```
 
+## Music production
+
+`modules/audio.nix` already provides the low-latency foundation (`rtkit`, `threadirqs`, `@audio` `rtprio 95` / `memlock` 4 GiB, `/dev/cpu_dma_latency`, and `pw-jack` via `pkgs.pipewire.jack`). `home/music-prod.nix` (`dots.musicProd.enable`) adds:
+
+- **Native Linux DAWs & plugins:** REAPER, Bitwig Studio, Vital, Surge XT, LSP Plugins, Dragonfly Reverb, and Cardinal, with `CLAP_PATH` / `LV2_PATH` / `VST3_PATH` / `VST_PATH` exported so DAWs discover them automatically.
+- **Tuned Windows DAW & VST bridge (`dots-daw`, `scripts/dots-daw.sh`):** `wineWow64Packages.stagingFull`, `winetricks`, `wineasio`, `yabridge`, and `yabridgectl`. Launches FL Studio prefixes with `WINEFSYNC=1`, `WINEESYNC=1`, DXVK (GPU-accelerated plugin GUIs), and `pw-jack` (`PIPEWIRE_LATENCY=128/48000`).
+
+```fish
+dots-daw init fl                        # create a tuned win64 prefix (vcrun2019, corefonts, dxvk, wineasio)
+dots-daw run fl ~/Downloads/flstudio.exe
+dots-daw launch fl                      # auto-locate and launch FL Studio (also in Fuzzel / app launchers)
+dots-daw vst-sync ~/.local/share/dots-daw/fl/drive_c/Program\ Files/Common\ Files/VST3
+dots-daw status
+```
+
 ## Containers and VMs
 
 - **Docker** runs rootless; `DOCKER_HOST` points at the user socket. Not started at boot.

@@ -37,17 +37,17 @@
 }:
 
 let
-  version = "1.3.1";
+  version = "1.4.0";
   # From the release's .sha256 files; the archive is also minisign-signed
   # (key in the archive's app/assets/linux-release.pub).
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-RkpzLKbJKNPyuLuUaHF2p1yisJwYYzPTTZTQUcy18OQ=";
+      hash = "sha256-HPUwIHEX3vmqaGeu9vhvVr/ngjf8Cuqm8PfgPhxl2Ew=";
     };
     aarch64-linux = {
       arch = "aarch64";
-      hash = "sha256-pEDIXqMb2ww8Oz3pcaBCQCzGmO+ifFTcVzyVU/0o8G8=";
+      hash = "sha256-dZLICiQe5362HyOH88ho3SZNtj69Vx110DG818CkT1Y=";
     };
   };
   src =
@@ -101,7 +101,12 @@ stdenv.mkDerivation {
   inherit version;
 
   src = fetchurl {
-    url = "https://github.com/superultrainc/superwhisper-linux-releases/releases/download/v${version}/superwhisper-omarchy-${src.arch}-${version}.tar.zst";
+    # Upstream moved release archives to tux.superwhisper.com in 1.4.0; keep
+    # GitHub Releases as a fallback mirror.
+    urls = [
+      "https://tux.superwhisper.com/${src.arch}/v${version}/superwhisper-omarchy-${src.arch}-${version}.tar.zst"
+      "https://github.com/superultrainc/superwhisper-linux-releases/releases/download/v${version}/superwhisper-omarchy-${src.arch}-${version}.tar.zst"
+    ];
     inherit (src) hash;
   };
 

@@ -19,15 +19,18 @@ fi
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
 # drive models, GPU models and CUDA architectures, memory sizes, CPU model
-# numbers, by-id device paths and USB serials, monitor modes and refresh rates
-PATTERN='\b(WD ?(Black|Blue|Red|Green)|FireCuda|BarraCuda|IronWolf|(Samsung ?)?[89][0-9]0 ?(EVO|PRO|Pro|Evo)|Intel ?[0-9]{3}p|SN[0-9]{3,4}X?)\b|\b(RTX|GTX) ?[0-9]{3,4}\b|\bRX ?[0-9]{4}\b|\bsm_[0-9]{2,3}\b|CUDA_ARCHITECTURES=[0-9]|\b[0-9]+ ?Gi?B (card|VRAM|of VRAM|RAM|of RAM)\b|\b(i[3579]-)?1[0-9]{4}(F|K|KF|KS|T)\b|\bRyzen [0-9] [0-9]{4}|/dev/disk/by-id/(nvme|ata|scsi|usb|wwn|mmc)-[A-Za-z0-9][A-Za-z0-9_.:-]{7,}|_[0-9A-F]{12,}-[0-9]{2}\b|\b[0-9]{3,4}x[0-9]{3,4}@[0-9]|\b[0-9]{3}(\.[0-9]+)? ?Hz\b'
+# numbers, by-id device paths and USB serials, monitor modes and refresh rates,
+# udiskie's per-drive UUIDs, and a line that is only a 40-hex string (a GPG
+# keygrip, as in pam-gnupg's list)
+PATTERN='\b(WD ?(Black|Blue|Red|Green)|FireCuda|BarraCuda|IronWolf|(Samsung ?)?[89][0-9]0 ?(EVO|PRO|Pro|Evo)|Intel ?[0-9]{3}p|SN[0-9]{3,4}X?)\b|\b(RTX|GTX) ?[0-9]{3,4}\b|\bRX ?[0-9]{4}\b|\bsm_[0-9]{2,3}\b|CUDA_ARCHITECTURES=[0-9]|\b[0-9]+ ?Gi?B (card|VRAM|of VRAM|RAM|of RAM)\b|\b(i[3579]-)?1[0-9]{4}(F|K|KF|KS|T)\b|\bRyzen [0-9] [0-9]{4}|/dev/disk/by-id/(nvme|ata|scsi|usb|wwn|mmc)-[A-Za-z0-9][A-Za-z0-9_.:-]{7,}|_[0-9A-F]{12,}-[0-9]{2}\b|\b[0-9]{3,4}x[0-9]{3,4}@[0-9]|\b[0-9]{3}(\.[0-9]+)? ?Hz\b|\bid_uuid *[=:] *"?[0-9A-Fa-f]{4}|^[[:space:]]*[0-9A-Fa-f]{40}[[:space:]]*$'
 
 case "$mode" in
 files)
-    # binary files, and this script (its pattern would match itself)
+    # binary files, this script (its pattern would match itself), and pinned
+    # upstream git revisions (a bare 40-hex line, like a keygrip)
     hits=""
     rc=0
-    raw=$(git ls-files -z | grep -zvE '\.(png|jpe?g|svgz?|ttf|otf|qsb|wav|gif|lock|zip)$|^scripts/privacy-check\.sh$' |
+    raw=$(git ls-files -z | grep -zvE '\.(png|jpe?g|svgz?|ttf|otf|qsb|wav|gif|lock|zip)$|^scripts/privacy-check\.sh$|(^|/)\.upstream-rev$' |
         xargs -0 grep -nIE -- "$PATTERN" 2>/dev/null) || rc=$?
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 123 ]; then
         echo "privacy-check: grep failed (exit $rc)" >&2

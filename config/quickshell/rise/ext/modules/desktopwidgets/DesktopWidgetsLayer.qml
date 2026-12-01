@@ -88,4 +88,9 @@ Scope {
         widgetId: "shortcuts"
         widget: Component { ShortcutsWidget {} }
     }
+
+    WidgetWindow {
+        widgetId: "ornament"
+        widget: Component { OrnamentWidget {} }
+    }
 }

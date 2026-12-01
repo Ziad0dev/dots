@@ -129,6 +129,9 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + ALT + S` | Screen shader picker |
 | `SUPER + ALT + B` | Blur on / off |
 | `SUPER + CTRL + G` | Game mode on / off: no animations, window blur or see-through, shadows, rounding or gaps, notifications silenced; the bar, frame and panels keep their blur (`dots-look game`; also a Utilities tile). It only lifts a silence it set itself |
+| `SUPER + CTRL + ALT + B` | Next bar style: **rise** (the full bar) → **island** (one pill at the top centre with the workspaces, the clock and the playing track's cover; hover it for the date, sound, tray and the launcher, dashboard, notification and session buttons; `IslandBar.qml`) → **rail** (a monochrome rail down the left edge: launcher, workspaces, tray, sound, the clock as hours over minutes, session; `RailBar.qml`). After Ryoku's bar styles. The Rise bar stays loaded but hidden under the others (its layout is what the shell waits on), and the screen frame is off with them. Kept in `~/.local/state/dots/shell/bar-style`; `qs -c rise ipc call bar style <rise\|island\|rail>` |
+| `SUPER + CTRL + ALT + D` | Depth wallpaper on / off: the wallpaper's subject over the desktop clock and widgets ([Theming → Wallpapers](theming.md#wallpapers)) |
+| `SUPER + CTRL + SHIFT + G` | Game Bar on / off over the focused monitor (`GameBar.qml`, after Ryoku's): a strip of widget buttons and a card for each open one: Capture (region, window, screen, record, save replay), Resources (CPU, GPU, memory with a minute's graph), Tasks (your five busiest processes; End twice to stop one, desktop processes can't be ended), Media and Sound. It never takes the keyboard and takes the pointer only over the strip and cards, so the game keeps its input; it hides itself for screenshots. The open cards are remembered in `~/.local/state/dots/gamebar.json`. `qs -c rise ipc call gamebar toggle` |
 | `SUPER + ALT + V` | Glass on / off: rounder borderless windows, a soft haze blur (`haze` variant, no colour boost), more see-through GTK / ghostty / Zen (`dots-look glass`) |
 
 ### Capture
@@ -282,6 +285,7 @@ frames. Code: `ext/modules/desktopwidgets/` (the looks are in
 | Visualizer | the cava spectrum |
 | Calendar | the month (wheel or arrows to turn it), days with calendar notes dotted, today's notes |
 | Progress | how much of the day, week, month and year has gone |
+| Ornament | a small moving ornament in the theme's accent: orbit, Newton's cradle, wireframe cube or wave; right-click for the next (after Ryoku's decors, drawn rather than shipped as pictures; `OrnamentWidget.qml`) |
 | Timer | countdown (presets, the wheel sets minutes), pomodoro, stopwatch; notifies at the end |
 | Lyrics | the song's timed lyrics from LRCLIB, the sung line lit |
 | Weather | now, three days, sunrise and sunset (wttr.in, like the bar's panel) |
@@ -346,6 +350,9 @@ qs -c rise ipc call <target> <function>
 | `ai` | `toggle` |
 | `look` | `anim`, `shader` |
 | `processes` | `toggle` |
+| `gamebar` | `toggle` |
+| `bar` | `style <name>`, `cycle`, `current` |
+| `depth` | `toggle`, `on`, `off`, `status` |
 | `island` | `toggle` |
 | `picker` | `theme`, `wallpaper`, `screenshots`, `videos` |
 | `theme` | `reload`, `apply <json>`, `applyLauncher <json>` |
@@ -380,6 +387,23 @@ qs -c rise ipc call <target> <function>
 - Not started automatically. `SUPER + ALT + R` arms/disarms; `SUPER + SHIFT + R` sends `SIGUSR1` (via `systemctl reload`) to dump the buffer to `~/Videos/Replays`.
 - `gpu-screen-recorder-gtk` for ad-hoc recording; the bar's record widget drives `dots-capture-screenrecording`.
 
+## Music production
+
+`home/music-prod.nix` (`dots.musicProd.enable`, on by default on the desktop):
+
+- **Native:** REAPER and Bitwig Studio, with Vital, Surge XT, LSP, Dragonfly Reverb and Cardinal. `CLAP_PATH`, `LV2_PATH`, `VST3_PATH` and `VST_PATH` point at `~/.clap`, `~/.lv2`, `~/.vst3`, `~/.vst` and the profile's plugins, so both DAWs find them without setup. The low-latency audio groundwork (rtkit, threadirqs, realtime limits, `pw-jack`) is in `modules/audio.nix`.
+- **Windows DAWs and VSTs (FL Studio, Ableton, Serum):** Wine staging with WineASIO and yabridge, through `dots-daw`. Prefixes live in `~/.local/share/dots-daw/<name>`.
+
+| Command | Does |
+|---|---|
+| `dots-daw init <name>` | a 64-bit prefix with vcrun2019, core fonts, DXVK and WineASIO registered (`dots-daw init fl`) |
+| `dots-daw run <name> <exe> [args]` | runs an installer or DAW in it with fsync and `pw-jack`, at 128 frames / 48 kHz (`DOTS_DAW_LATENCY=256/48000` for more headroom) |
+| `dots-daw launch fl` | finds the newest `FL64.exe` in the `fl` prefix and starts it; the **FL Studio** launcher entry runs this |
+| `dots-daw vst-sync [dir]` | adds a folder of Windows VST2/VST3 plugins to yabridge and syncs the bridges, so REAPER and Bitwig load them natively |
+| `dots-daw status` | prefixes, PipeWire-JACK and yabridge state |
+
+nixpkgs' WineASIO 1.3.0 names its 64-bit DLL `wineasio64.dll` while its PE module says `wineasio.dll`, so Wine 11 can't load it (`c0000135`); the module links it under both names (`wineasioFixed`). In the DAW, pick the **WineASIO** driver.
+
 ## Dictation
 
 `voxtype` (from `scripts/voxtype.sh`): `SUPER + V` starts recording from the default PipeWire source (16 kHz mono); press again to transcribe with whisper.cpp and type the result into the focused window with `wtype` (falls back to the clipboard). Put `ggml-*.bin` files in `~/.local/share/voxtype/models`; pick one with `voxtype models` / `voxtype set-model <path>` or from the bar. Install a model manually after reinstalling, e.g. `ggml-large-v3-turbo-q5_0.bin` (550 MB, multilingual) from `huggingface.co/ggerganov/whisper.cpp`, checked against the SHA-256 shown there. whisper.cpp is the CUDA build (`modules/media-extras.nix`), so transcription runs on the GPU.
@@ -407,6 +431,7 @@ From `home/desktop-tools.nix`:
 - **`dots-songrec [desktop|mic|history]`** — records 10 s of the default sink's monitor (or the mic), identifies it with SongRec, notifies, copies `artist - title`, and appends to `~/.local/state/dots/songrec/history.tsv`. Needs the network (Shazam's API).
 - **`dots-lens`** — slurp a region, copy it as PNG, open lens.google.com; paste with `Ctrl+V`. Nothing is uploaded to a third-party host.
 - **`dots-say [toggle|stop] [text…]`** — Kokoro text to speech. With no text it reads stdin, then the primary selection, then the clipboard; streams to `pw-play`. `DOTS_SAY_VOICE` (default `af_heart`) and `DOTS_SAY_SPEED` change the voice. The first run downloads `hexgrad/Kokoro-82M` into `~/.cache/huggingface`. Off by default (it pulls in torch and spaCy); set `dots.tts.enable = true` to install it.
+- **Key sounds** (`modules/keysounds.nix`, after Ryoku's): a soft click for every key press. Off by default; set `dots.keysounds.enable = true` (and `dots.keysounds.volume`, 0 to 1) and switch. Wayland doesn't show key presses to programs, so a sandboxed system service, `dots-keysounds-relay` (a dynamic user that may only read input devices and serve one Unix socket), reads the keyboards and passes on only *that* a key went down, never which, over `/run/dots-keysounds/tick`, which only the `dots-keysounds` group can open. You join that group rather than `input`, so your programs still can't read your keys; what they can learn is *when* you type. The `dots-keysounds` user service makes the click itself (no sample file) and plays it through PipeWire; `dots-keysounds --test` plays a few. A new group takes effect from the next login.
 - **`dots-mono [on|off|toggle|status]`** — puts a mono `pw-loopback` sink in front of the current output and makes it the default; `off` restores the previous sink.
 - **`dots-usb-sound [on|off|toggle|status]`** — the `dots-usb-sound` user unit says "USB device plugged in" / "USB device unplugged" on USB plug events — clips rendered at build time by Piper (`en_US-amy-medium`); this mutes or unmutes it.
 - **`dots-diskio`** — per-disk read/write rates and busy %, with mount points, plus the kernel's dirty and writeback totals: when those reach zero a copy has actually landed.

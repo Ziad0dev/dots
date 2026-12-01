@@ -101,15 +101,11 @@ Scope {
             color: Colors.background
             mask: Region {}
 
-            Component.onCompleted: show(Services.WallpaperEngine.current)
-
-            Connections {
-                target: Services.WallpaperEngine
-
-                function onCurrentChanged() {
-                    win.show(Services.WallpaperEngine.current);
-                }
-            }
+            // this screen's active workspace's own wallpaper, else the global
+            // one; a workspace switch runs the usual transition between them
+            readonly property string target: Services.WallpaperEngine.wallFor(workspace?.name ?? "")
+            Component.onCompleted: show(target)
+            onTargetChanged: show(target)
 
             // One slot: whatever `path` is, cropped to fill the screen.
             component Wall: Item {

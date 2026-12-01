@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   programs.obsidian = {
@@ -102,10 +107,18 @@
       ];
 
       cssSnippets = [
+        # the colours before dots-theme; still installed, flip enable to go back
         {
           name = "oxocarbon";
-          enable = true;
+          enable = false;
           source = ./obsidian/oxocarbon.css;
+        }
+        # the current dots theme. Declared here so it's enabled in
+        # appearance.json; its file is replaced below by a live link to
+        # themectl's render (the option only takes a regular file at eval time)
+        {
+          name = "dots-theme";
+          text = "/* replaced by a link to ~/.local/state/dots/theme/obsidian.css */";
         }
       ];
 
@@ -164,6 +177,11 @@
       };
     };
   };
+
+  # Obsidian rereads it on a theme switch: themectl touches the link
+  home.file."Documents/notes/.obsidian/snippets/dots-theme.css".source = lib.mkForce (
+    config.lib.file.mkOutOfStoreSymlink "${config.xdg.stateHome}/dots/theme/obsidian.css"
+  );
 
   home.file."Documents/notes/.obsidian.vimrc".text = ''
     set clipboard=unnamed

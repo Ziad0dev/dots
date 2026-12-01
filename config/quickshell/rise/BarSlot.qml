@@ -13,6 +13,8 @@ import "modules"
 
 PanelWindow {
     id: barSlot
+    // hidden (not destroyed) under the island and rail styles, see Theme.barStyle
+    visible: root.barStyle === "rise"
     required property var root
     readonly property string screenName: barSlot.screen ? barSlot.screen.name : ""
     readonly property bool compactShell: barSlot.root.barShellStyle !== "full"
@@ -266,7 +268,7 @@ PanelWindow {
         ready: function () {
             return barSlot._orderLoaded
                 && island._splitsLoaded
-                && barSlot.backingWindowVisible
+                && (barSlot.root.barStyle !== "rise" || barSlot.backingWindowVisible)
         },
         splitAll: function () {
             island.leftSplits     = [true, true, true, true, true, true]

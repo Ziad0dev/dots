@@ -38,7 +38,9 @@ Singleton {
         { id: "note", name: "Note", icon: "sticky_note_2", description: "A sticky note you type into, kept between sessions", x: 0.25, y: 0.3 },
         { id: "todo", name: "To-do", icon: "checklist", description: "A checklist: add, tick off, clear", x: 0.25, y: 0.7 },
         { id: "toggles", name: "Quick toggles", icon: "toggle_on", description: "Do not disturb, night light, Wi-Fi, microphone, stay awake", x: 0.75, y: 0.04 },
-        { id: "shortcuts", name: "Shortcuts", icon: "apps", description: "Your apps, a click away", x: 0.75, y: 0.9 }
+        { id: "shortcuts", name: "Shortcuts", icon: "apps", description: "Your apps, a click away", x: 0.75, y: 0.9 },
+        // after Ryoku's decors
+        { id: "ornament", name: "Ornament", icon: "animation", description: "A small moving ornament: orbit, cradle, cube or wave (right-click for the next)", x: 0.85, y: 0.6 }
     ]
 
     readonly property var defaults: ({ clock: true, music: true, sysmon: true, quote: true })
@@ -54,15 +56,20 @@ Singleton {
         return v === undefined ? (defaults[id] ?? false) : v;
     }
 
+    // a widget was switched on or off (DepthLayer stays on top of them)
+    signal enabledToggled()
+
     function setEnabled(id, on) {
         if (id === "cava") {
             CavaWidget.enabled = on;
             CavaWidget.save();
+            enabledToggled();
             return;
         }
         const next = Object.assign({}, adapter.on);
         next[id] = on;
         adapter.on = next;
+        enabledToggled();
     }
 
     function toggle(id) {

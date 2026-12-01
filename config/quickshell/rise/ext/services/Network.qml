@@ -189,7 +189,9 @@ Singleton {
                 } else {
                     // Use `nmcli --ask` and deliver the password on stdin so it
                     // stays off nmcli's argv.
-                    const command = ["nmcli", "--ask", "dev", "wifi", "connect", "--", connection.name];
+                    // no "--": nmcli reads it as the SSID ("invalid extra argument");
+                    // the name is its own argv entry, so it can't be taken as an option
+                    const command = ["nmcli", "--ask", "dev", "wifi", "connect", connection.name];
                     if (ap) {
                         command.push("bssid", ap.bssid, "name", connection.name);
                         root._unpin = connection.name;
@@ -200,7 +202,7 @@ Singleton {
                 }
                 return;
             }
-            const command = ["nmcli", "dev", "wifi", "connect", "--", connection.name];
+            const command = ["nmcli", "dev", "wifi", "connect", connection.name];
             if (ap) {
                 // a new profile made this way is tied to the access point;
                 // it's let go once up, so it isn't held to one band for good

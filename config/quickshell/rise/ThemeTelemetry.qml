@@ -567,7 +567,7 @@ Item {
     // next to nothing. GPU 0, as the probe above reads. Other GPUs keep the
     // probe's sysfs path, which is cheap.
     property bool _gpuStream: false
-    readonly property bool _gpuWanted: theme.modGpu || theme.gpuVisible || theme.thermalVisible || theme.dashboardVisible
+    readonly property bool _gpuWanted: theme.modGpu || theme.gpuVisible || theme.thermalVisible || theme.dashboardVisible || theme.gameBarVisible
     Process {
         id: gpuStreamProc
         command: ["nvidia-smi", "-i", "0",
@@ -621,7 +621,7 @@ Item {
     }
 
     Timer {
-        interval: (theme.modCpu || theme.cpuVisible || theme.modMemory || theme.memVisible || theme.dashboardVisible) ? 2000 : 10000
+        interval: (theme.modCpu || theme.cpuVisible || theme.modMemory || theme.memVisible || theme.dashboardVisible || theme.gameBarVisible) ? 2000 : 10000
         running: true; repeat: true; triggeredOnStart: true
         onTriggered: {
             systemCpuFile.reload()
@@ -656,7 +656,7 @@ Item {
 
     Timer {
         interval: 5000
-        running: theme.modCpuTemperature || theme.cpuVisible || theme.thermalVisible || theme.dashboardVisible
+        running: theme.modCpuTemperature || theme.cpuVisible || theme.thermalVisible || theme.dashboardVisible || theme.gameBarVisible
         repeat: true
         triggeredOnStart: true
         onTriggered: if (!cpuTemperatureProc.running) cpuTemperatureProc.running = true
