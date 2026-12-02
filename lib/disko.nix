@@ -58,7 +58,10 @@ in
               type = "luks";
               name = "cryptroot";
               passwordFile = "/tmp/dots-disk.key";
-              settings.allowDiscards = true;
+              settings = {
+                allowDiscards = true;
+                bypassWorkqueues = true;
+              };
               content = {
                 type = "btrfs";
                 extraArgs = [ "-f" ];

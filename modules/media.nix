@@ -105,7 +105,13 @@ in
     ];
   };
 
-  systemd.services.plex.unitConfig.RequiresMountsFor = [ mediaRoot ];
+  systemd.services.plex = {
+    unitConfig.RequiresMountsFor = [ mediaRoot ];
+    # The server itself exits at once on stop, but its "Plex Script Host"
+    # child ignores SIGTERM, so every shutdown sat out the default 90 s before
+    # the SIGKILL. The database is closed by then; don't wait that long.
+    serviceConfig.TimeoutStopSec = 15;
+  };
 
   systemd.services.jellyfin.serviceConfig.DeviceAllow = map (d: "${d} rw") extraNvidiaDevices;
 

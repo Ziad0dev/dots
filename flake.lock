@@ -95,11 +95,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1796145011,
-        "narHash": "sha256-VOhXulcar/WGSq+ROTTjgsia7+C5GvlBasA9m74r9a0=",
+        "lastModified": 1796207251,
+        "narHash": "sha256-EHIM8oRMUWFT4VDZShIkBwqwoMdrN3QaO7zLgqe67mw=",
         "owner": "chaotic-cx",
         "repo": "nyx",
-        "rev": "5058dd5468a9ec6e1fb1803a48ed09db92ff4e64",
+        "rev": "b8f0c9d927aa4c4ccffaca6dbbde2d57f5f140d0",
         "type": "github"
       },
       "original": {
@@ -311,11 +311,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796066311,
-        "narHash": "sha256-eJpMNE/0ncEv/deNrr8wxhF4E/LZqHeDFDOkumUoR8c=",
+        "lastModified": 1796206379,
+        "narHash": "sha256-Z+u6dgTfVBXKv9xWGMzQif/OOcCyhJhVuqHYYIzYuA0=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "84b10ba48b25ae0e8a87867684e5f025f550db58",
+        "rev": "295f61acff826eaff102259e13a929d6d35bea12",
         "type": "github"
       },
       "original": {
@@ -950,11 +950,11 @@
         "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
-        "lastModified": 1796055842,
-        "narHash": "sha256-awOT04q4UU4/85Zvr7zIksjOMsmh64ykXC+rdHQiOWI=",
+        "lastModified": 1796167302,
+        "narHash": "sha256-0d82s43ICPhVfvBOVnAalNPOoBIlRH/tCXR8CyybnDg=",
         "owner": "karaolidis",
         "repo": "nix-obsidian-extensions",
-        "rev": "6363792ec5e4684e1752174128a063ff1642d6e4",
+        "rev": "eed5c31a27db6f97acca540ef610275bd997e06b",
         "type": "github"
       },
       "original": {
@@ -1351,11 +1351,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796106588,
-        "narHash": "sha256-bj2yR4dSCiiGGlzFOlJTc7O9/B8hqq6yQOeE3soRXfg=",
+        "lastModified": 1796184121,
+        "narHash": "sha256-OF7BsE/6FoxHY0GVDVgCIhHHDH3UR7Bs45/Etg4HG4I=",
         "owner": "0xc000022070",
         "repo": "zen-browser-flake",
-        "rev": "837e3a1bc8229981aa912bfaf1b90c797687150d",
+        "rev": "97727b732476f0eb8a4b92a40f95beea8089ccfc",
         "type": "github"
       },
       "original": {
@@ -1373,11 +1373,11 @@
         "systems": "systems_5"
       },
       "locked": {
-        "lastModified": 1796171960,
-        "narHash": "sha256-go3lPXB4cQT0UTSP9mkKBKEwn8Svir58Z8jCEgY3/Yw=",
+        "lastModified": 1796214181,
+        "narHash": "sha256-gXSmZOIJeSb7o6pC1MEGOLbjRTK8DxnkIb5qfUXn8yo=",
         "owner": "mitchellh",
         "repo": "zig-overlay",
-        "rev": "2f11a1b5758cbacf40b99a9bcb4c082a63e48f3f",
+        "rev": "858513f2ef802eea41582213cc48ab1b5c07f4a0",
         "type": "github"
       },
       "original": {

@@ -88,6 +88,47 @@ let
   ];
   qbtJump = "OUTPUT -d ${config.vpnNamespaces.wg.namespaceAddress} -p tcp --dport ${toString webPort} -j qbt-webui";
   forwardRule = "FORWARD -d ${config.vpnNamespaces.wg.namespaceAddress} -p tcp -m multiport --dports ${toString webPort},${toString indexerPort} ! -i tailscale0 -j DROP";
+
+  # Nicotine+ runs from a system unit (only those can join the namespace) but
+  # draws on your desktop: Wayland, the session bus and the user manager are
+  # sockets in the runtime dir, which work from any network namespace. Take
+  # the session's environment (display, theme, PATH for slsk-import) from the
+  # user manager rather than guessing it. Lines are exported as data, never
+  # evaluated; $'…'-quoted values (control characters) are skipped.
+  nicotineSession = pkgs.writeShellApplication {
+    name = "nicotine-session";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.systemd
+    ];
+    text = ''
+      XDG_RUNTIME_DIR="/run/user/$(id -u)"
+      export XDG_RUNTIME_DIR
+      if [ ! -S "$XDG_RUNTIME_DIR/bus" ]; then
+        echo "nicotine: no desktop session to show the window on" >&2
+        exit 1
+      fi
+      export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+      env_file=$(mktemp)
+      trap 'rm -f -- "$env_file"' EXIT
+      systemctl --user show-environment >"$env_file"
+      while IFS= read -r line; do
+        case "$line" in
+          *"\$'"*) continue ;;
+        esac
+        if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+          export "''${line?}"
+        fi
+      done <"$env_file"
+      rm -f -- "$env_file"
+      trap - EXIT
+      if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+        echo "nicotine: the session has no Wayland display" >&2
+        exit 1
+      fi
+      exec ${lib.getExe pkgs.nicotine-plus} "$@"
+    '';
+  };
 in
 {
   systemd.services.wg-dns = {
@@ -294,4 +335,49 @@ in
         TimeoutStartSec = 180;
       };
   };
+
+  # Nicotine+ (Soulseek) through Mullvad, so its peer-to-peer traffic leaves
+  # in the tunnel and the LAN router's intrusion detection never sees it (it
+  # alerted on every download). The namespace has no route but the tunnel:
+  # if the tunnel is down, Nicotine+ is offline rather than on the LAN.
+  # Mullvad forwards no ports, so peers that are also firewalled can't reach
+  # you; most transfers still work. `nicotine-vpn` (home/soulseek.nix) starts
+  # it; quitting from the window stops the unit.
+  systemd.services.nicotine = {
+    description = "Nicotine+ (Soulseek) through the Mullvad tunnel";
+    unitConfig.ConditionPathExists = wgConfig;
+    # a switch mustn't close the window and cut transfers short
+    restartIfChanged = false;
+    vpnConfinement = {
+      enable = true;
+      vpnNamespace = "wg";
+    };
+    serviceConfig =
+      # a GUI as you: it needs your home (config, downloads, the beets import
+      # its folder hook runs), the runtime dir's sockets, and the GPU, which
+      # ProtectClock's implied device allow-list would hide
+      (removeAttrs hardening [
+        "ProtectHome"
+        "PrivateDevices"
+        "ProtectClock"
+      ])
+      // netnsResolv
+      // {
+        User = username;
+        Group = config.users.users.${username}.group;
+        ExecStart = lib.getExe nicotineSession;
+      };
+  };
+
+  security.polkit.extraConfig = ''
+    polkit.addRule(function(action, subject) {
+      var verbs = ["start", "stop", "restart"];
+      if (action.id == "org.freedesktop.systemd1.manage-units"
+          && subject.user == "${username}"
+          && action.lookup("unit") == "nicotine.service"
+          && verbs.indexOf(action.lookup("verb")) >= 0) {
+        return polkit.Result.YES;
+      }
+    });
+  '';
 }

@@ -74,37 +74,39 @@
         }
       ];
 
-      communityPlugins = with pkgs.obsidianPlugins; [
-        dataview
-        obsidian-git
-        obsidian-style-settings
-        obsidian-vimrc-support
-        omnisearch
-        table-editor-obsidian
-        templater-obsidian
-        obsidian-tasks-plugin
-        obsidian-linter
-        obsidian-latex-suite
-        obsidian-outliner
-        cmdr
-        recent-files-obsidian
-        obsidian-excalidraw-plugin
-      ];
+      communityPlugins =
+        (with pkgs.obsidianPlugins; [
+          dataview
+          obsidian-git
+          obsidian-style-settings
+          obsidian-vimrc-support
+          omnisearch
+          table-editor-obsidian
+          templater-obsidian
+          obsidian-tasks-plugin
+          obsidian-linter
+          obsidian-latex-suite
+          cmdr
+          recent-files-obsidian
+          obsidian-excalidraw-plugin
+        ])
+        # Upstream obsidian-extensions occasionally drops plugins when a release
+        # fails to fetch; guard so flake updates don't break eval.
+        ++ lib.optional (pkgs.obsidianPlugins ? obsidian-outliner) pkgs.obsidianPlugins.obsidian-outliner;
 
-      themes = [
-        {
+      themes =
+        lib.optional (pkgs.obsidianThemes ? anuppuccin) {
           pkg = pkgs.obsidianThemes.anuppuccin;
           enable = true;
         }
-        {
+        ++ lib.optional (pkgs.obsidianThemes ? kanagawa) {
           pkg = pkgs.obsidianThemes.kanagawa;
           enable = false;
         }
-        {
+        ++ lib.optional (pkgs.obsidianThemes ? flexoki) {
           pkg = pkgs.obsidianThemes.flexoki;
           enable = false;
-        }
-      ];
+        };
 
       cssSnippets = [
         # the colours before dots-theme; still installed, flip enable to go back

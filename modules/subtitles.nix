@@ -477,6 +477,9 @@ in
     # not restart it and wait. It runs at boot, and by hand when wanted.
     restartIfChanged = false;
     serviceConfig = setupSandbox // {
+      # Run asynchronously so waiting on Bazarr/*arrs does not block multi-user.target at boot.
+      Type = "exec";
+      RuntimeMaxSec = "5min";
       ExecStart = "${setup}/bin/bazarr-setup";
     };
   };

@@ -128,6 +128,10 @@
     nvidiaPersistenced = true;
     package = pkgs.nvidia_cachyos-bore;
   };
+  # Enable Page Attribute Table (PAT) for faster VRAM/PCIe memory mappings.
+  boot.extraModprobeConfig = ''
+    options nvidia NVreg_UsePageAttributeTable=1
+  '';
   services.lact.enable = true;
 
   programs.coolercontrol.enable = true;

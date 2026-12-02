@@ -66,6 +66,17 @@ let
   # dots-menu's: it must be the running bar's own
   screensaver = script "dots-screensaver" (with pkgs; [ coreutils ]);
 
+  # Koenigsegg "Ghost Mode" & multi-slide showcase gallery; qs and hyprctl come
+  # from the running session
+  ghost = script "dots-ghost" (
+    with pkgs;
+    [
+      coreutils
+      grim
+      jq
+    ]
+  );
+
   appearance = pkgs.writeShellApplication {
     name = "dots-appearance";
     runtimeInputs = with pkgs; [
@@ -307,6 +318,7 @@ in
       menu
       webapp
       screensaver
+      ghost
       # LocalSend: files and text to phones and computers on the LAN (its
       # port is opened on the LAN interface in modules/lan.nix)
       pkgs.localsend

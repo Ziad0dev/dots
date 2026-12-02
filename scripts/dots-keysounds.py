@@ -6,9 +6,14 @@ low thump, a little different each time), so there's no sample file.
     dots-keysounds            play (the user service runs this)
     dots-keysounds --test     play a few clicks and exit
 
-DOTS_KEYSOUNDS_VOLUME (0 to 1, default 0.35) sets the loudness. Audio goes
-through `pw-cat`, written only when there is a click, so an idle player keeps
-no stream busy beyond PipeWire's own.
+DOTS_KEYSOUNDS_VOLUME (0 to 1, default 0.35) sets the loudness. Each click
+(or burst of clicks) gets its own short `pw-cat`: the samples go in, stdin is
+closed, and it plays to the end and exits, so nothing stays open while idle.
+
+Never keep one `pw-cat` on an idle pipe: in --raw mode it blocks reading
+stdin, stops answering PipeWire, and that stalls the daemon's work queue,
+so no program on the machine can start a stream (no sound anywhere, and
+Discord's voice watchdog relaunches it every two minutes).
 """
 import math
 import os
@@ -20,6 +25,8 @@ import sys
 import time
 
 RATE = 48000
+# short-lived pw-cat processes alive at once; more clicks than this are dropped
+MAX_PLAYING = 6
 SOCK = os.environ.get("DOTS_KEYSOUNDS_SOCKET", "/run/dots-keysounds/tick")
 
 
@@ -64,37 +71,38 @@ def main(argv: list[str]) -> int:
     rng = random.Random()
     vol = volume()
     clicks = [make_click(rng, vol) for _ in range(8)]
-    out = player()
+    playing: list[subprocess.Popen] = []
 
-    def play() -> None:
-        nonlocal out
-        pipe = out.stdin
+    def play(count: int = 1) -> None:
+        playing[:] = [p for p in playing if p.poll() is None]
+        if len(playing) >= MAX_PLAYING:
+            return  # typing faster than clicks finish: drop one, don't pile up
+        try:
+            p = player()
+        except OSError as e:
+            print(f"dots-keysounds: can't start pw-cat: {e}", file=sys.stderr)
+            return
+        playing.append(p)
+        pipe = p.stdin
         if pipe is None:
             return
         try:
-            pipe.write(rng.choice(clicks))
-            pipe.flush()
-        except (BrokenPipeError, OSError):
+            # a few KB, far below the pipe buffer, so this never blocks
+            pipe.write(b"".join(rng.choice(clicks) for _ in range(count)))
+        except OSError:
+            pass  # pw-cat already gone: this click is lost, the next one starts fresh
+        finally:
             try:
-                pipe.close()
+                pipe.close()  # EOF: pw-cat drains and exits
             except OSError:
                 pass
-            if out.poll() is None:
-                out.terminate()
-                try:
-                    out.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    out.kill()
-                    out.wait()
-            out = player()
 
     if argv[1:] == ["--test"]:
         for _ in range(6):
             play()
             time.sleep(0.12)
-        if out.stdin is not None:
-            out.stdin.close()
-        out.wait(timeout=5)
+        for p in playing:
+            p.wait(timeout=5)
         return 0
 
     backoff = 1.0
@@ -108,8 +116,7 @@ def main(argv: list[str]) -> int:
                     data = s.recv(64)
                     if not data:
                         break
-                    for _ in data[:4]:  # a burst is at most a few clicks
-                        play()
+                    play(min(len(data), 4))  # a burst is at most a few clicks
         except PermissionError:
             # the dots-keysounds group reaches the session only after a new login
             if not told:

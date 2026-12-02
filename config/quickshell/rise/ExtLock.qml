@@ -37,24 +37,28 @@ ShellRoot {
             return;
         }
         // If the 450ms safety timer fired before settings finished loading,
-        // swap to the chosen theme once it arrives.
+        // swap to the chosen theme once it arrives. Configure lockCtx before
+        // updating themeId so newly loaded surfaces see the theme's timings
+        // and ambient flag from the start.
         const wanted = Services.DesktopTheme.lockTheme || Services.LockScreen.pick();
         if (wanted && wanted !== themeId) {
+            Services.LockScreen.remember(wanted);
+            lockCtx.configure(Services.LockScreen.theme(wanted));
             themeId = wanted;
-            Services.LockScreen.remember(themeId);
-            lockCtx.configure(Services.LockScreen.theme(themeId));
         }
     }
 
     function engage() {
         if (engaged)
             return;
-        engaged = true;
-        // A desktop theme can ask for its matching lock screen.
+        // Pick and configure the theme before setting `engaged`, so every
+        // WlSessionLockSurface's Loader instantiates ThemeHost with the chosen
+        // themeId instead of "" (which falls back to defaultTheme).
         themeId = Services.DesktopTheme.lockTheme || Services.LockScreen.pick();
         Services.LockScreen.remember(themeId);
         lockCtx.configure(Services.LockScreen.theme(themeId));
         lockCtx.begin();
+        engaged = true;
     }
 
     function release() {

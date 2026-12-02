@@ -56,11 +56,16 @@ Item {
             still: host.still,
             minScale: host.minScale
         };
-        const candidates = [host.theme, Services.LockScreen.theme(Services.LockScreen.defaultTheme)];
+        // Resolve directly from host.themeId rather than the `theme` binding:
+        // when load() is called from onThemeIdChanged, dependent property
+        // bindings may still hold the previous theme.
+        const candidates = [Services.LockScreen.theme(host.themeId), Services.LockScreen.theme(Services.LockScreen.defaultTheme)];
         for (let i = 0; i < candidates.length; i++) {
             const t = candidates[i];
             if (i > 0 && t.id === candidates[0].id)
                 break;
+            if (t.id === _loadedId && loader.status === Loader.Ready && loader.item !== null)
+                return;
             loader.setSource(t.source, props);
             if (loader.status === Loader.Ready && loader.item !== null) {
                 _loadedId = t.id;

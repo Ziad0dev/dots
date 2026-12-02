@@ -246,6 +246,7 @@ in
       ".config/tmux".source = dotsLink "tmux";
       ".config/broot".source = dotsLink "broot";
       ".config/ranger".source = dotsLink "ranger";
+      ".config/fetch".source = dotsLink "fetch";
       ".gnupg/gpg-agent.conf".text =
         "allow-preset-passphrase\n"
         + lib.optionalString isDarwin "pinentry-program ${pkgs.pinentry_mac}/bin/pinentry-mac\n";
@@ -260,6 +261,7 @@ in
     home.packages = with pkgs; [
       neovim
       btop
+      fetch
       ripgrep
       fd
       broot

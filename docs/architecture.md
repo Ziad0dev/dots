@@ -104,7 +104,7 @@ Either way home-manager doesn't know the contents of a linked directory — so *
 
 | Linked from `config/` | By |
 |---|---|
-| nvim, ghostty, tmux, broot, ranger, btop.conf | `profiles/base.nix` |
+| nvim, ghostty, tmux, broot, ranger, fetch, btop.conf | `profiles/base.nix` |
 | hypr, quickshell, flameshot, gammastep, rmpc, mpv, Kvantum themes, zen → `~/.config/zen-theme`, share-picker | `profiles/linux-desktop.nix` |
 | yazi (`yazi.toml`, `keymap.toml`, `init.lua` — per file) | `home/yazi.nix` |
 | emacs `init.el` | `home/emacs.nix` |

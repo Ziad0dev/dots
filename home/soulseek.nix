@@ -44,12 +44,37 @@ let
     '';
   };
 
+  # Starts Nicotine+. On the desktop it runs inside the Mullvad namespace as
+  # nicotine.service (modules/vpn.nix) and this only starts that unit; when
+  # the unit can't start (tunnel config missing) it says so rather than
+  # falling back to the LAN. Hosts without the unit run Nicotine+ directly.
+  nicotine-vpn = pkgs.writeShellApplication {
+    name = "nicotine-vpn";
+    runtimeInputs = [
+      pkgs.nicotine-plus
+      pkgs.systemd
+      pkgs.libnotify
+    ];
+    text = ''
+      if [ "$(systemctl show -P LoadState nicotine.service 2>/dev/null)" != loaded ]; then
+        exec nicotine "$@"
+      fi
+      # a missing tunnel config fails the unit's condition, which `start`
+      # doesn't report: check that it's really running
+      if ! systemctl start nicotine.service ||
+        ! systemctl is-active --quiet nicotine.service; then
+        notify-send -a Nicotine+ "Nicotine+ didn't start" \
+          "It only runs through the Mullvad tunnel: see journalctl -u nicotine -u wg" || true
+        exit 1
+      fi
+    '';
+  };
+
   # Open a search tab in Nicotine+, starting it if need be. The Discover panel
   # calls this; scripts/nicotine-bridge is the plugin on the other end.
   slsk-search = pkgs.writeShellApplication {
     name = "slsk-search";
     runtimeInputs = [
-      pkgs.nicotine-plus
       pkgs.coreutils
       pkgs.gnugrep
       pkgs.gnused
@@ -79,8 +104,9 @@ let
         fi
       fi
 
-      # a second launch only raises the window of the one already running
-      setsid -f nicotine >/dev/null 2>&1
+      # starts it if need be (through the VPN on the desktop); a running
+      # Nicotine+ picks the query up from the queue
+      setsid -f ${nicotine-vpn}/bin/nicotine-vpn >/dev/null 2>&1
     '';
   };
 
@@ -238,6 +264,14 @@ let
       src="''${1:-}"
       [ -d "$src" ] || exit 0
       app="''${IMPORT_APP:-Nicotine+}"
+      # Called from Nicotine+ inside its VPN unit (nicotine.service): hand the
+      # import to the user manager, or quitting Nicotine+ stops the unit and
+      # kills an import halfway through moving files (and beets needn't use
+      # the tunnel).
+      if grep -q '/nicotine\.service$' /proc/self/cgroup; then
+        exec systemd-run --user --collect --quiet \
+          --setenv=IMPORT_APP="$app" -- "$0" "$src"
+      fi
       log="${config.xdg.stateHome}/slsk-import.log"
       mkdir -p ${staging} "$(dirname "$log")"
       exec >>"$log" 2>&1
@@ -374,6 +408,7 @@ in
     pkgs.flac
     pkgs.mp3val
     album-doctor
+    nicotine-vpn
     music-fill
     music-tidy
     music-scout
@@ -424,6 +459,24 @@ in
       RandomizedDelaySec = "1h";
     };
     Install.WantedBy = [ "timers.target" ];
+  };
+
+  # launchers start Nicotine+ through nicotine-vpn (the same file name as
+  # the package's entry, so this one replaces it)
+  xdg.desktopEntries."org.nicotine_plus.Nicotine" = {
+    name = "Nicotine+";
+    genericName = "Soulseek Client";
+    comment = "Graphical client for the Soulseek peer-to-peer network";
+    icon = "org.nicotine_plus.Nicotine";
+    exec = "nicotine-vpn";
+    terminal = false;
+    categories = [
+      "Network"
+      "FileTransfer"
+      "P2P"
+      "GTK"
+    ];
+    startupNotify = true;
   };
 
   xdg.dataFile."nicotine/plugins/dots_bridge".source = ../scripts/nicotine-bridge;

@@ -149,4 +149,21 @@
       ollama-vulkan = bumpOllama prev.ollama-vulkan;
     }
   )
+  # nixpkgs' fetch 2.3.0 predates show_title=0 and custom_* static fields,
+  # which we use in config/fetch/config to hide user@host and hardware specs.
+  (final: prev: {
+    fetch =
+      if (prev.fetch.version or "") == "2.3.0" then
+        prev.fetch.overrideAttrs {
+          version = "2.3.0-unstable-2026-11-30";
+          src = final.fetchFromGitHub {
+            owner = "areofyl";
+            repo = "fetch";
+            rev = "590525303be9ea7cc3f163a0cf3543131e426954";
+            hash = "sha256-OjI6LFj7n5ffXiHnbSARKP/jUUK+O/fQpUHtxPsJfVc=";
+          };
+        }
+      else
+        prev.fetch;
+  })
 ]

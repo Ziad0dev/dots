@@ -73,7 +73,8 @@ in
     wantedBy = [ "multi-user.target" ];
     restartIfChanged = false;
     serviceConfig = import ../lib/hardening.nix // {
-      Type = "oneshot";
+      # Run asynchronously so the polling loop does not block multi-user.target at boot.
+      Type = "exec";
       DynamicUser = true;
       IPAddressAllow = "localhost";
       IPAddressDeny = "any";

@@ -24,6 +24,8 @@ in
 
   zramSwap.priority = 100;
 
+  boot.kernelModules = [ "tcp_bbr" ];
+
   boot.kernel.sysctl = {
 
     "vm.swappiness" = 180;
@@ -37,7 +39,22 @@ in
 
     "fs.inotify.max_user_watches" = 524288;
     "fs.inotify.max_user_instances" = 1024;
+
+    # TCP BBR + fq pacing for higher sustained throughput and lower latency
+    # (ingress download shaping still uses CAKE on ifb-sqm in modules/sqm.nix).
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_congestion_control" = "bbr";
+    "net.ipv4.tcp_fastopen" = 3;
+    "net.ipv4.tcp_slow_start_after_idle" = 0;
+    "net.ipv4.tcp_mtu_probing" = 1;
+    "net.core.netdev_max_backlog" = 16384;
   };
+
+  # NVMe drives have deep hardware queues; `none` avoids redundant software
+  # scheduler locking (mq-deadline). SATA/USB drives keep their default (bfq).
+  services.udev.extraRules = ''
+    ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}="none"
+  '';
 
   systemd.oomd = {
     enableUserSlices = true;
@@ -58,8 +75,13 @@ in
 
   nix.settings = {
 
-    max-jobs = 4;
-    cores = 4;
+    # nix-daemon already runs at idle CPU/IO priority (modules/quality.nix)
+    # with MemoryHigh/MemoryMax caps above, so builds can safely use all cores.
+    max-jobs = "auto";
+    cores = 0;
+
+    # Avoid the 1 MiB default bottlenecking gigabit binary-cache downloads.
+    download-buffer-size = 256 * 1024 * 1024;
 
     min-free = 1024 * 1024 * 1024;
     max-free = 8 * 1024 * 1024 * 1024;

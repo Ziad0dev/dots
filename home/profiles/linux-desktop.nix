@@ -403,7 +403,18 @@ in
     '';
   };
 
-  systemd.user.services.mpd.Unit.RequiresMountsFor = [ "/mnt/media" ];
+  systemd.user.services.mpd = {
+    Unit.RequiresMountsFor = [ "/mnt/media" ];
+    # auto_update walks the whole library to set up its file watches before
+    # mpd reports ready. From the cold USB drive after a boot that ran past
+    # the default 90 s; the timeout then killed mpd (another 90 s) and the
+    # restart walked it all again, minutes without music. Give the walk room,
+    # and don't let a busy mpd hold up shutdown.
+    Service = {
+      TimeoutStartSec = "5min";
+      TimeoutStopSec = 20;
+    };
+  };
 
   services.mpdris2 = {
     enable = true;

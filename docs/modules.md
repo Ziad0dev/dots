@@ -10,7 +10,7 @@ What stays in the host rather than a module is what's specific to this hardware 
 |---|---|
 | Boot | systemd-boot, `configurationLimit = 3`, `nct6775` (board sensors) |
 | Sleep | Suspend, hibernate, hybrid-sleep all disabled at the systemd level — the box never sleeps |
-| GPU | `hardware.nvidia`: open kernel module, modesetting, `nvidiaPersistenced`, `package = fixZstdRefs pkgs.nvidia_cachyos-bore`; LACT; CoolerControl |
+| GPU | `hardware.nvidia`: open kernel module, modesetting, `nvidiaPersistenced`, `NVreg_UsePageAttributeTable=1`, `package = pkgs.nvidia_cachyos-bore`; LACT; CoolerControl |
 | Session | `programs.hyprland` from the flake input (package + portal), XWayland; portals hyprland → gtk, ScreenCast/Screenshot pinned to hyprland |
 | Desktop plumbing | dbus, polkit (+ rule letting the active local session mount/eject via udisks), printing, gvfs, udisks2, usbmuxd (iPhone) |
 | Off | Bluetooth, blueman |
@@ -30,7 +30,7 @@ The package test for the system list: root needs it, a system service needs it, 
 | Module | Owns |
 |---|---|
 | `quality.nix` | The NixOS `dots.repoPath` option; nix-daemon at idle CPU/IO priority; `sudo` exec restricted to wheel; `allowed-users = @wheel` (no extra `trusted-users`); `keep-outputs` / `keep-derivations`; nix-community cache; `/tmp` wiped on boot; `vm.max_map_count` (games), `split_lock_mitigate = 0`; weekly fstrim; plocate (pruned of `/nix/store`, `/mnt`, …); gamemode settings; smartd; fwupd; Avahi mDNS |
-| `performance.nix` | 8 GiB swapfile + zram at priority 100, `swappiness 180` / `page-cluster 0` (zram tuning), dirty-bytes caps, inotify limits, systemd-oomd on user slices, nix-daemon `MemoryMax 75%` + OOM score 500, `max-jobs 3` / `cores 4`, journald caps, CPU profile (below), RAPL limits, cpupower + turbostat |
+| `performance.nix` | 8 GiB swapfile + zram at priority 100, `swappiness 180` / `page-cluster 0` (zram tuning), dirty-bytes caps, inotify limits, TCP BBR + `fq` pacing + network sysctls, NVMe `none` I/O scheduler udev rule, systemd-oomd on user slices, nix-daemon `MemoryMax 75%` + OOM score 500, `max-jobs auto` / `cores 0` + 256 MiB `download-buffer-size`, journald caps, CPU profile (below), RAPL limits, cpupower + turbostat |
 | `dev.nix` | `programs.nh` (flake = `dots.repoPath`), nh's GC timer `--keep 3 --keep-since 4d`, `warn-dirty = false` |
 | `cleanup.nix` | Coredump storage capped at 1 GiB |
 | `secrets.nix` | secretspec, pass, gnupg agent with pinentry-qt, bitwarden-cli, sops + age; sops-nix behind `dots.secrets.enable` (enabled on the desktop). See [Secrets](secrets.md) |

@@ -107,9 +107,9 @@ in
     restartIfChanged = false;
     unitConfig.ConditionPathExists = "${dir}/data.db";
     serviceConfig = import ../lib/hardening.nix // {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      TimeoutStartSec = "90s";
+      # Run asynchronously so waiting on tailscaled does not block multi-user.target at boot.
+      Type = "exec";
+      RuntimeMaxSec = "90s";
       ProtectSystem = "strict";
       PrivateIPC = true;
       RestrictAddressFamilies = [ "AF_UNIX" ];

@@ -46,6 +46,7 @@ in
     "/" = {
       device = "/dev/mapper/${legacyLuks}";
       fsType = "ext4";
+      options = [ "noatime" ];
     };
     "/boot" = {
       device = "/dev/disk/by-uuid/F9F7-7BCD";
@@ -58,7 +59,14 @@ in
   };
 
   boot.initrd.luks.devices = lib.mkIf (!useDisko) {
-    ${legacyLuks}.device = "/dev/disk/by-uuid/bd950db0-dc83-432a-bec6-0bc1a72bd76e";
+    ${legacyLuks} = {
+      device = "/dev/disk/by-uuid/bd950db0-dc83-432a-bec6-0bc1a72bd76e";
+      # TRIM through LUKS (so weekly fstrim reaches the NVMe) and skip
+      # dm-crypt's kernel workqueues for direct NVMe submission (higher IOPS,
+      # lower latency).
+      allowDiscards = true;
+      bypassWorkqueues = true;
+    };
   };
 
   # The current install's swap partition, re-keyed randomly every boot. By
