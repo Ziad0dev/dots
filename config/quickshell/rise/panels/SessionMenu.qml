@@ -24,7 +24,7 @@ PanelWindow {
     readonly property var items: [
         { id: "lock",     label: "Lock",      glyph: "", confirm: false, cmd: ["dots-lock"] },
         { id: "suspend",  label: "Suspend",   glyph: "", confirm: false, cmd: ["systemctl", "suspend"] },
-        { id: "logout",   label: "Log out",   glyph: "", confirm: true,  cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+        { id: "logout",   label: "Log out",   glyph: "", confirm: true,  cmd: ["hyprctl", "dispatch", "exit"] },
         { id: "reboot",   label: "Restart",   glyph: "", confirm: true,  cmd: ["systemctl", "reboot"] },
         { id: "poweroff", label: "Shut down", glyph: "", confirm: true,  cmd: ["systemctl", "poweroff"] }
     ]

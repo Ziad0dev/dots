@@ -18,7 +18,8 @@ finally:
     dst.close()
     src.close()
 PY
-sqlite3 -- "$db" ".dump" > "$dest/notes-$stamp.sql"
+sqlite3 -- "$dest/data-$stamp.db" ".dump" > "$dest/notes-$stamp.sql.tmp"
+mv -f -- "$dest/notes-$stamp.sql.tmp" "$dest/notes-$stamp.sql"
 prune() {
   local pattern=$1
   local -a files=()

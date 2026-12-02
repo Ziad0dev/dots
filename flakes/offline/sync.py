@@ -188,8 +188,11 @@ def write_library(config: dict) -> None:
             text=True,
             check=False,
         )
-        if result.returncode != 0:
+        if result.returncode != 0 or not tmp.exists():
             log(f"! kiwix-manage: {result.stderr.strip()[:500]}")
+            tmp.unlink(missing_ok=True)
+            if library.exists():
+                return
     if not tmp.exists():
         tmp.write_text('<library version="20110515"></library>\n')
     os.replace(tmp, library)

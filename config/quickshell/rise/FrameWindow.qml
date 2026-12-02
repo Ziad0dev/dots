@@ -40,12 +40,12 @@ PanelWindow {
     // above the rest. Whenever this one maps again (the frame switched back on,
     // or recovery below) the bar is re-mapped after it, or the frame band would
     // cover the bar's widgets (its own background is transparent in frame mode).
-    visible: root.styleFrame
+    visible: root.frameOn
     onVisibleChanged: if (visible) Qt.callLater(fw.restackBar)
     function restackBar() {
         if (!fw.visible) return
         fw.bar.visible = false
-        fw.bar.visible = true
+        fw.bar.visible = Qt.binding(function () { return fw.root.barStyle === "rise" })
     }
 
     // recovery: if the compositor drops this window (output reset), bring it back
@@ -61,14 +61,14 @@ PanelWindow {
             if (!fw.screen || fw.screen.width <= 0) return
             console.warn("[FrameWindow] window lost; recreating it under the bar")
             fw.visible = false
-            fw.visible = Qt.binding(function () { return fw.root.styleFrame })
+            fw.visible = Qt.binding(function () { return fw.root.frameOn })
         }
     }
 
     // loaded by URL so a missing plugin only disables the frame, not the bar
     Loader {
         anchors.fill: parent
-        active: fw.root.styleFrame
+        active: fw.root.frameOn
         source: "FrameBlobs.qml"
         onStatusChanged: {
             if (status === Loader.Error) {

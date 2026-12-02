@@ -70,9 +70,7 @@ ThemeBarTools {
 
     function ghMarkThreadRead(threadId) {
         if (!threadId) return
-        ghMarkProc.command = [ghScriptPath, "--mark-read", String(threadId)]
-        ghMarkProc.running = false
-        ghMarkProc.running = true
+        Quickshell.execDetached([ghScriptPath, "--mark-read", String(threadId)])
     }
 
     // Drop the row now and mark the thread read in the background — waiting for

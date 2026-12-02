@@ -234,10 +234,13 @@ in
       vpnNamespace = "wg";
     };
     unitConfig.RequiresMountsFor = [ mediaRoot ];
-    serviceConfig = netnsResolv // {
-      MemoryHigh = "2G";
-      ExecStartPre = lib.mkIf qbtHasSecret (lib.mkAfter [ "${lib.getExe qbtPassword}" ]);
-    };
+    serviceConfig =
+      (lib.mapAttrs (_: lib.mkDefault) hardening)
+      // netnsResolv
+      // {
+        MemoryHigh = "2G";
+        ExecStartPre = lib.mkIf qbtHasSecret (lib.mkAfter [ "${lib.getExe qbtPassword}" ]);
+      };
   };
 
   sops.secrets.${qbtSecret} = lib.mkIf qbtHasSecret {

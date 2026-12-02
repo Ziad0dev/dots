@@ -193,6 +193,8 @@ let
                   chmod -R u+w "$dots"
                   git -C "$dots" init --quiet -b main
                   git -C "$dots" remote add origin ${lib.escapeShellArg cfg.repoUrl}
+                  # Stage the embedded tree so Nix's git flake fetcher sees tracked files offline.
+                  git -C "$dots" add -A
                   echo "   (used the ISO's exact source; 'git fetch' and reset once online)"
               }
               if [ -n ${lib.escapeShellArg (inputs.self.rev or "")} ] &&

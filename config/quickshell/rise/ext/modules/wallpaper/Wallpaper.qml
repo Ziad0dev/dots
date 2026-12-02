@@ -625,6 +625,13 @@ Item {
             lister.running = true;
         }
     }
+    Connections {
+        target: WallpaperEngine
+        function onDirChanged() {
+            lister.running = false;
+            lister.running = true;
+        }
+    }
 
     // Measures a card (the deck's geometry needs its height).
     SwatchCard {

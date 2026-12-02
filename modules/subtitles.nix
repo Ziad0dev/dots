@@ -454,10 +454,14 @@ in
 
   systemd.services.bazarr.unitConfig.RequiresMountsFor = [ mediaRoot ];
   # Syncing decodes each video's audio; keep that from slowing the desktop.
-  systemd.services.bazarr.serviceConfig = {
-    Nice = 19;
-    IOSchedulingClass = "idle";
-  };
+  # Keep nixpkgs' bazarr PrivateTmp = "disconnected" (stricter than true) and
+  # apply lib/hardening.nix defaults for anything upstream didn't already set.
+  systemd.services.bazarr.serviceConfig =
+    (lib.mapAttrs (_: lib.mkDefault) (import ../lib/hardening.nix))
+    // {
+      Nice = 19;
+      IOSchedulingClass = "idle";
+    };
 
   # Root only to read three services' private state; no writes, loopback only.
   systemd.services.bazarr-setup = {

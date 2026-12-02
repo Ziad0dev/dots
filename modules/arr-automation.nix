@@ -62,9 +62,13 @@ let
         [ -f "$db" ] || continue
         uid=$(stat -c %u "$db")
         gid=$(stat -c %g "$db")
-        # Run as the DB owner so WAL/SHM files never become root-owned.
-        setpriv --reuid="$uid" --regid="$gid" --clear-groups \
-          sqlite3 -cmd '.timeout 5000' "$db" "delete from IndexerStatus;" || true
+        # Run as the DB owner so WAL/SHM files never become root-owned; cd first
+        # while still root so DynamicUser DBs behind 0700 /var/lib/private stay reachable.
+        (
+          cd "$(dirname -- "$db")" &&
+            setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+              sqlite3 -cmd '.timeout 5000' "$(basename -- "$db")" "delete from IndexerStatus;"
+        ) || true
       done
     '';
   };
@@ -85,8 +89,11 @@ let
         [ -f "$db" ] || continue
         uid=$(stat -c %u "$db")
         gid=$(stat -c %g "$db")
-        n=$(setpriv --reuid="$uid" --regid="$gid" --clear-groups \
-          sqlite3 -cmd '.timeout 5000' "$db" "${blockedSql}") || continue
+        n=$(
+          cd "$(dirname -- "$db")" &&
+            setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+              sqlite3 -cmd '.timeout 5000' "$(basename -- "$db")" "${blockedSql}"
+        ) || continue
         blocked=$((blocked + n))
       done
 
@@ -187,9 +194,12 @@ let
         if [ -f "$db" ]; then
           uid=$(stat -c %u "$db")
           gid=$(stat -c %g "$db")
-          if out=$(setpriv --reuid="$uid" --regid="$gid" --clear-groups \
-            sqlite3 -cmd '.timeout 5000' -readonly "$db" \
-            "select '  BACKOFF id=' || ProviderId || ' till=' || DisabledTill || ' level=' || EscalationLevel from IndexerStatus where datetime(DisabledTill) > datetime('now');"); then
+          if out=$(
+            cd "$(dirname -- "$db")" &&
+              setpriv --reuid="$uid" --regid="$gid" --clear-groups \
+                sqlite3 -cmd '.timeout 5000' -readonly "$(basename -- "$db")" \
+                "select '  BACKOFF id=' || ProviderId || ' till=' || DisabledTill || ' level=' || EscalationLevel from IndexerStatus where datetime(DisabledTill) > datetime('now');"
+          ); then
             if [ -n "$out" ]; then
               printf '%s\n' "$out"
             else

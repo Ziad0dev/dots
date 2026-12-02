@@ -86,3 +86,8 @@ url = "gh:mroboff/vm-curator"
 [inputs.ffmpeg-encoder-plugin]
 url = "gh:EdvinNilsson/ffmpeg_encoder_plugin"
 flake = false
+
+# Own nixpkgs lock: keeps nix-software-center's Rust/GTK build from recompiling on updates.
+[inputs.nix-software-center]
+url = "gh:snowfallorg/nix-software-center"
+exclude_follow = ["nixpkgs"]

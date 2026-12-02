@@ -14,9 +14,9 @@
       5055
       8096
       8920
-      # soulseek-rs listener (home/soulseek.nix); peers reach it through a
-      # port forward on the router
-      2234
+      # soulseek-rs (home/soulseek.nix) still listens on 2234 but isn't opened:
+      # the WAN is behind CGNAT, so no port forward can reach it, and peers
+      # connect out-and-back instead.
       32400
       # LocalSend (home/desktop-tools.nix): transfers
       53317

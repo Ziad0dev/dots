@@ -716,6 +716,8 @@ Singleton {
         return lua + " })";
     }
 
+    property bool _appliedShader: false
+
     function _apply() {
         const id = adapter.theme;
         const effect = adapter.screenEffect;
@@ -736,20 +738,23 @@ Singleton {
             }
         }
         const lua = _lua(themeFor(id), shader);
-        if (adapter.appliedTheme && adapter.appliedTheme !== id) {
-            // Another theme's overrides are live: start from the real config.
+        const droppingShader = _appliedShader && shader === "";
+        if ((adapter.appliedTheme && adapter.appliedTheme !== id) || droppingShader) {
+            // Another theme's overrides or a now-disabled shader are live: start from the real config.
             _reverting = true;
             revertGuard.restart();
             hyprctl.exec(["sh", "-c", "hyprctl reload >/dev/null && hyprctl eval \"$1\"", "sh", lua]);
         } else {
             hyprctl.exec(["hyprctl", "eval", lua]);
         }
+        _appliedShader = shader !== "";
         adapter.appliedTheme = id;
     }
 
     function _revert() {
         _reverting = true;
         revertGuard.restart();
+        _appliedShader = false;
         adapter.appliedTheme = "";
         hyprctl.exec(["hyprctl", "reload"]);
     }

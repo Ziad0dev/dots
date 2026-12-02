@@ -455,15 +455,21 @@ Scope {
         // this stack; keep the locally counted lives then.
         if (maxLives > 0 && !(failures > 0 && times.length === 0)) {
             lives = Math.max(0, maxLives - sinceNow);
-            if (sinceLatest >= maxLives)
-                lockoutUntil = unlockTime > 0 ? latest + unlockTime * 1000 : -1;
-            else
+            if (sinceLatest >= maxLives) {
+                if (unlockTime > 0) {
+                    const until = latest + unlockTime * 1000;
+                    lockoutUntil = until > now ? until : 0;
+                } else {
+                    lockoutUntil = -1;
+                }
+            } else {
                 lockoutUntil = 0;
+            }
         }
-        _tickLockout();
+        _tickLockout(false);
     }
 
-    function _tickLockout() {
+    function _tickLockout(fromTimer = true) {
         if (lockoutUntil <= 0) {
             lockoutLeft = 0;
             return;
@@ -471,7 +477,8 @@ Scope {
         lockoutLeft = Math.max(0, Math.ceil((lockoutUntil - Date.now()) / 1000));
         if (lockoutLeft === 0) {
             lockoutUntil = 0;
-            refreshFaillock();
+            if (fromTimer)
+                refreshFaillock();
         }
     }
 

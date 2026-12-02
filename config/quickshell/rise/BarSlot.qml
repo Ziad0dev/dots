@@ -494,6 +494,7 @@ PanelWindow {
                             || voxInd.state === "recording"
                             || voxInd.state === "transcribing"
                             || dotsUpdateInd.updateAvailable
+                            || dotsUpstreamInd.landed > 0
                             || sudoInd.on
                             || remoteInd.on
                         PrivacyWidget            { id: privacyInd;       root: barSlot.root; anchors.verticalCenter: parent.verticalCenter }

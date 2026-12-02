@@ -37,11 +37,11 @@ One flake for a NixOS + Hyprland desktop, a nix-darwin Mac, and standalone home-
 ```sh
 git clone https://github.com/Ziad0dev/dots ~/dots
 cd ~/dots
-sudo nixos-rebuild build --flake /home/ziad0dev/dots#nixos
-sudo nixos-rebuild switch --flake /home/ziad0dev/dots#nixos
+sudo nixos-rebuild build --flake ~/dots#nixos
+sudo nixos-rebuild switch --flake ~/dots#nixos
 ```
 
-Edit `flake.nix` first — `username` is at the top — and replace `hosts/nixos/hardware-configuration.nix` with your own. The desktop output is built for one machine: [Getting started](docs/install.md) lists every value to change, the files that must exist out-of-band, and the macOS / non-NixOS routes.
+Edit `lib/outputs.nix` first — `username` is at the top — and replace `hosts/nixos/hardware-configuration.nix` with your own. The desktop output is built for one machine: [Getting started](docs/install.md) lists every value to change, the files that must exist out-of-band, and the macOS / non-NixOS routes.
 
 For later rebuilds, after adding any new files to Git:
 
@@ -81,7 +81,7 @@ The rest: [Desktop → keybinds](docs/desktop.md#keybinds).
 ## Layout
 
 ```
-flake.nix     username, hostnames, every output
+flake.nix     inputs; lib/outputs.nix defines username, hostnames, every output
 hosts/        nixos/ · darwin/
 modules/      system config, one file per concern
 home/         home-manager: profiles/ + one module per app

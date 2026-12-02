@@ -48,10 +48,12 @@
         config.dots.secrets.enable
         && lib.hasInfix "\n${k}:" ("\n" + builtins.readFile config.dots.secrets.file);
       hasRcloneOAuth = hasSecret "rclone-gdrive-client-id" && hasSecret "rclone-gdrive-client-secret";
-      mailSecrets = lib.filter hasSecret [
+      # Optional secrets the user reads directly, declared once added to the file.
+      userSecrets = lib.filter hasSecret [
         "mail-gmail-password"
         "mail-proton-password"
         "mail-custom-password"
+        "aoc-session" # Advent of Code login cookie for ~/Ziad0dev/aoc2026's ./aoc fetch
       ];
     in
     lib.mkIf config.dots.secrets.enable (
@@ -63,7 +65,7 @@
         rclone-gdrive-client-id.owner = username;
         rclone-gdrive-client-secret.owner = username;
       }
-      // lib.genAttrs mailSecrets (_: {
+      // lib.genAttrs userSecrets (_: {
         owner = username;
       })
     );

@@ -347,7 +347,7 @@ cmd_import() {
     validate_palette "$tmp/colors.sh" "$name"
     style_read "$tmp/style.conf" 1 >/dev/null
     if [ -f "$tmp/look.conf" ] &&
-        grep -qvE '^[[:space:]]*(#.*)?$|^[a-z]+=[A-Za-z0-9 ._+-]*$' "$tmp/look.conf"; then
+        grep -qvE '^[[:space:]]*(#.*)?$|^[a-z_]+=[A-Za-z0-9 ._+#-]*$' "$tmp/look.conf"; then
         die "import: look.conf has unexpected lines"
     fi
     find "$tmp" -mindepth 1 -maxdepth 1 -type f -exec chmod 0644 {} +

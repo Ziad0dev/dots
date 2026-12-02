@@ -505,6 +505,7 @@ PanelWindow {
                             z: (exposeArea.currentIndex === index) ? 1000 : modelData.zIndex || 0
 
                             function activateWindow() { if (thumb.activateWindow) thumb.activateWindow() }
+                            function refreshThumb() { if (thumb.refreshThumb) thumb.refreshThumb() }
 
                             WindowThumbnail {
                                 id: thumb

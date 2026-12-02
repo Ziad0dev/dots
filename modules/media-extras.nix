@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   mediaRoot = "/mnt/media";
@@ -33,7 +38,11 @@ in
     };
   };
 
-  systemd.services.calibre-web.unitConfig.RequiresMountsFor = [ mediaRoot ];
+  systemd.services.calibre-web = {
+    unitConfig.RequiresMountsFor = [ mediaRoot ];
+    # Preserve nixpkgs' stricter ProtectSystem = "strict" while adding missing hardening defaults.
+    serviceConfig = lib.mapAttrs (_: lib.mkDefault) hardening;
+  };
 
   # whisper.cpp takes its compute backends from llama.cpp's ggml, and the
   # default build is CPU-only. With CUDA it reuses the same CUDA llama.cpp as

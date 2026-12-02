@@ -317,7 +317,7 @@ ThemeAiUsage {
     property var barLayoutControllers: ({})
     property bool _barLayoutSyncing: false
 
-    readonly property bool anyPopupVisible: calendarVisible || cpuVisible || aiUsageVisible
+    readonly property bool anyPopupVisible: calendarVisible || cpuVisible || gpuVisible || thermalVisible || storageVisible || githubVisible || aiUsageVisible
         || memVisible || volVisible || langVisible || controlVisible || networkVisible || bluetoothVisible
         || batteryVisible || brightnessVisible || mprisVisible || weatherVisible || keybindsVisible
         || discoverVisible || workspaceVisible || imagePickerVisible || mediaBrowserVisible || notifVisible
@@ -720,7 +720,7 @@ ThemeAiUsage {
         if (isFinite(x) && x > 0) panelInsetX = x
     }
     readonly property bool anchoredPanelVisible: calendarVisible || cpuVisible || gpuVisible
-        || thermalVisible || aiUsageVisible || langVisible || keybindsVisible
+        || thermalVisible || githubVisible || aiUsageVisible || langVisible || keybindsVisible
         || memVisible || volVisible || controlVisible || networkVisible || bluetoothVisible
         || batteryVisible || brightnessVisible || mprisVisible || weatherVisible
         || workspaceVisible || notifVisible || powerProfileVisible || storageVisible

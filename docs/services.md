@@ -2,13 +2,13 @@
 
 ## Ports
 
-On the LAN only Jellyfin, the Soulseek listener and mDNS are admitted; on the tailnet only Jellyfin, the page and the VPN namespace's port mappings. Other services use loopback or the VPN namespace; Radarr and Sonarr bind wildcard sockets but the host firewall admits them only from the VPN namespace bridge.
+On the LAN only Jellyfin, Seerr, Plex, LocalSend, the canary decoys and mDNS are admitted; on the tailnet only Jellyfin, the page and the VPN namespace's port mappings. Other services use loopback or the VPN namespace; Radarr and Sonarr bind wildcard sockets but the host firewall admits them only from the VPN namespace bridge.
 
 | Service | Address | Reachable from |
 |---|---|---|
 | Jellyfin | `:8096` http, `:8920` https; `tailscale serve` on 8443 | LAN (`enp5s0`) and tailnet (`tailscale0`) |
 | Seerr (Jellyseerr) | `:5055` | LAN (`enp5s0`) and tailnet (`tailscale0`) |
-| soulseek-rs | `:2234` | LAN (router port forward) |
+| soulseek-rs | `:2234` | not opened (the WAN is behind CGNAT, so no port forward can reach it) |
 | qBittorrent web UI | `:8081` in namespace `wg` | tailnet via port mapping; host at `http://192.168.15.1:8081` (only Sonarr, Radarr and your user) |
 | Prowlarr | `:9696` in namespace `wg` | tailnet via port mapping; host at the namespace address |
 | FlareSolverr | `127.0.0.1:8191` in namespace `wg` | Prowlarr only |
@@ -22,6 +22,7 @@ On the LAN only Jellyfin, the Soulseek listener and mDNS are admitted; on the ta
 | MPD | `127.0.0.1:6600` (socket-activated) | host |
 | hello-page | `127.0.0.1:8137` → `tailscale serve` on 443 | tailnet (HTTPS) |
 | Avahi | `:5353/udp` | LAN |
+| Canary honeypot (`dots-canary`) | `:2222`, `:8888`, `:3389` | LAN (`enp5s0`) only |
 
 ## Media
 
@@ -225,6 +226,19 @@ dots-daw run fl ~/Downloads/flstudio.exe
 dots-daw launch fl                      # auto-locate and launch FL Studio (also in Fuzzel / app launchers)
 dots-daw vst-sync ~/.local/share/dots-daw/fl/drive_c/Program\ Files/Common\ Files/VST3
 dots-daw status
+```
+
+## Canary tripwires
+
+`modules/canary.nix` (`dots.canary.*`) provides native Canarytokens / OpenCanary-style intrusion detection for the OS and LAN:
+
+- **OS file tripwires:** Kernel audit rules (`security.audit.rules`, key `dots_canary`) watch decoy files (`~/.ssh/id_rsa_prod`, `~/.config/dots-canary/aws-prod.env`, `~/.config/dots-canary/passwords.kdbx`, automatically excluded from Restic backups) and log the exact PID, UID, executable, and path to journald.
+- **LAN honeypot:** `dots-canary.service` (sandboxed static system user `dots-canary`, LAN/loopback-only egress unless `webhookUrlFile` is set) listens on decoy TCP ports `2222` (fake SSH), `8888` (fake HTTP 401 admin), and `3389` (RDP) opened only on `dots.lanInterface`.
+- **Alerts:** Broadcast over `/run/dots-canary/alerts` to `dots-canary-notify.service` for urgent desktop notifications (`notify-send -u critical`), logged to `journalctl -u dots-canary`, and optionally POSTed to an ntfy or Discord webhook via `dots.canary.webhookUrlFile` (e.g. `/run/secrets/canary-webhook` loaded via `LoadCredential`).
+
+```fish
+dots-canary status    # show decoy files, LAN ports, service state, and recent alerts
+dots-canary test      # trip one file decoy and one port decoy to verify alerting
 ```
 
 ## Containers and VMs

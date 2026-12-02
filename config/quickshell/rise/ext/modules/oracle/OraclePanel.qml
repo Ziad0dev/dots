@@ -253,11 +253,11 @@ Item {
                     selectByMouse: true
                     wrapMode: Text.Wrap
                     textFormat: msg.mine ? TextEdit.PlainText : TextEdit.MarkdownText
-                    // Escape raw HTML tags (e.g. <img>, <a>) before MarkdownText
+                    // Escape raw HTML tags and Markdown image syntax before MarkdownText
                     // so model output can't trigger remote image fetches or rich HTML.
                     text: {
                         const raw = msg.modelData.content || (panel.oracle.streaming && !msg.pondering ? "…" : "")
-                        return msg.mine ? raw : String(raw).replace(/<(?=\/?[a-zA-Z!])/g, "&lt;")
+                        return msg.mine ? raw : String(raw).replace(/<(?=\/?[a-zA-Z!])/g, "&lt;").replace(/!\[/g, "\\![")
                     }
                     color: msg.modelData.role === "error" ? Colors.error : Colors.on_surface
                     selectionColor: Colors.withAlpha(Colors.primary, 0.5)

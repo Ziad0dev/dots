@@ -123,7 +123,11 @@ PanelWindow {
                 visible: island.mode === "record"
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: "REC " + (root.screenRecordingElapsed || "00:00")
+                text: {
+                    var s = Math.max(0, Math.floor(Number(root.screenRecordingElapsed) || 0))
+                    var m = Math.floor(s / 60), r = s % 60
+                    return "REC " + (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r
+                }
                 color: root.ink
                 font.family: root.mono
                 font.pixelSize: 10
@@ -285,9 +289,12 @@ PanelWindow {
                 width: parent.width - stopBtn.width - 10
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
-                text: island.mode === "record"
-                    ? "Recording · " + (root.screenRecordingElapsed || "00:00")
-                    : "Dictation · " + root.voxState
+                text: {
+                    if (island.mode !== "record") return "Dictation · " + root.voxState
+                    var s = Math.max(0, Math.floor(Number(root.screenRecordingElapsed) || 0))
+                    var m = Math.floor(s / 60), r = s % 60
+                    return "Recording · " + (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r
+                }
                 color: root.ink
                 font.family: root.mono
                 font.pixelSize: 11

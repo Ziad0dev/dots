@@ -33,11 +33,15 @@ PanelWindow {
     property var items: []
     property string armedPid: ""
     property string armedMode: ""   // "term" (for protected session procs) or "kill"
-    readonly property var protectedComms: ["Hyprland", "quickshell", "systemd", "dbus-broker", "pipewire", "wireplumber"]
+    readonly property var protectedComms: ["Hyprland", "quickshell", "qs", "systemd", "dbus-broker", "dbus-daemon", "pipewire", "pipewire-pulse", "wireplumber", "Xwayland", "xdg-desktop-portal"]
     Timer { id: disarmTimer; interval: 3500; onTriggered: { procWin.armedPid = ""; procWin.armedMode = "" } }
 
     function isProtected(comm) {
-        return protectedComms.indexOf(String(comm || "")) >= 0
+        var raw = String(comm || "")
+        var c = raw.replace(/^\./, "").replace(/-wrap\w*$/, "")
+        return protectedComms.some(function (p) {
+            return p === c || (p.indexOf(c) === 0 && raw.length >= 15) || c.indexOf(p + "-") === 0
+        })
     }
 
     readonly property var filtered: {
@@ -109,9 +113,10 @@ PanelWindow {
 
     Process {
         id: psProc
+        stdinEnabled: false
         command: [
             "ps", "-u", Quickshell.env("USER") || "1000",
-            "-eo", "pid=,pcpu=,rss=,comm=",
+            "-o", "pid=,pcpu=,rss=,comm=",
             "--sort=" + (procWin.sortBy === "mem" ? "-rss" : "-pcpu")
         ]
         running: false

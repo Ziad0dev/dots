@@ -239,14 +239,14 @@ writable() { [ -L "$1" ] && rm -f "$1"; mkdir -p "$(dirname "$1")"; }
 xml() { local s=${1//&/&amp;}; s=${s//</&lt;}; printf '%s' "${s//>/&gt;}"; }
 
 qtct() {
-    local v=$1 file="$CFG/qt${1}ct/qt${1}ct.conf" icons=$2 font=$3 fsize=$4 mono=$5 tail
+    local v=$1 file="$CFG/qt${1}ct/qt${1}ct.conf" icons=$2 font=$3 fsize=$4 mono=$5 msize=${6:-$4} tail
     [ "$v" = 5 ] && tail="-1,5,50,0,0,0,0,0" || tail="-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     writable "$file"
     {
         printf '[Appearance]\nicon_theme=%s\nstyle=kvantum\n' "$icons"
         if [ -n "$font" ] || [ -n "$mono" ]; then
             printf '\n[Fonts]\n'
-            [ -n "$mono" ] && printf 'fixed="%s,%s,%s"\n' "$mono" "$fsize" "$tail"
+            [ -n "$mono" ] && printf 'fixed="%s,%s,%s"\n' "$mono" "$msize" "$tail"
             [ -n "$font" ] && printf 'general="%s,%s,%s"\n' "$font" "$fsize" "$tail"
         fi
         true # the group's status is its last command's: with no UI font that was
@@ -277,7 +277,7 @@ cmd_apply() {
         dconf write "$DCONF/cursor-theme" "$(gv "$cursor")"
         dconf write "$DCONF/cursor-size" "$csize"
         if [ -n "$font" ]; then dconf write "$DCONF/font-name" "$(gv "$font $fsize")"; else dconf reset "$DCONF/font-name"; fi
-        if [ -n "$mono" ]; then dconf write "$DCONF/monospace-font-name" "$(gv "$mono $fsize")"; else dconf reset "$DCONF/monospace-font-name"; fi
+        if [ -n "$mono" ]; then dconf write "$DCONF/monospace-font-name" "$(gv "$mono ${msize:-$fsize}")"; else dconf reset "$DCONF/monospace-font-name"; fi
     fi
 
     # GTK's settings.ini: what apps read without the settings portal (XWayland,
@@ -298,8 +298,8 @@ cmd_apply() {
     done
 
     # Qt (qtct + Kvantum): read when an app starts
-    qtct 5 "$icons" "$font" "$fsize" "$mono"
-    qtct 6 "$icons" "$font" "$fsize" "$mono"
+    qtct 5 "$icons" "$font" "$fsize" "$mono" "${msize:-$fsize}"
+    qtct 6 "$icons" "$font" "$fsize" "$mono" "${msize:-$fsize}"
     local kv="$CFG/Kvantum/kvantum.kvconfig"
     writable "$kv"
     printf '[General]\ntheme=%s\n' "$kvantum" >"$kv.tmp" && mv -f "$kv.tmp" "$kv"

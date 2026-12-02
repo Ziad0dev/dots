@@ -62,7 +62,7 @@ Singleton {
 
         let p = Qt.createQmlObject('import QtQuick; import Quickshell.Io; Process { stdinEnabled: false }', root);
         p.command = ["touch", "--", filePath];
-        p.onExited.connect(function(exitCode) {
+        p.exited.connect(function(exitCode) {
             console.debug("Created file:", filePath, "exit code:", exitCode);
             p.destroy();
             if (callback)
@@ -78,7 +78,7 @@ Singleton {
 
         let p = Qt.createQmlObject('import QtQuick; import Quickshell.Io; Process { stdinEnabled: false }', root);
         p.command = ["rm", "-f", "--", filePath];
-        p.onExited.connect(function(exitCode) {
+        p.exited.connect(function(exitCode) {
             console.debug("Removed file:", filePath, "exit code:", exitCode);
             p.destroy();
             if (callback)
@@ -94,7 +94,7 @@ Singleton {
 
         let p = Qt.createQmlObject('import QtQuick; import Quickshell.Io; Process { stdinEnabled: false }', root);
         p.command = ["mv", "--", oldPath, newPath];
-        p.onExited.connect(function(exitCode) {
+        p.exited.connect(function(exitCode) {
             console.debug("Renamed file:", oldPath, "→", newPath, "exit code:", exitCode);
             p.destroy();
             if (callback)

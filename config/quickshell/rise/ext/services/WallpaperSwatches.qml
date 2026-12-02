@@ -249,12 +249,12 @@ Singleton {
             root.revision++;
             root._loaded = true;
             if (root._files)
-                root.ensure(root._files);
+                root.ensure(root._files, root._want);
         }
         onLoadFailed: {
             root._loaded = true;
             if (root._files)
-                root.ensure(root._files);
+                root.ensure(root._files, root._want);
         }
     }
 }

@@ -138,18 +138,22 @@ def main():
                         continue
                     queue.appendleft(name)
 
+    folder_real = os.path.realpath(folder)
+
     def work():
         while True:
             with lock:
                 if not queue:
                     return
                 name = queue.popleft()
-            if not name or "/" in name or "\\" in name or ".." in name:
+            if not name or name.startswith("/") or "\\" in name or "\0" in name or ".." in name.split("/"):
                 continue
             path = os.path.join(folder, name)
             try:
+                if os.path.commonpath([folder_real, os.path.realpath(path)]) != folder_real:
+                    continue
                 st = os.stat(path)
-            except OSError:
+            except (OSError, ValueError):
                 continue
             record = {"n": name, "m": int(st.st_mtime), "s": st.st_size}
             image = path

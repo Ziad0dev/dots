@@ -254,8 +254,8 @@ Item {
             }
 
             // Whole-pixel steps on a timer (50 px/s, 2 s hold, 0.9 s hold at the end).
-            // A NumberAnimation redraws the bar every display frame, and each redraw
-            // makes Hyprland re-composite the screen: 240 times a second on DP-1.
+            // A NumberAnimation redraws the bar every display frame, forcing Hyprland
+            // to re-composite on every display refresh.
             Timer {
                 id: marqueeAnim
                 property int phase: 0   // 0 = hold at start, 1 = scrolling, 2 = hold at end

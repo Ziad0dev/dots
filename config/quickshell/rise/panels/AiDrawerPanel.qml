@@ -26,15 +26,19 @@ PanelWindow {
     property bool busy: false
     property string statusNote: ""
     property var activeXhr: null
+    property var tagsXhr: null
     property int streamOffset: 0
 
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
-    Component.onCompleted: {
-        loaded = true
-        fetchModels()
+    Component.onCompleted: loaded = true
+    Component.onDestruction: {
+        stopStream()
+        if (tagsXhr) {
+            tagsXhr.abort()
+            tagsXhr = null
+        }
     }
-    Component.onDestruction: stopStream()
 
     property real reveal: loaded && root.aiDrawerVisible ? 1 : 0
     Behavior on reveal {
@@ -51,10 +55,17 @@ PanelWindow {
     ListModel { id: messages }
 
     function fetchModels() {
+        if (tagsXhr) {
+            tagsXhr.abort()
+            tagsXhr = null
+        }
         var xhr = new XMLHttpRequest()
+        tagsXhr = xhr
         xhr.open("GET", apiBase + "/api/tags")
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (ai.tagsXhr !== xhr) return
+            ai.tagsXhr = null
             if (xhr.status !== 200) {
                 ai.statusNote = "Ollama offline (127.0.0.1:11434)"
                 return

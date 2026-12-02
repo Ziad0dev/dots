@@ -12,7 +12,7 @@ Singleton {
     id: root
 
     readonly property list<Connection> connections: []
-    readonly property list<string> savedNetworks: []
+    property list<string> savedNetworks: []
     readonly property Connection active: connections.find(c => c.active) ?? null
     // Every access point in the last scan: { ssid, bssid, signal, frequency,
     // band ("2.4" | "5" | "6"), channel, bandwidth (MHz), rate (Mbit/s),
