@@ -24,8 +24,9 @@ import qs.ext.services as Services
 Scope {
     Variants {
         // None while another program draws the wallpaper (a wallpaper
-        // command is set).
-        model: Services.WallpaperEngine.external ? [] : Quickshell.screens
+        // command is set). Only on the primary/bar screen so secondary
+        // monitors don't allocate a second fullscreen surface + video decoder.
+        model: Services.WallpaperEngine.external ? [] : (Services.DesktopWidgets.screen ? [Services.DesktopWidgets.screen] : [])
 
         PanelWindow {
             id: win
@@ -33,7 +34,7 @@ Scope {
             required property ShellScreen modelData
 
             // Transition per desktop theme (see the shader).
-            readonly property var modes: ({ "": 0, hud: 1, terminal: 2, cosmos: 3, zen: 4, xianxia: 5, cyberpunk: 6, wabisabi: 7, artdeco: 8, gothic: 9, newspaper: 10, wasteland: 11, observatory: 12, abyss: 13, devaloka: 14, siege: 15 })
+            readonly property var modes: ({ "": 0, acrylic: 4, braun: 0, swiss: 10, noir: 4, atelier: 4, hud: 1, terminal: 2, cosmos: 3, zen: 4, xianxia: 5, cyberpunk: 6, wabisabi: 7, artdeco: 8, gothic: 9, newspaper: 10, wasteland: 11, observatory: 12, abyss: 13, devaloka: 14, siege: 15 })
             readonly property int mode: modes[Services.DesktopTheme.enabled ? Services.DesktopTheme.theme : ""] ?? 0
 
             property Wall front: imgA

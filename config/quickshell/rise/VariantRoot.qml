@@ -437,6 +437,11 @@ Item {
     PanelLife { id: lookPickerLife; open: theme.lookPickerVisible }
     PanelLife { id: processLife; open: theme.processVisible }
     PanelLife { id: gameBarLife; open: theme.gameBarVisible }
+    PanelLife { id: keybindsLife; open: theme.keybindsVisible }
+    PanelLife { id: discoverLife; open: theme.discoverVisible }
+    PanelLife { id: overviewLife; open: theme.overviewVisible }
+    PanelLife { id: controlLife; open: theme.controlVisible }
+    PanelLife { id: imagePickerLife; open: theme.imagePickerVisible }
     LazyLoader { active: dashLife.alive; DashboardPanel { root: theme } }
     LazyLoader { active: drawerLife.alive; StyleDrawer { root: theme } }
     LazyLoader { active: utilLife.alive; UtilitiesPanel { root: theme } }
@@ -461,17 +466,17 @@ Item {
     // settings app (Caelestia's Nexus): SUPER + CTRL + I
     Nexus { root: theme }
     ReminderPanel { root: theme }
-    KeybindsPanel { root: theme }
-    DiscoverPanel { root: theme }
+    LazyLoader { active: keybindsLife.alive; KeybindsPanel { root: theme } }
+    LazyLoader { active: discoverLife.alive; DiscoverPanel { root: theme } }
     WorkspacePanel { root: theme }
-    LazyLoader { active: true; OverviewPanel { root: theme } }
-    ControlPanel { root: theme }
+    LazyLoader { active: overviewLife.alive; OverviewPanel { root: theme } }
+    LazyLoader { active: controlLife.alive; ControlPanel { root: theme } }
     TrayMenu { root: theme }
 
-    // Picker variants: only the selected pickerStyle is instantiated.
-    LazyLoader { active: theme.pickerStyle === "tanzaku" || theme.pickerStyle === "";  ImageCarouselPanel       { root: theme } }
-    LazyLoader { active: theme.pickerStyle === "hearthstone";                           ImageCarouselHearthstone { root: theme } }
-    LazyLoader { active: theme.pickerStyle === "carousel";                              ImageCarouselCarousel    { root: theme } }
+    // Picker variants: only the selected pickerStyle is instantiated, and only while open.
+    LazyLoader { active: imagePickerLife.alive && (theme.pickerStyle === "tanzaku" || theme.pickerStyle === ""); ImageCarouselPanel       { root: theme } }
+    LazyLoader { active: imagePickerLife.alive && theme.pickerStyle === "hearthstone";                           ImageCarouselHearthstone { root: theme } }
+    LazyLoader { active: imagePickerLife.alive && theme.pickerStyle === "carousel";                              ImageCarouselCarousel    { root: theme } }
     LazyLoader { active: true; AppLauncher { root: theme } }
     LazyLoader { active: theme.clipboardVisible; ClipboardPanel { root: theme } }
     LazyLoader { active: theme.mediaBrowserVisible && (theme.pickerStyle === "tanzaku" || theme.pickerStyle === "");  MediaBrowserPanel        { root: theme } }

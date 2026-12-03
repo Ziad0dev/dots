@@ -149,6 +149,8 @@ Item {
                         spacing: 8
 
                         StyledText {
+                            width: Math.min(implicitWidth, Math.max(0, parent.width - srcBadge.width - parent.spacing))
+                            elide: Text.ElideRight
                             text: catCard.modelData.label
                             font.pixelSize: 14
                             font.weight: Font.DemiBold
@@ -156,6 +158,7 @@ Item {
                         }
 
                         Rectangle {
+                            id: srcBadge
                             anchors.verticalCenter: parent.verticalCenter
                             width: srcText.implicitWidth + 10
                             height: 16
@@ -222,6 +225,8 @@ Item {
 
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, Math.max(0, side.width - 44))
+                    elide: Text.ElideRight
                     text: "Match the theme for everything"
                     font.pixelSize: 12
                     font.weight: Font.DemiBold

@@ -70,7 +70,10 @@ PanelWindow {
         UiText {
             id: toggleText
             anchors.left: parent.left
+            anchors.right: togglePill.left
+            anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideRight
             text: parent.label
             color: parent.active || toggleMa.containsMouse ? root.seal : root.ink
             font.family: root.mono
@@ -79,6 +82,7 @@ PanelWindow {
             Behavior on color { CAnim { ms: 120 } }
         }
         Rectangle {
+            id: togglePill
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: 30
@@ -720,11 +724,11 @@ PanelWindow {
                     }
                 }
 
-                // display style: two rows of four tiles
+                // display style: four rows of three roomy tiles
                 Grid {
                     id: wsStyleRow
                     width: parent.width
-                    columns: 4
+                    columns: 3
                     spacing: 4
                     readonly property var opts: [
                         { label: "Default",   mode: "default"   },
@@ -755,6 +759,9 @@ PanelWindow {
                             Behavior on color { CAnim { ms: 120 } }
                             UiText {
                                 anchors.centerIn: parent
+                                width: Math.max(0, parent.width - 6)
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
                                 text: wssTile.modelData.label
                                 color: (wssTile.on || wssTile.hovered) ? root.seal : root.ink
                                 font.family: root.mono; font.pixelSize: 10

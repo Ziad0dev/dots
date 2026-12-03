@@ -113,7 +113,7 @@ Scope {
                 }
                 Column {
                     x: row.icon !== "" ? 46 : 14
-                    width: parent.width - x - tail.width - 24
+                    width: Math.max(0, parent.width - x - tail.width - 24)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
                     UiText {
@@ -626,7 +626,13 @@ Scope {
                             required property var modelData
                             icon: modelData.icon
                             title: modelData.k
-                            UiText { text: String(infoRow.modelData.v || "…"); color: win.t.sumi; font.family: win.t.mono; font.pixelSize: 12 }
+                            UiText {
+                                width: Math.min(implicitWidth, Math.max(0, infoRow.width * 0.62))
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                text: String(infoRow.modelData.v || "…")
+                                color: win.t.sumi; font.family: win.t.mono; font.pixelSize: 12
+                            }
                         }
                     }
                     Process {

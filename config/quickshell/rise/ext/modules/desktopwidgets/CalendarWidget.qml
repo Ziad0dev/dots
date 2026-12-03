@@ -44,7 +44,13 @@ WidgetFrame {
 
         Text {
             id: header
-            anchors.centerIn: parent
+            anchors.left: prev.right
+            anchors.right: next.left
+            anchors.leftMargin: 4
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
             text: WidgetStyle.label(root.shown.toLocaleDateString(Qt.locale(), "MMMM yyyy"), root.st)
             font.family: root.st.display
             font.pixelSize: 17
@@ -54,6 +60,7 @@ WidgetFrame {
         }
 
         Glyph {
+            id: next
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: "chevron_right"

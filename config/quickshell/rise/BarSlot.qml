@@ -89,7 +89,7 @@ PanelWindow {
     readonly property bool autoHide: barSlot.root.styleAutoHide
     readonly property bool barOnTop: barSlot.root.barPosition !== "bottom"
     property bool pointerOnBar: false
-    readonly property bool barShown: !autoHide || pointerOnBar
+    readonly property bool barShown: !autoHide || (pointerOnBar && !barSlot.root.styleDynamicIsland)
                                      || barSlot.root.anyPopupVisible || barSlot.root.anchoredPanelVisible
                                      || barSlot.root.barUnlocked
     // a fullscreen window hides the Top layer this bar lives on, so anything

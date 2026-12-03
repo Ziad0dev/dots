@@ -839,7 +839,8 @@ Item {
                 text: "Wanders"
             }
 
-            Row {
+            Flow {
+                width: parent.width
                 spacing: 8
 
                 Repeater {

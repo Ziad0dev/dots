@@ -6,6 +6,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
 import qs.ext.colors
+import qs.ext.services as Services
 
 PanelWindow {
     id: musicVis
@@ -19,7 +20,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Bottom
 
-    WlrLayershell.namespace: "dots-ext-visualizer"
+    WlrLayershell.namespace: "quickshell-deskvisualizer"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -32,7 +33,7 @@ PanelWindow {
 
     Process {
         id: cavaProc
-        running: musicVis.visible
+        running: musicVis.visible && !Services.Hyprland.covered(musicVis.screen)
         // Keeps the NVIDIA GL driver out of cava (see services/Cava.qml).
         environment: ({ "__GLX_VENDOR_LIBRARY_NAME": null })
 

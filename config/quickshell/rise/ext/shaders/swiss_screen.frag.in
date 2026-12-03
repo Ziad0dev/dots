@@ -1,0 +1,26 @@
+#version 320 es
+// Static screen grade for the Swiss Grid desktop theme.
+precision highp float;
+
+in vec2 v_texcoord;
+uniform sampler2D tex;
+out vec4 fragColor;
+
+const float strength = @STRENGTH@;
+const float strong = @STRONG@;
+
+float grain(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+void main() {
+    vec4 c = texture(tex, v_texcoord);
+    float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+
+    // Crisp editorial monochrome lean with clean tonal separation.
+    c.rgb = mix(c.rgb, vec3(lum), (0.12 + 0.14 * strong) * strength);
+    c.rgb = mix(c.rgb, smoothstep(0.0, 1.0, c.rgb), 0.10 * strength * (1.0 + strong));
+    c.rgb += (grain(floor(gl_FragCoord.xy)) - 0.5) * (0.012 * strong * strength);
+
+    fragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+}

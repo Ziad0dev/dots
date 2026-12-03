@@ -252,13 +252,17 @@ PanelWindow {
                         width: parent.width
                         height: 20
                         UiText {
+                            id: ghUserLbl
                             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                             text: ghPanel.root.ghUser ? "@" + ghPanel.root.ghUser : "GITHUB"
                             color: ghPanel.root.ink
                             font.family: ghPanel.root.mono; font.pixelSize: 12; font.weight: Font.Medium
                         }
                         UiText {
+                            anchors.left: ghUserLbl.right; anchors.leftMargin: 10
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideLeft
                             text: ghPanel.filterText ? "/" + ghPanel.filterText : ghPanel.root.ghFetchedAgo()
                             color: ghPanel.filterText ? ghPanel.root.seal : ghPanel.root.sumi
                             font.family: ghPanel.root.mono; font.pixelSize: 10

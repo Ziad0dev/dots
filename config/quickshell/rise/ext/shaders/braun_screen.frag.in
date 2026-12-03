@@ -1,0 +1,25 @@
+#version 320 es
+// Static screen grade for the Studio (Braun) desktop theme.
+precision highp float;
+
+in vec2 v_texcoord;
+uniform sampler2D tex;
+out vec4 fragColor;
+
+const float strength = @STRENGTH@;
+const float strong = @STRONG@;
+
+void main() {
+    vec4 c = texture(tex, v_texcoord);
+    float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+
+    // Matte industrial restraint: mildly desaturate loud hues and deepen mid-shadows.
+    c.rgb = mix(c.rgb, vec3(lum), (0.06 + 0.06 * strong) * strength);
+    c.rgb = pow(max(c.rgb, 0.0), vec3(1.0 + 0.04 * strength * (1.0 + strong)));
+
+    vec2 d = v_texcoord - 0.5;
+    float r = length(d * vec2(1.0, 1.1));
+    c.rgb *= 1.0 - smoothstep(0.65, 1.05, r) * 0.09 * strength;
+
+    fragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a);
+}

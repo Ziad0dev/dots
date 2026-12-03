@@ -22,7 +22,7 @@ PanelWindow {
     MprisSelect { id: sel }
     readonly property bool running: root.styleDeskVisualiser && sel.playing && desktopEmpty
 
-    visible: root.styleDeskVisualiser
+    visible: root.styleDeskVisualiser && (vis.running || barsRow.opacity > 0)
     color: "transparent"
     anchors { bottom: true; left: true; right: true }
     margins {
@@ -40,6 +40,8 @@ PanelWindow {
     property var levels: []
     Process {
         running: vis.running
+        // Keeps the NVIDIA GL driver out of cava (see ext/services/Cava.qml).
+        environment: ({ "__GLX_VENDOR_LIBRARY_NAME": null })
         command: ["bash", "-c",
             "command -v cava >/dev/null 2>&1 || exit 0; " +
             "exec cava -p <(printf '%s\\n' " +
@@ -64,6 +66,7 @@ PanelWindow {
     // bars grow up from the bottom edge, mirrored around the centre so the
     // bass sits in the middle; no Behavior, cava already smooths at 30 fps
     Row {
+        id: barsRow
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         readonly property real slot: (vis.width - 96) / (2 * vis.bands)

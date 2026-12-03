@@ -170,11 +170,15 @@ Item {
                     StyledText {
                         anchors.left: parent.left
                         anchors.leftMargin: 14
+                        anchors.right: unitId.left
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
                         text: panel.oracle.unitInfo[unitRow.modelData] || unitRow.modelData
                         font.pixelSize: 14
                     }
                     StyledText {
+                        id: unitId
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter

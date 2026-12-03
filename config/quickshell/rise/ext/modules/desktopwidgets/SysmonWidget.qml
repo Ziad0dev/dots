@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/modules/desktopwidgets/SysmonWidget.qml), GPL-3.0-or-later.
 import QtQuick
+import QtQuick.Shapes
 import qs.ext.colors
 import qs.ext.services as Services
 
@@ -73,44 +74,56 @@ WidgetFrame {
     }
 
     // CPU history: a line chart, block characters on the console.
-    Canvas {
+    Shape {
         id: spark
         width: 260
         height: 34
         visible: root.st.frame !== "console" && root.st.frame !== "bare"
+        preferredRendererType: Shape.CurveRenderer
+        asynchronous: true
 
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
+        readonly property var linePoints: {
+            if (!visible)
+                return [];
             const h = root.history;
             if (h.length < 2)
-                return;
+                return [];
             const step = width / 39;
             const x0 = width - (h.length - 1) * step;
-            ctx.beginPath();
+            const pts = [];
             for (let i = 0; i < h.length; i++) {
                 const x = x0 + i * step;
                 const y = height - 2 - (height - 4) * Math.min(1, h[i] / 100);
-                if (i === 0)
-                    ctx.moveTo(x, y);
-                else
-                    ctx.lineTo(x, y);
+                pts.push(Qt.point(x, y));
             }
-            ctx.strokeStyle = root.accent;
-            ctx.lineWidth = root.st.frame === "chamfer" || root.st.frame === "neon" ? 1.5 : 2;
-            ctx.stroke();
-            ctx.lineTo(width, height);
-            ctx.lineTo(x0, height);
-            ctx.closePath();
-            ctx.fillStyle = Colors.withAlpha(root.accent, 0.15);
-            ctx.fill();
+            return pts;
+        }
+        readonly property var fillPoints: {
+            const pts = linePoints;
+            if (pts.length < 2)
+                return [];
+            return pts.concat([Qt.point(width, height), Qt.point(pts[0].x, height), pts[0]]);
         }
 
-        Connections {
-            target: root
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillColor: Colors.withAlpha(root.accent, 0.15)
 
-            function onHistoryChanged() {
-                spark.requestPaint();
+            PathPolyline {
+                path: spark.fillPoints
+            }
+        }
+
+        ShapePath {
+            strokeColor: root.accent
+            strokeWidth: root.st.frame === "chamfer" || root.st.frame === "neon" ? 1.5 : 2
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: spark.linePoints
             }
         }
     }

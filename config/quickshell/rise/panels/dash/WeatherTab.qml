@@ -160,9 +160,11 @@ Item {
                     border.color: wt.dash.outlineVariant; border.width: 1
                     Row {
                         anchors.left: parent.left; anchors.leftMargin: 12
+                        anchors.right: parent.right; anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 8
                         IconText {
+                            id: detIcon
                             anchors.verticalCenter: parent.verticalCenter
                             text: parent.parent.modelData.icon
                             color: parent.parent.modelData.color
@@ -170,12 +172,17 @@ Item {
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, parent.width - detIcon.implicitWidth - parent.spacing)
                             DText {
+                                width: parent.width
+                                elide: Text.ElideRight
                                 text: parent.parent.parent.modelData.label
                                 color: wt.dash.onSurfaceVariant
                                 font.pointSize: 9
                             }
                             DText {
+                                width: parent.width
+                                elide: Text.ElideRight
                                 text: parent.parent.parent.modelData.value
                                 color: wt.dash.onSurface
                                 font.pointSize: 12; font.weight: Font.Medium

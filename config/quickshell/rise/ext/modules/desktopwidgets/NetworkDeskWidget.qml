@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 // After lucid's network widget (github.com/Sn3akyy1/lucid, MIT), written for rise.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell.Io
 import qs.ext.colors
 import qs.ext.modules.lock
@@ -18,6 +19,8 @@ WidgetFrame {
     property real up: 0
     property var downHist: []
     property var upHist: []
+    readonly property bool shown: visible && !Services.Hyprland.covered(Services.DesktopWidgets.screen)
+    readonly property real graphTop: Math.max(1, ...downHist, ...upHist)
 
     themeId: Services.DesktopTheme.enabled ? Services.DesktopTheme.theme : ""
     title: WidgetStyle.word("network", themeId)
@@ -28,6 +31,18 @@ WidgetFrame {
         let i = 0;
         while (b >= 1000 && i < units.length - 1) { b /= 1000; i++; }
         return (b >= 100 || i === 0 ? Math.round(b) : b.toFixed(1)) + " " + units[i];
+    }
+    function buildPoints(hist, w, h, top) {
+        if (hist.length < 2)
+            return [];
+        const pts = [];
+        const step = w / 29;
+        for (let i = 0; i < hist.length; i++) {
+            const x = w - (hist.length - 1 - i) * step;
+            const y = h - 2 - (hist[i] / top) * (h - 4);
+            pts.push(Qt.point(x, y));
+        }
+        return pts;
     }
     function sample(text) {
         let rx = 0, tx = 0;
@@ -47,7 +62,6 @@ WidgetFrame {
             up = Math.max(0, (tx - lastTx) / s);
             downHist = downHist.slice(-29).concat([down]);
             upHist = upHist.slice(-29).concat([up]);
-            graph.requestPaint();
         }
         lastRx = rx; lastTx = tx; lastAt = now;
     }
@@ -58,27 +72,28 @@ WidgetFrame {
     }
     Timer {
         interval: 2000
-        running: true
+        running: root.shown
         repeat: true
         triggeredOnStart: true
         onTriggered: { dev.reload(); root.sample(dev.text()); }
     }
 
+    // Static model so delegates are created once instead of rebuilt every 2 s.
     Row {
         spacing: 22
         Repeater {
-            model: [{ icon: "download", v: root.down }, { icon: "upload", v: root.up }]
+            model: ["download", "upload"]
             Row {
-                required property var modelData
+                required property string modelData
                 spacing: 6
                 Glyph {
-                    text: parent.modelData.icon
+                    text: parent.modelData
                     font.pixelSize: 18
                     color: root.accent
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.rate(parent.modelData.v)
+                    text: root.rate(parent.modelData === "download" ? root.down : root.up)
                     font.family: root.st.mono
                     font.pixelSize: 15
                     color: root.ink
@@ -87,27 +102,35 @@ WidgetFrame {
         }
     }
 
-    Canvas {
+    Shape {
         id: graph
         width: 260
         height: 44
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.reset();
-            const top = Math.max(1, ...root.downHist, ...root.upHist);
-            const line = (hist, colour) => {
-                if (hist.length < 2) return;
-                ctx.strokeStyle = colour;
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                hist.forEach((v, i) => {
-                    const x = width - (hist.length - 1 - i) * (width / 29), y = height - 2 - v / top * (height - 4);
-                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-            };
-            line(root.downHist, root.accent);
-            line(root.upHist, Colors.withAlpha(root.ink, 0.5));
+        preferredRendererType: Shape.CurveRenderer
+        asynchronous: true
+
+        ShapePath {
+            strokeColor: root.accent
+            strokeWidth: 1.6
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.buildPoints(root.downHist, graph.width, graph.height, root.graphTop)
+            }
+        }
+
+        ShapePath {
+            strokeColor: Colors.withAlpha(root.ink, 0.5)
+            strokeWidth: 1.6
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+
+            PathPolyline {
+                path: root.buildPoints(root.upHist, graph.width, graph.height, root.graphTop)
+            }
         }
     }
 }

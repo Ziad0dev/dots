@@ -183,18 +183,20 @@ PanelWindow {
 
                 Item {
                     width: parent.width
-                    height: 36
+                    height: Math.max(36, descText.implicitHeight)
                     UiText {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         text: wxPanel.temp !== "" ? wxPanel.tConv(wxPanel.temp) + "°" + (root.weatherImperial ? "F" : "C") : "—"
                         color: root.seal; font.family: root.mono; font.pixelSize: 26; font.weight: Font.Medium
                     }
                     UiText {
+                        id: descText
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: wxPanel.desc
                         color: root.ink; font.family: root.mono; font.pixelSize: 11
                         horizontalAlignment: Text.AlignRight
                         width: parent.width * 0.55; wrapMode: Text.WordWrap
+                        maximumLineCount: 2; elide: Text.ElideRight
                     }
                 }
 

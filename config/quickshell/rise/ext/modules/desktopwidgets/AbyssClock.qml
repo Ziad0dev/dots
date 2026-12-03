@@ -23,6 +23,17 @@ Item {
         id: body
         spacing: 24
 
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "black"
+            shadowOpacity: 0.75
+            shadowBlur: 0.75
+            blurMax: 24
+            shadowHorizontalOffset: 1
+            shadowVerticalOffset: 3
+        }
+
         DiveDial {
             anchors.verticalCenter: parent.verticalCenter
             width: 214
@@ -30,33 +41,11 @@ Item {
             hour: root.now.getHours() % 12 + root.now.getMinutes() / 60
             minute: root.now.getMinutes()
             lower: "−" + Deep.metres(root.metres)
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "black"
-                shadowOpacity: 0.7
-                shadowBlur: 0.7
-                blurMax: 24
-                shadowHorizontalOffset: 2
-                shadowVerticalOffset: 4
-            }
         }
 
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 14
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "black"
-                shadowOpacity: 0.8
-                shadowBlur: 0.8
-                blurMax: 28
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 2
-            }
 
             ZoneGauge {
                 anchors.verticalCenter: parent.verticalCenter

@@ -125,7 +125,7 @@ Scope {
         visible: Services.CavaWidget.enabled && !root.editMode && !Services.Hyprland.covered(root.widgetScreen)
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "dots-ext-cava"
+        WlrLayershell.namespace: "quickshell-deskcava"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusionMode: ExclusionMode.Ignore
 
@@ -301,7 +301,7 @@ Scope {
             screen: root.widgetScreen
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.namespace: "dots-ext-cava"
+            WlrLayershell.namespace: "quickshell-deskcava"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             exclusionMode: ExclusionMode.Ignore
             anchors {

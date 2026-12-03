@@ -76,7 +76,11 @@ WidgetFrame {
                 height: controls.height
 
                 Text {
+                    anchors.left: parent.left
+                    anchors.right: controls.left
+                    anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
                     text: root.has ? root.time(root.media.position) + " / " + root.time(root.media.length) : "--:--"
                     font.family: root.st.mono
                     font.pixelSize: 11

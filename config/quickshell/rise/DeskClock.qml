@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // Desktop clock (STYLE → Desk clock): large time and date on the wallpaper,
@@ -13,7 +14,11 @@ PanelWindow {
     id: desk
     required property var root
 
-    visible: root.styleDeskClock
+    readonly property var monitor: Hyprland.monitorFor(desk.screen)
+    readonly property var workspace: monitor ? monitor.activeWorkspace : null
+    readonly property bool desktopEmpty: !workspace || !workspace.toplevels || workspace.toplevels.values.length === 0
+
+    visible: root.styleDeskClock && desktopEmpty
     color: "transparent"
     anchors { bottom: true; left: true }
     // the face sits padX/padY in from the window's edges, room for the scrim's
@@ -40,17 +45,14 @@ PanelWindow {
         onTriggered: { desk.now = new Date(); restart() }
     }
 
-    Rectangle {
+    RectangularShadow {
         x: face.x - 24; y: face.y - 14
         width: face.width + 48; height: face.height + 28
         radius: 40
+        blur: 44
+        spread: 0
         color: Qt.rgba(0, 0, 0, 0.72)
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blur: 1
-            blurMax: 44
-        }
+        cached: true
     }
 
     Column {

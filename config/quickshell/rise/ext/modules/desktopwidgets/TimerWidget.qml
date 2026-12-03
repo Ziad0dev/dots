@@ -63,14 +63,15 @@ WidgetFrame {
     Process { id: notifier }
 
     // ticks only while running; the time comes from the clock, not from
-    // counting ticks, so a busy moment can't make it drift
+    // counting ticks, so a busy moment can't make it drift. Completion check
+    // keeps running even if the desktop is covered so notifications still fire.
     Timer {
-        interval: 250
-        running: root.running
+        interval: 500
+        running: root.running && root.mode !== "stopwatch"
         repeat: true
         onTriggered: {
             const now = (Date.now() - root.startedAt) / 1000;
-            if (root.mode === "stopwatch" || root.elapsed + now < root.total)
+            if (root.elapsed + now < root.total)
                 return;
             if (root.mode === "timer") {
                 root.running = false;
@@ -87,17 +88,23 @@ WidgetFrame {
             }
         }
     }
-    // shows the running time; the state above only changes on start, pause and the end
-    property real tick: 0
+    // shows the running time; only updates whole seconds and pauses when covered
+    readonly property bool shown: visible && !Services.Hyprland.covered(Services.DesktopWidgets.screen)
+    property int tickSec: 0
     Timer {
-        interval: 200
-        running: root.running
+        interval: 500
+        running: root.running && root.shown
         repeat: true
-        onTriggered: root.tick = (Date.now() - root.startedAt) / 1000
+        triggeredOnStart: true
+        onTriggered: {
+            const s = Math.floor((Date.now() - root.startedAt) / 1000);
+            if (s !== root.tickSec)
+                root.tickSec = s;
+        }
     }
-    readonly property real live: running ? elapsed + tick : elapsed
+    readonly property real live: running ? elapsed + tickSec : elapsed
     readonly property real liveShown: mode === "stopwatch" ? live : Math.max(0, total - live)
-    onRunningChanged: tick = 0
+    onRunningChanged: tickSec = 0
 
     // the modes
     Row {
@@ -125,13 +132,11 @@ WidgetFrame {
         }
     }
 
-    Item {
+    Column {
         width: 230
-        height: 76
+        spacing: 2
 
         Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
             text: root.fmt(root.liveShown)
             font.family: root.st.mono
             font.pixelSize: 40
@@ -153,10 +158,9 @@ WidgetFrame {
         }
 
         Text {
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 8
             visible: root.mode === "pomodoro"
+            width: parent.width
+            elide: Text.ElideRight
             text: (root.onBreak ? "Break" : "Work") + " · " + root.rounds + " done"
             font.family: root.st.font
             font.pixelSize: 12
@@ -191,14 +195,11 @@ WidgetFrame {
     Row {
         spacing: 14
         Repeater {
-            model: [
-                { icon: root.running ? "pause" : "play_arrow", act: "toggle" },
-                { icon: "restart_alt", act: "reset" }
-            ]
+            model: ["toggle", "reset"]
             Glyph {
                 id: button
-                required property var modelData
-                text: modelData.icon
+                required property string modelData
+                text: modelData === "toggle" ? (root.running ? "pause" : "play_arrow") : "restart_alt"
                 font.pixelSize: 26
                 color: buttonArea.containsMouse ? root.accent : root.ink
                 MouseArea {
@@ -206,7 +207,7 @@ WidgetFrame {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: button.modelData.act === "toggle" ? root.toggle() : root.reset()
+                    onClicked: button.modelData === "toggle" ? root.toggle() : root.reset()
                 }
             }
         }

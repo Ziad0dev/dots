@@ -110,6 +110,7 @@ Item {
         id: hint
         anchors.top: mock.bottom
         anchors.topMargin: 14
+        width: mock.width
         spacing: 8
 
         Glyph {
@@ -121,6 +122,8 @@ Item {
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, hint.width - 26)
+            wrapMode: Text.WordWrap
             text: "Drag widgets here, or grab them anywhere on the desktop. They take on the look of the desktop theme" + (tab.themeId ? " (" + Services.DesktopTheme.current.name + ")." : ".")
             font.pixelSize: 12
             color: Colors.on_surface_variant
@@ -233,6 +236,8 @@ Item {
                         spacing: 2
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: card.modelData.name
                             font.pixelSize: 15
                             font.weight: Font.DemiBold

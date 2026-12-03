@@ -24,7 +24,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
 
-    WlrLayershell.namespace: "dots-ext-disc"
+    WlrLayershell.namespace: "quickshell-deskdisc"
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: -1
     color: "transparent"

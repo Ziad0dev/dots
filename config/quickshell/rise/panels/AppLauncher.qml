@@ -398,7 +398,7 @@ PanelWindow {
                 Column {
                     anchors {
                         left: parent.left; leftMargin: 56
-                        right: parent.right; rightMargin: 14
+                        right: parent.right; rightMargin: modelData.kind === "menu" ? 38 : 14
                         verticalCenter: parent.verticalCenter
                     }
                     spacing: 2

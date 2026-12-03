@@ -43,6 +43,106 @@ Singleton {
     // theme's toned accents.
     readonly property var themes: [
         {
+            id: "acrylic",
+            name: "Liquid Glass",
+            tagline: "Smoked glass desktop",
+            icon: "layers",
+            lockTheme: "zen",
+            description: "Refined smoked glassmorphism: translucent dark cards with a crisp top specular rim, rounded windows with soft depth shadows, Inter typography, and clean wallpaper blur.",
+            hypr: { rounding: 16, range: 32, power: 3, shadow: "00000048", inactive: "00000030", border: { active: ["primary", "outline_variant"], angle: 135, inactive: "outline_variant", inactiveAlpha: "40" } },
+            bar: { shape: "soft", font: "Inter Variable", weight: Font.Medium, sizeDelta: 0, letterSpacing: 0.2, border: 1, borderRole: "primary", borderAlpha: 0.25 },
+            effects: {
+                subtle: "A light frosted sheen and gentle depth vignette.",
+                strong: "Richer glass contrast with a subtle specular highlight lift."
+            },
+            changes: [
+                { icon: "rounded_corner", text: "Rounded windows with soft depth shadows and a subtle accent-tinted rim" },
+                { icon: "layers", text: "Smoked glass widget cards with a 1 px specular top-edge highlight" },
+                { icon: "text_fields", text: "Clean Inter Variable typography across the bar and widgets" },
+                { icon: "schedule", text: "Frosted glass pill clock" }
+            ]
+        },
+        {
+            id: "braun",
+            name: "Studio",
+            tagline: "Industrial minimal desktop",
+            icon: "tune",
+            lockTheme: "zen",
+            description: "Dieter Rams / Teenage Engineering functionalism: matte anodized graphite panels, crisp 6 px corners, hairline borders, tabular mono numbers, and a single surgical accent LED.",
+            hypr: { rounding: 6, range: 20, power: 3, shadow: "00000055", inactive: "00000038", border: { active: ["primary"], angle: 90, inactive: "surface_container_high", inactiveAlpha: "99" } },
+            bar: { shape: "square", font: "Inter Variable", uiFont: "JetBrainsMono Nerd Font", weight: Font.Medium, sizeDelta: -1, letterSpacing: 0.5, border: 1, borderRole: "primary", borderAlpha: 0.35 },
+            effects: {
+                subtle: "Neutral studio matte contrast with a light vignette.",
+                strong: "Deeper matte blacks and crisper tonal separation."
+            },
+            changes: [
+                { icon: "crop_square", text: "Tight 6 px corners and crisp hairline borders on every window" },
+                { icon: "tune", text: "Matte graphite widget panels with a recessed accent indicator dot" },
+                { icon: "straighten", text: "Four quiet corner alignment ticks over the wallpaper" },
+                { icon: "schedule", text: "Tabular monospace instrument clock" }
+            ]
+        },
+        {
+            id: "swiss",
+            name: "Swiss Grid",
+            tagline: "Editorial grid desktop",
+            icon: "grid_view",
+            lockTheme: "newspaper",
+            description: "International Typographic Style: razor-sharp corners, stark monochrome surfaces, 1 px architectural rules, bold grotesque headings, and tracked uppercase metadata.",
+            hypr: { rounding: 0, range: 16, power: 3, shadow: "0000004a", inactive: "00000028", border: { active: ["on_surface"], angle: 90, inactive: "outline_variant", inactiveAlpha: "55" } },
+            bar: { shape: "print", font: "Inter Variable", weight: Font.DemiBold, sizeDelta: -1, letterSpacing: 1.2, caps: true, border: 1, borderRole: "on_surface", borderAlpha: 0.25 },
+            effects: {
+                subtle: "Slightly crisper editorial monochrome contrast.",
+                strong: "High-contrast architectural print grade with subtle grain."
+            },
+            changes: [
+                { icon: "crop_square", text: "Zero-radius architectural windows with crisp neutral borders" },
+                { icon: "grid_view", text: "Sharp editorial cards topped with a 2 px accent rule" },
+                { icon: "horizontal_rule", text: "Hairline bottom datum rule with ISO week and date" },
+                { icon: "schedule", text: "Bold grotesque clock with week index" }
+            ]
+        },
+        {
+            id: "noir",
+            name: "Monolith",
+            tagline: "OLED stealth desktop",
+            icon: "contrast",
+            lockTheme: "zen",
+            description: "Pure OLED minimalism: true black matte cards with razor-thin neutral borders, muted silver labels, crisp off-white data, and accent colour reserved strictly for active states.",
+            hypr: { rounding: 12, range: 24, power: 4, shadow: "00000070", inactive: "00000040", dim: 0.10, border: { active: ["outline_variant"], angle: 90, inactive: "surface_container_low", inactiveAlpha: "55" } },
+            bar: { shape: "soft", font: "Inter Variable", weight: Font.Normal, sizeDelta: 0, letterSpacing: 0.3, border: 1, borderRole: "outline_variant", borderAlpha: 0.35 },
+            effects: {
+                subtle: "True OLED black crush on near-black shadows.",
+                strong: "Deeper OLED contrast and gentle dim on bright highlights."
+            },
+            changes: [
+                { icon: "contrast", text: "Pure black widget cards with razor-thin borders that melt into OLED" },
+                { icon: "rounded_corner", text: "Clean 12 px corners with dimmed background windows" },
+                { icon: "visibility_off", text: "Zero wallpaper clutter — pure dark restraint" },
+                { icon: "schedule", text: "Ultra-light OLED clock with a single accent colon" }
+            ]
+        },
+        {
+            id: "atelier",
+            name: "Atelier",
+            tagline: "Warm Nordic desktop",
+            icon: "architecture",
+            lockTheme: "zen",
+            description: "Scandinavian editorial calm: warm stone-tinted dark cards, soft cream ink, generous padding, and EB Garamond display numerals paired with Inter metadata.",
+            hypr: { rounding: 14, range: 30, power: 3, shadow: "00000042", inactive: "00000028", dim: 0.06 },
+            bar: { shape: "soft", font: "EB Garamond", uiFont: "Inter Variable", weight: Font.Medium, sizeDelta: 0, letterSpacing: 0.4, border: 0 },
+            effects: {
+                subtle: "Gentle warm stone tone and fine analog grain.",
+                strong: "Richer warm editorial film grade with soft highlight roll-off."
+            },
+            changes: [
+                { icon: "rounded_corner", text: "Soft 14 px corners and gentle warm shadows" },
+                { icon: "architecture", text: "Warm stone-tinted cards with cream hairline borders" },
+                { icon: "text_fields", text: "EB Garamond display type paired with Inter UI labels" },
+                { icon: "schedule", text: "Quiet editorial serif clock" }
+            ]
+        },
+        {
             id: "hud",
             name: "HUD",
             tagline: "Arcade HUD desktop",

@@ -226,15 +226,20 @@ Item {
 
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, tabPill.x - 58 - 16)
                         spacing: 2
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: "Themes"
                             font.pixelSize: 21
                             font.weight: Font.Bold
                         }
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: root.tab === "desktop"
                                 ? (Services.DesktopTheme.enabled ? Services.DesktopTheme.themeFor(Services.DesktopTheme.theme).name + " is on across the desktop" : "One look for the whole rice, in your wallpaper's colours")
                                 : root.tab === "widgets" ? "Clock, music, system monitor and more on your desktop, dressed by the theme"
@@ -249,6 +254,7 @@ Item {
 
                 // Desktop | Lock screen
                 Rectangle {
+                    id: tabPill
                     anchors.centerIn: parent
                     width: tabRow.implicitWidth + 8
                     height: 40
@@ -476,6 +482,7 @@ Item {
                     color: Colors.surface_container
 
                     Row {
+                        id: footerStats
                         anchors.verticalCenter: parent.verticalCenter
                         x: 16
                         spacing: 18
@@ -519,9 +526,13 @@ Item {
                     }
 
                     StyledText {
+                        anchors.left: footerStats.right
+                        anchors.leftMargin: 16
                         anchors.right: parent.right
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
                         text: root.tab === "lock" ? "←→ choose · Enter set · P preview · S shuffle · L lock · Tab desktop"
                             : root.tab === "widgets" ? "↑↓ choose · Enter toggle · R reset · drag to move · Tab fonts & icons"
                             : root.tab === "look" ? "←→ category · click to choose · Match theme hands it back · Tab lock screens"
@@ -711,6 +722,7 @@ Item {
                                 spacing: 3
 
                                 Row {
+                                    width: parent.width
                                     spacing: 8
 
                                     StyledText {
@@ -722,6 +734,8 @@ Item {
 
                                     StyledText {
                                         anchors.baseline: nameLabel.baseline
+                                        width: Math.max(0, parent.width - nameLabel.implicitWidth - parent.spacing)
+                                        elide: Text.ElideRight
                                         text: card.modelData.tagline
                                         font.pixelSize: 12
                                         color: Colors.primary

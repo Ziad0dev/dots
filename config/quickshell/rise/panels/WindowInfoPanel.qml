@@ -186,6 +186,7 @@ PanelWindow {
                             ]
                             delegate: Row {
                                 required property var modelData
+                                width: parent.width
                                 spacing: 10
                                 height: 26
                                 IconText { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData.icon; color: m3.secondary; font.pointSize: 13 }
@@ -198,7 +199,8 @@ PanelWindow {
                                 }
                                 DText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 200
+                                    width: Math.max(0, parent.width - 108)
+                                    elide: Text.ElideRight
                                     text: parent.modelData.v
                                     color: m3.onSurface
                                     font.pointSize: 11

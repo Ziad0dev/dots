@@ -56,7 +56,7 @@ Item {
         shadowColor: "black"
         shadowOpacity: 0.45
         shadowBlur: 0.7
-        blurMax: 24
+        blurMax: 16
         shadowHorizontalOffset: 0
         shadowVerticalOffset: 1
     }
@@ -68,6 +68,11 @@ Item {
         sourceComponent: ({
             card: cardFrame,
             tonal: tonalFrame,
+            acrylic: acrylicFrame,
+            braun: braunFrame,
+            swiss: swissFrame,
+            noir: noirFrame,
+            atelier: atelierFrame,
             chamfer: chamferFrame,
             console: consoleFrame,
             glass: glassFrame,
@@ -109,6 +114,110 @@ Item {
                 color: Colors.withAlpha(Colors.surface_container, 0.86)
                 border.width: 1
                 border.color: Colors.withAlpha(Colors.outline_variant, 0.5)
+            }
+        }
+    }
+
+    // Liquid Glass: smoked translucent glass with a subtle 1 px top specular rim
+    Component {
+        id: acrylicFrame
+
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: 20
+                color: Colors.withAlpha(Colors.background, 0.56)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.12)
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    anchors.topMargin: 1
+                    height: 1
+                    color: Qt.rgba(1, 1, 1, 0.22)
+                }
+            }
+        }
+    }
+
+    // Studio (Braun / Dieter Rams): matte graphite bezel with a recessed accent LED
+    Component {
+        id: braunFrame
+
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: 6
+                color: Colors.withAlpha(Qt.darker(Colors.surface_container, 1.3), 0.92)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.11)
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 12
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: frame.accent
+                }
+            }
+        }
+    }
+
+    // Swiss Grid: stark architectural card crowned with a 2 px accent rule
+    Component {
+        id: swissFrame
+
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: 2
+                color: Colors.withAlpha(Colors.background, 0.90)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.14)
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 2
+                    color: frame.accent
+                }
+            }
+        }
+    }
+
+    // Monolith (OLED stealth): pure black card with razor-thin neutral border
+    Component {
+        id: noirFrame
+
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: 12
+                color: Qt.rgba(0, 0, 0, 0.96)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.10)
+            }
+        }
+    }
+
+    // Atelier (Warm Nordic): warm stone-tinted dark surface with cream hairline border
+    Component {
+        id: atelierFrame
+
+        Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: 16
+                color: Colors.withAlpha(Qt.tint(Colors.surface_container_low, Qt.rgba(0.18, 0.14, 0.10, 0.35)), 0.90)
+                border.width: 1
+                border.color: Qt.rgba(0.93, 0.91, 0.87, 0.14)
             }
         }
     }

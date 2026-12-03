@@ -25,6 +25,11 @@ Item {
     readonly property bool usesWallpaper: themeId === "newspaper" || themeId === "abyss"
 
     readonly property var components: ({
+        acrylic: acrylicLayer,
+        braun: braunLayer,
+        swiss: swissLayer,
+        noir: noirLayer,
+        atelier: atelierLayer,
         hud: hudLayer,
         terminal: terminalLayer,
         cosmos: cosmosLayer,
@@ -69,6 +74,51 @@ Item {
     Loader {
         anchors.fill: parent
         sourceComponent: root.components[root.themeId] ?? null
+    }
+
+    Component {
+        id: acrylicLayer
+        AcrylicLayer {
+            boot: root.boot
+            now: clock.date
+            pxScale: root.pxScale
+        }
+    }
+
+    Component {
+        id: braunLayer
+        BraunLayer {
+            boot: root.boot
+            now: clock.date
+            pxScale: root.pxScale
+        }
+    }
+
+    Component {
+        id: swissLayer
+        SwissLayer {
+            boot: root.boot
+            now: clock.date
+            pxScale: root.pxScale
+        }
+    }
+
+    Component {
+        id: noirLayer
+        NoirLayer {
+            boot: root.boot
+            now: clock.date
+            pxScale: root.pxScale
+        }
+    }
+
+    Component {
+        id: atelierLayer
+        AtelierLayer {
+            boot: root.boot
+            now: clock.date
+            pxScale: root.pxScale
+        }
     }
 
     Component {

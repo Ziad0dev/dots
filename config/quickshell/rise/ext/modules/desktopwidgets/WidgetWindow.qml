@@ -44,7 +44,9 @@ PanelWindow {
     // draws then), unless it's being dragged
     visible: loader.item !== null && (held || !Services.Hyprland.covered(Services.DesktopWidgets.screen))
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "dots-ext-widget"
+    // Frameless 30 fps ornament gets its own unblurred namespace; framed widgets
+    // use quickshell-deskwidget (xray cached wallpaper blur, outside ^dots-.*$).
+    WlrLayershell.namespace: widgetId === "ornament" ? "quickshell-deskornament" : "quickshell-deskwidget"
     // widgets you type into (notes, to-do) take the keyboard when clicked
     WlrLayershell.keyboardFocus: wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore

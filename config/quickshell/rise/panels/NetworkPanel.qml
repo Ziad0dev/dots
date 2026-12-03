@@ -994,10 +994,12 @@ PanelWindow {
                                             color: (nma.containsMouse || modelData.conn) ? root.seal : root.ink
                                             font.family: root.mono; font.pixelSize: 11
                                             font.weight: modelData.conn ? Font.Medium : Font.Normal
-                                            width: modelData.conn ? 116 : 170; elide: Text.ElideRight
+                                            width: Math.max(0, rightMeta.x - 32 - (modelData.conn ? connTag.implicitWidth + 6 : 0))
+                                            elide: Text.ElideRight
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
                                         UiText {
+                                            id: connTag
                                             visible: modelData.conn
                                             text: "· Connected"
                                             color: root.seal
@@ -1007,6 +1009,7 @@ PanelWindow {
                                     }
 
                                     Row {
+                                        id: rightMeta
                                         anchors.right: detailButton.left; anchors.rightMargin: 4
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 8

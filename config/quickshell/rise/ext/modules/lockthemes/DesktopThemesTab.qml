@@ -54,12 +54,12 @@ Item {
         return true;
     }
 
-    // ── Theme strip: two rows of cards ────────────────────────────────────────
+    // ── Theme strip: three balanced rows of cards ─────────────────────────────
     Grid {
         id: strip
         width: parent.width
-        columns: Math.ceil(desk.entries.length / 2)
-        spacing: 10
+        columns: Math.ceil(desk.entries.length / 3)
+        spacing: 8
 
         Repeater {
             model: desk.entries
@@ -76,8 +76,8 @@ Item {
                 readonly property bool compact: width < 170
 
                 width: (strip.width - strip.spacing * (strip.columns - 1)) / strip.columns
-                height: 62
-                radius: Services.DesktopTheme.rad(18)
+                height: 54
+                radius: Services.DesktopTheme.rad(16)
                 color: active ? Colors.primary_container : card.hovered || selected ? Colors.surface_container_high : Colors.surface_container
                 border.width: selected ? 2 : 0
                 border.color: Colors.primary
@@ -90,25 +90,25 @@ Item {
 
                 Glyph {
                     id: cardIcon
-                    x: card.compact ? 14 : 16
-                    y: card.compact ? 8 : (card.height - height) / 2
+                    x: card.compact ? 12 : 16
+                    y: card.compact ? 5 : (card.height - height) / 2
                     text: card.modelData ? card.modelData.icon : "do_not_disturb_on"
                     filled: card.active
-                    font.pixelSize: card.compact ? 20 : 24
+                    font.pixelSize: card.compact ? 18 : 22
                     color: card.active ? Colors.on_primary_container : card.selected ? Colors.primary : Colors.on_surface_variant
                 }
 
                 Column {
-                    x: card.compact ? 14 : cardIcon.x + cardIcon.width + 12
-                    y: card.compact ? 30 : (card.height - height) / 2
-                    width: card.width - x - (card.compact ? 10 : 12)
-                    spacing: card.compact ? 0 : 2
+                    x: card.compact ? 12 : cardIcon.x + cardIcon.width + 12
+                    y: card.compact ? 24 : (card.height - height) / 2
+                    width: card.width - x - (card.compact ? 8 : 12)
+                    spacing: card.compact ? 0 : 1
 
                     StyledText {
                         width: parent.width
                         text: card.modelData ? card.modelData.name : "Off"
                         elide: Text.ElideRight
-                        font.pixelSize: card.compact ? 14 : 15
+                        font.pixelSize: card.compact ? 13 : 15
                         font.weight: Font.DemiBold
                         color: card.active ? Colors.on_primary_container : Colors.on_surface
                     }
@@ -117,7 +117,7 @@ Item {
                         width: parent.width
                         text: card.active ? "In use" : card.modelData ? (card.compact ? card.modelData.tagline.replace(/ desktop$/, "") : card.modelData.tagline) : "Your normal rice"
                         elide: Text.ElideRight
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         color: card.active ? Colors.withAlpha(Colors.on_primary_container, 0.8) : Colors.on_surface_variant
                     }
                 }
@@ -136,8 +136,8 @@ Item {
         readonly property real rounding: (hypr ? hypr.rounding : 35) * s * 1.4
 
         anchors.top: strip.bottom
-        anchors.topMargin: 20
-        width: Math.min(parent.width * 0.56, (parent.height - strip.height - 20) * 1.6)
+        anchors.topMargin: 14
+        width: Math.min(parent.width * 0.56, (parent.height - strip.height - 14) * 1.6)
         height: width * 10 / 16
 
         Rectangle {
@@ -446,8 +446,9 @@ Item {
     // The wallpaper palette every theme is coloured with.
     Row {
         anchors.top: mock.bottom
-        anchors.topMargin: 18
+        anchors.topMargin: 14
         anchors.left: mock.left
+        width: mock.width
         spacing: 10
 
         Repeater {
@@ -466,16 +467,21 @@ Item {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, mock.width - 206)
             leftPadding: 6
             spacing: 1
 
             StyledText {
+                width: parent.width - 6
+                elide: Text.ElideRight
                 text: "Coloured by your wallpaper"
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
             }
 
             StyledText {
+                width: parent.width - 6
+                elide: Text.ElideRight
                 text: "Every theme re-tints itself when the wallpaper changes"
                 font.pixelSize: 12
                 color: Colors.on_surface_variant
@@ -497,20 +503,23 @@ Item {
         Column {
             id: controls
             width: parent.width
-            spacing: 16
+            spacing: 12
 
             Row {
+                width: parent.width
                 spacing: 10
 
                 StyledText {
                     id: themeName
                     text: desk.info ? desk.info.name : "Off"
-                    font.pixelSize: 24
+                    font.pixelSize: 22
                     font.weight: Font.Bold
                 }
 
                 StyledText {
                     anchors.baseline: themeName.baseline
+                    width: Math.max(0, parent.width - themeName.implicitWidth - parent.spacing)
+                    elide: Text.ElideRight
                     text: desk.info ? desk.info.tagline : "Your normal rice"
                     font.pixelSize: 13
                     color: Colors.primary
@@ -520,7 +529,7 @@ Item {
             StyledText {
                 width: parent.width
                 text: desk.info ? desk.info.description : "No desktop theme: Hyprland runs your config exactly as written, and the bar and wallpaper look as they always do."
-                font.pixelSize: 13
+                font.pixelSize: 12
                 lineHeight: 1.2
                 wrapMode: Text.WordWrap
                 color: Colors.on_surface_variant
@@ -530,8 +539,8 @@ Item {
             ClickableRect {
                 id: useButton
                 width: parent.width
-                height: 56
-                radius: Services.DesktopTheme.rad(18)
+                height: 46
+                radius: Services.DesktopTheme.rad(16)
                 color: desk.selActive ? Colors.surface_container : useButton.hovered ? Qt.lighter(Colors.primary, 1.08) : Colors.primary
                 border.width: desk.selActive ? 1 : 0
                 border.color: Colors.withAlpha(Colors.outline_variant, 0.8)
@@ -568,7 +577,7 @@ Item {
             // Shared options (hidden for "Off").
             Column {
                 width: parent.width
-                spacing: 16
+                spacing: 12
                 visible: desk.info !== null
 
                 component CheckRow: ClickableRect {
@@ -577,8 +586,8 @@ Item {
                     property string title
                     property string subtitle
                     width: controls.width
-                    height: 52
-                    radius: Services.DesktopTheme.rad(16)
+                    height: 46
+                    radius: Services.DesktopTheme.rad(14)
                     color: checkRow.hovered ? Colors.surface_container_high : Colors.surface_container
                     cursorShape: Qt.PointingHandCursor
 
@@ -611,6 +620,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: checkRow.title
                             font.pixelSize: 14
                             font.weight: Font.Medium
@@ -630,8 +641,8 @@ Item {
                 ClickableRect {
                     id: widgetsRow
                     width: controls.width
-                    height: 52
-                    radius: Services.DesktopTheme.rad(16)
+                    height: 46
+                    radius: Services.DesktopTheme.rad(14)
                     color: widgetsRow.hovered ? Colors.surface_container_high : Colors.surface_container
                     cursorShape: Qt.PointingHandCursor
                     onClicked: desk.openWidgets()
@@ -649,15 +660,21 @@ Item {
                     Column {
                         anchors.left: widgetsIcon.right
                         anchors.leftMargin: 14
+                        anchors.right: widgetsChevron.left
+                        anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: "Desktop widgets"
                             font.pixelSize: 14
                             font.weight: Font.Medium
                         }
 
                         StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: Services.DesktopWidgets.widgets.filter(w => Services.DesktopWidgets.enabled(w.id)).length + " on, restyled by this theme · choose and arrange them (W)"
                             font.pixelSize: 12
                             color: Colors.on_surface_variant
@@ -665,6 +682,7 @@ Item {
                     }
 
                     Glyph {
+                        id: widgetsChevron
                         anchors.right: parent.right
                         anchors.rightMargin: 16
                         anchors.verticalCenter: parent.verticalCenter

@@ -401,6 +401,9 @@ in
         # video wallpapers: VA-API frames can't be exported as textures on the
         # NVIDIA driver (a warning per frame); copy them over instead
         "QT_DISABLE_HW_TEXTURES_CONVERSION=1"
+        # single shared GL context across all PanelWindows instead of one
+        # QSGRenderThread + EGL context per window (~50-100 MB VRAM each on NVIDIA)
+        "QSG_RENDER_LOOP=basic"
       ];
       Slice = "app-graphical.slice";
       # rise/ext keeps its settings here and its caches (palettes, favourites,

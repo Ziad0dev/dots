@@ -25,38 +25,27 @@ Item {
         id: body
         spacing: 26
 
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: "black"
+            shadowOpacity: 0.75
+            shadowBlur: 0.75
+            blurMax: 24
+            shadowHorizontalOffset: 1
+            shadowVerticalOffset: 3
+        }
+
         KonarkWheel {
             anchors.verticalCenter: parent.verticalCenter
             width: 226
             height: 226
             hour: root.now.getHours() + root.now.getMinutes() / 60
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "black"
-                shadowOpacity: 0.7
-                shadowBlur: 0.7
-                blurMax: 24
-                shadowHorizontalOffset: 2
-                shadowVerticalOffset: 4
-            }
         }
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: "black"
-                shadowOpacity: 0.8
-                shadowBlur: 0.8
-                blurMax: 28
-                shadowHorizontalOffset: 0
-                shadowVerticalOffset: 2
-            }
 
             Row {
                 spacing: 12

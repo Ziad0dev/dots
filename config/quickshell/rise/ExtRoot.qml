@@ -117,6 +117,11 @@ Scope {
         value: ext.theme.barMonitor !== "all" ? ext.theme.barMonitor : ""
     }
     Binding {
+        target: ext.theme
+        property: "liquidGlass"
+        value: Services.DesktopTheme.enabled && Services.DesktopTheme.theme === "acrylic"
+    }
+    Binding {
         target: Services.Media
         property: "active"
         value: Services.DesktopWidgets.enabled("music") && !ext.widgetsCovered

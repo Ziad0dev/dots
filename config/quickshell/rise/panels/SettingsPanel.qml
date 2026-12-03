@@ -338,8 +338,10 @@ PanelWindow {
                         Column {
                             id: aboutCol
                             x: 20; y: 16
+                            width: Math.max(0, parent.width - 40)
                             spacing: 8
                             Row {
+                                width: parent.width
                                 spacing: 14
                                 DashShape {
                                     width: 56; height: 56
@@ -355,14 +357,17 @@ PanelWindow {
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    DText { text: "rise"; color: m3.onSurface; font.pointSize: 18; font.weight: Font.Medium }
-                                    DText { text: "Quickshell bar for Hyprland, in Ziad0dev/dots"; color: m3.onSurfaceVariant }
+                                    width: Math.max(0, parent.width - 70)
+                                    DText { width: parent.width; elide: Text.ElideRight; text: "rise"; color: m3.onSurface; font.pointSize: 18; font.weight: Font.Medium }
+                                    DText { width: parent.width; elide: Text.ElideRight; text: "Quickshell bar for Hyprland, in Ziad0dev/dots"; color: m3.onSurfaceVariant }
                                 }
                             }
                             Repeater {
                                 model: st.about
                                 delegate: DText {
                                     required property var modelData
+                                    width: parent.width
+                                    elide: Text.ElideRight
                                     text: modelData
                                     color: m3.onSurface
                                     font.pointSize: 11
@@ -370,6 +375,8 @@ PanelWindow {
                             }
                             DText {
                                 topPadding: 6
+                                width: parent.width
+                                elide: Text.ElideRight
                                 text: "Settings file: " + st.root.settingsPath
                                 color: m3.onSurfaceVariant
                                 font.pointSize: 10

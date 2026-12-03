@@ -235,6 +235,7 @@ Item {
         }
 
         Column {
+            id: tabCol
             anchors.left: parent.left
             anchors.leftMargin: tab.index === 0 ? 2 : 14
             anchors.right: toggle.left
@@ -244,11 +245,14 @@ Item {
             spacing: 1
 
             Row {
+                width: parent.width
                 spacing: 7
 
                 StyledText {
+                    width: Math.min(implicitWidth, Math.max(0, tabCol.width - (tabDot.visible ? 13 : 0)))
+                    elide: Text.ElideRight
                     text: tab.label
-                    font.pixelSize: 17
+                    font.pixelSize: 16
                     font.weight: tab.selected ? Font.DemiBold : Font.Medium
                     color: tab.selected ? Colors.on_surface : Colors.withAlpha(Colors.on_surface_variant, 0.75)
                     Behavior on color { ColorAnimation { duration: 160 } }
@@ -256,6 +260,7 @@ Item {
 
                 // connected: a lit dot; asked something: a ringing one
                 Rectangle {
+                    id: tabDot
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 1
                     visible: tab.on && (tab.linked || tab.calling)

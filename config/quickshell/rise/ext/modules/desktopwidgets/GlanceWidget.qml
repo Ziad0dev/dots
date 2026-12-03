@@ -25,6 +25,8 @@ WidgetFrame {
     seal: "瞥"
 
     Text {
+        width: 325
+        elide: Text.ElideRight
         text: root.now.toLocaleDateString(Qt.locale(), "dddd d MMMM")
         font.family: root.st.display
         font.pixelSize: 24

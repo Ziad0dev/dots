@@ -112,8 +112,10 @@ Item {
                 font.pointSize: 25
             }
             Row {
+                width: parent.width
                 spacing: 6
                 Glyph {
+                    id: hourGlyph
                     anchors.verticalCenter: parent.verticalCenter
                     text: ov.hour.hourGlyph
                     color: ov.dash.blood
@@ -121,6 +123,8 @@ Item {
                 }
                 DText {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - hourGlyph.implicitWidth - parent.spacing)
+                    elide: Text.ElideRight
                     text: "hour of " + ov.hour.hour
                         + (ov.dash.uptimeS > 0 ? "   ·   vigil " + ov.dash.uptimeText : "")
                         + (ov.dash.host ? "   ·   " + ov.dash.host : "")

@@ -269,10 +269,24 @@ PanelWindow {
         y: parent.height - dash.bottomBand - (dash.framed ? 0 : dash.gap) - height
         radius: reveal > 0.001 ? root.panelRadius : 0
         color: m3.sheet   // readable over any wallpaper (FrameCard still melts it into the frame)
-        border.color: root.pillBorder
-        border.width: root.frameCardBorderW
+        border.color: root.liquidGlass ? Qt.rgba(1, 1, 1, 0.14) : root.pillBorder
+        border.width: root.liquidGlass ? 1 : root.frameCardBorderW
         clip: true
         PillShadow { theme: root ; visible: root.styleShadow && !root.frameOn }
+
+        // Specular top-edge highlight when Liquid Glass is active
+        Rectangle {
+            visible: root.liquidGlass
+            z: 10
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 18
+            anchors.rightMargin: 18
+            anchors.topMargin: 1
+            height: 1
+            color: Qt.rgba(1, 1, 1, 0.22)
+        }
 
         opacity: dash.reveal
         transform: Translate { y: (1 - dash.reveal) * 56 }

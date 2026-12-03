@@ -208,7 +208,10 @@ PanelWindow {
                                 height: 20
                                 UiText {
                                     anchors.left: parent.left
+                                    anchors.right: groupFold.left
+                                    anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
                                     text: groupCol.modelData.app + "  ·  " + groupCol.modelData.entries.length
                                     color: groupMa.containsMouse ? root.seal : root.sumiHi
                                     font.family: root.mono
@@ -217,6 +220,7 @@ PanelWindow {
                                     Behavior on color { CAnim { ms: 120 } }
                                 }
                                 UiText {
+                                    id: groupFold
                                     anchors.right: groupX.left
                                     anchors.rightMargin: 10
                                     anchors.verticalCenter: parent.verticalCenter
@@ -311,7 +315,7 @@ PanelWindow {
                                                 model: entry.actions
                                                 delegate: Rectangle {
                                                     required property var modelData
-                                                    width: actLabel.implicitWidth + 16
+                                                    width: Math.min(actLabel.implicitWidth + 16, parent.width)
                                                     height: 22
                                                     radius: 11
                                                     color: actMa.containsMouse ? root.fillActive : root.fillHover
@@ -319,6 +323,8 @@ PanelWindow {
                                                     UiText {
                                                         id: actLabel
                                                         anchors.centerIn: parent
+                                                        width: Math.min(implicitWidth, Math.max(0, parent.width - 12))
+                                                        elide: Text.ElideRight
                                                         text: parent.modelData.text
                                                         color: root.ink
                                                         font.family: root.mono

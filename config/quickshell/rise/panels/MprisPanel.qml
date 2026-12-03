@@ -196,27 +196,29 @@ PanelWindow {
                     width: parent.width
                     height: 24
                     UiText {
+                        id: hdrTitle
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         text: "Now Playing"
                         color: root.ink; font.family: root.gothic; font.pixelSize: 20
                         font.letterSpacing: 0.5; font.weight: Font.Medium
                     }
-                    Row {
+                    UiText {
+                        anchors.left: hdrTitle.right; anchors.leftMargin: 8
+                        anchors.right: closeBtn.left; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        visible: mprisPanel.active && mprisPanel.playerName !== ""
+                        text: mprisPanel.playerName
+                        color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.45)
+                        font.family: root.mono; font.pixelSize: 10; font.letterSpacing: 1
+                    }
+                    UiText {
+                        id: closeBtn
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        spacing: 8
-                        UiText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: mprisPanel.active && mprisPanel.playerName !== ""
-                            text: mprisPanel.playerName
-                            color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.45)
-                            font.family: root.mono; font.pixelSize: 10; font.letterSpacing: 1
-                        }
-                        UiText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
-                            Behavior on color { CAnim { ms: 120 } }
-                            MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.mprisVisible = false }
-                        }
+                        text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
+                        Behavior on color { CAnim { ms: 120 } }
+                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.mprisVisible = false }
                     }
                 }
 

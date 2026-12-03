@@ -21,7 +21,32 @@ Item {
 
     Loader {
         id: face
-        sourceComponent: ({ hud: hud, terminal: terminal, cosmos: cosmos, zen: zen, xianxia: xianxia, cyberpunk: neon, wabisabi: wabi, artdeco: deco, gothic: gothic, newspaper: broadsheet, wasteland: wasteland, observatory: observatory, abyss: abyss, devaloka: devaloka, siege: siege, "": expressive })[root.themeId] ?? plain
+        sourceComponent: ({ acrylic: acrylic, braun: braun, swiss: swiss, noir: noir, atelier: atelier, hud: hud, terminal: terminal, cosmos: cosmos, zen: zen, xianxia: xianxia, cyberpunk: neon, wabisabi: wabi, artdeco: deco, gothic: gothic, newspaper: broadsheet, wasteland: wasteland, observatory: observatory, abyss: abyss, devaloka: devaloka, siege: siege, "": expressive })[root.themeId] ?? plain
+    }
+
+    Component {
+        id: acrylic
+        AcrylicClock { now: clock.date }
+    }
+
+    Component {
+        id: braun
+        BraunClock { now: clock.date }
+    }
+
+    Component {
+        id: swiss
+        SwissClock { now: clock.date }
+    }
+
+    Component {
+        id: noir
+        NoirClock { now: clock.date }
+    }
+
+    Component {
+        id: atelier
+        AtelierClock { now: clock.date }
     }
 
     Component {

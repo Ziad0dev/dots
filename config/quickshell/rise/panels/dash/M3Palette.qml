@@ -1,9 +1,9 @@
 import QtQuick
 
 // The dashboard's colour roles (Material 3 names, so every dash/ component and
-// tab keeps working), set as a grimoire: black vellum, bone ink, blood red.
-// Blood is the window-border colour (Theme.windowBorder: the theme's optional
-// `border`, else color1), so the dashboard matches Hyprland and the frame rim.
+// tab keeps working). Default: grimoire (black vellum, bone ink, blood red).
+// When the Liquid Glass ("acrylic") desktop theme is active, switches cleanly
+// to smoked translucent glass, crisp neutral white ink, and frosted glass rims.
 QtObject {
     id: m3
     required property var root
@@ -11,15 +11,18 @@ QtObject {
     function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     function mix(a, b, t) { return Qt.tint(a, Qt.rgba(b.r, b.g, b.b, t)) }
 
+    readonly property bool glass: !!root.liquidGlass
     readonly property color blood: root.windowBorder
     // blood lifted until it reads on black
     readonly property color bloodText: Qt.lighter(blood, 1.35)
-    readonly property color bone: mix(root.ink, Qt.rgba(0.86, 0.80, 0.70, 1), 0.35)
-    // muted text: a dim bone, still clearly readable on the sheet
-    readonly property color ash: mix(bone, root.paper, 0.3)
-    // the card under these panels: near-opaque vellum, so text reads the same
-    // over any wallpaper (Frost let bright ones wash it out)
-    readonly property color sheet: Qt.rgba(root.paper.r, root.paper.g, root.paper.b, 0.93)
+    readonly property color bone: glass ? root.ink : mix(root.ink, Qt.rgba(0.86, 0.80, 0.70, 1), 0.35)
+    // muted text: clean silver in Liquid Glass, dim bone in grimoire
+    readonly property color ash: glass ? tint(root.ink, 0.64) : mix(bone, root.paper, 0.3)
+    // smoked translucent glass in Liquid Glass (Hyprland blurs dots-dashboard),
+    // near-opaque vellum otherwise
+    readonly property color sheet: glass
+        ? Qt.rgba(root.paper.r, root.paper.g, root.paper.b, 0.58)
+        : Qt.rgba(root.paper.r, root.paper.g, root.paper.b, 0.93)
 
     readonly property color primary: bloodText
     readonly property color secondary: bone
@@ -32,14 +35,14 @@ QtObject {
     readonly property color inkOnPrimary: root.paper
     readonly property color onSurface: bone
     readonly property color onSurfaceVariant: ash
-    readonly property color outline: tint(bone, 0.45)
-    readonly property color outlineVariant: tint(blood, 0.38)
-    readonly property color surfaceContainer: tint(blood, 0.035)
-    readonly property color surfaceContainerHigh: tint(blood, 0.07)
-    readonly property color surfaceContainerHighest: tint(blood, 0.11)
-    readonly property color primaryContainer: tint(blood, 0.32)
-    readonly property color secondaryContainer: tint(blood, 0.13)
-    readonly property color tertiaryContainer: tint(blood, 0.2)
+    readonly property color outline: glass ? Qt.rgba(1, 1, 1, 0.22) : tint(bone, 0.45)
+    readonly property color outlineVariant: glass ? Qt.rgba(1, 1, 1, 0.12) : tint(blood, 0.38)
+    readonly property color surfaceContainer: glass ? Qt.rgba(1, 1, 1, 0.05) : tint(blood, 0.035)
+    readonly property color surfaceContainerHigh: glass ? Qt.rgba(1, 1, 1, 0.09) : tint(blood, 0.07)
+    readonly property color surfaceContainerHighest: glass ? Qt.rgba(1, 1, 1, 0.14) : tint(blood, 0.11)
+    readonly property color primaryContainer: glass ? tint(blood, 0.26) : tint(blood, 0.32)
+    readonly property color secondaryContainer: glass ? Qt.rgba(1, 1, 1, 0.10) : tint(blood, 0.13)
+    readonly property color tertiaryContainer: glass ? Qt.rgba(1, 1, 1, 0.14) : tint(blood, 0.2)
     readonly property color inkOnPrimaryContainer: bone
     readonly property color inkOnSecondaryContainer: bone
     readonly property color inkOnTertiaryContainer: bloodText
