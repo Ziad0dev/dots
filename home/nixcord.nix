@@ -16,7 +16,28 @@ let
   });
 
   discord = lib.makeOverridable (lib.mirrorFunctionArgs pkgs.discord.override (
-    args: pkgs.discord.override (builtins.intersectAttrs (lib.functionArgs pkgs.discord.override) args)
+    args:
+    let
+      base = pkgs.discord.override (
+        builtins.intersectAttrs (lib.functionArgs pkgs.discord.override) args
+      );
+    in
+    pkgs.symlinkJoin {
+      name = "${base.name}-vaapi";
+      paths = [ base ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        # Expose NVIDIA VA-API to Discord's FHS env when the driver is loaded so
+        # ElectronVideoDecoder handles H.264 streams (notably Apple VideoToolbox)
+        # on the GPU instead of falling back to libopenh264.
+        for bin in "$out/bin/discord" "$out/bin/Discord"; do
+          if [ -e "$bin" ]; then
+            wrapProgram "$bin" \
+              --run 'if [ -d /sys/module/nvidia ]; then export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri; fi'
+          fi
+        done
+      '';
+    }
   )) { };
 
 in
@@ -47,6 +68,7 @@ in
       };
       openASAR.enable = false;
       commandLineArgs = [
+        "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,VaapiOnNvidiaGPUs"
         "--disable-features=WaylandWpColorManagerV1,EnableDrDc"
         # NVIDIA + native Wayland made the window flash see-through then black
         # every few seconds, with GPU compositing (empty frames) and without it

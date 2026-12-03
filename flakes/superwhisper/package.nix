@@ -37,17 +37,17 @@
 }:
 
 let
-  version = "1.4.0";
+  version = "1.4.1";
   # From the release's .sha256 files; the archive is also minisign-signed
   # (key in the archive's app/assets/linux-release.pub).
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-HPUwIHEX3vmqaGeu9vhvVr/ngjf8Cuqm8PfgPhxl2Ew=";
+      hash = "sha256-SqKAOSuX78Ty7/LnyRAoxakBl8h81EmxDLV2gotBy/s=";
     };
     aarch64-linux = {
       arch = "aarch64";
-      hash = "sha256-dZLICiQe5362HyOH88ho3SZNtj69Vx110DG818CkT1Y=";
+      hash = "sha256-4U4SqaZs/ypxc9w76MDuRSUN1hOdJSsywy+U0fSpF7Q=";
     };
   };
   src =
