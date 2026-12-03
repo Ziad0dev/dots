@@ -10,7 +10,7 @@ Item {
 
     property date now: new Date()
 
-    implicitWidth: Math.max(256, col.implicitWidth + 40)
+    implicitWidth: Math.max(256, timeText.implicitWidth + 40)
     implicitHeight: col.implicitHeight + 36
 
     Rectangle {
@@ -38,6 +38,7 @@ Item {
         spacing: 10
 
         Text {
+            id: timeText
             text: Qt.formatTime(root.now, "HH:mm")
             font.family: "Inter Variable"
             font.pixelSize: 78

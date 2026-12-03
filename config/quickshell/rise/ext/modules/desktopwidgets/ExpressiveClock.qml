@@ -86,8 +86,11 @@ Item {
             x: face.c - width / 2
             y: face.c - len
             color: Colors.on_surface
-            transformOrigin: Item.Bottom
-            rotation: root.h12 * 30
+            transform: Rotation {
+                origin.x: 4.5
+                origin.y: parent.len
+                angle: root.h12 * 30
+            }
             antialiasing: true
         }
 
@@ -100,8 +103,11 @@ Item {
             x: face.c - width / 2
             y: face.c - len
             color: Colors.primary
-            transformOrigin: Item.Bottom
-            rotation: root.m * 6
+            transform: Rotation {
+                origin.x: 3
+                origin.y: parent.len
+                angle: root.m * 6
+            }
             antialiasing: true
         }
 

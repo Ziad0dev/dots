@@ -45,8 +45,8 @@ let
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
         # Expose NVIDIA VA-API to Discord's FHS env when the driver is loaded so
-        # ElectronVideoDecoder handles H.264 streams (notably Apple VideoToolbox)
-        # on the GPU instead of falling back to libopenh264.
+        # ElectronVideoDecoder can decode H.264 streams on the GPU (note: Apple
+        # VideoToolbox streams remain affected by nvidia-vaapi-driver#455).
         for bin in "$out/bin/discord" "$out/bin/Discord"; do
           if [ -e "$bin" ]; then
             wrapProgram "$bin" \

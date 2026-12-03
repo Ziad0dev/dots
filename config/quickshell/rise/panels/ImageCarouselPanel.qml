@@ -185,22 +185,18 @@ PanelWindow {
         }
     }
 
-    Process { id: applyThemeProc; command: [] }
-    Process { id: applyBgProc;    command: [] }
-
     function applySelected() {
         if (!imagesLoaded || filtered.length === 0) return
         if (selFilt < 0 || selFilt >= filtered.length) return
         var path = filtered[selFilt].filePath; if (!path) return
         if (isThemeMode) {
             var name = Model.nameForPath(path)
-            applyThemeProc.command = ["env", "DOTS_SHELL_PATH=" + root.dotsShellRoot, "dots-theme-set", name]
-            applyThemeProc.running = false; applyThemeProc.running = true
+            // Detach so LazyLoader tearing down this panel after close never kills themectl mid-run.
+            Quickshell.execDetached(["env", "DOTS_SHELL_PATH=" + root.dotsShellRoot, "dots-theme-set", name])
         } else {
             // rise draws the wallpaper (ext WallpaperLayer): show it at once,
             // then let themectl record it (and re-colour an auto theme)
-            applyBgProc.command = ["bash", "-c", "qs -c rise ipc call wallpaper display \"$1\" >/dev/null 2>&1; exec dots-theme-bg-set \"$1\"", "_", path]
-            applyBgProc.running = false; applyBgProc.running = true
+            Quickshell.execDetached(["bash", "-c", "qs -c rise ipc call wallpaper display \"$1\" >/dev/null 2>&1; exec dots-theme-bg-set \"$1\"", "_", path])
         }
         root.imagePickerVisible = false
     }

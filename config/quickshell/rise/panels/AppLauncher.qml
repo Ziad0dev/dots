@@ -5,12 +5,16 @@ import Quickshell.Widgets
 import "../modules"
 import "../modules/Calc.js" as Calc
 
+// Spotlight-style glass launcher: opens as a single floating frosted-glass bar
+// (Hyprland blurs `dots-launcher`) and expands smoothly downward only once you
+// start typing — revealing apps, live calculations, URLs, `>` shell actions, or
+// the `dots-menu` tree when opened in menu mode.
 PanelWindow {
     id: win
     required property var root
 
     visible: root.appLauncherVisible
-    screen: root.activePopupScreen
+    screen: root.activePopupScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     color: "transparent"
 
     WlrLayershell.layer: WlrLayer.Overlay
@@ -23,20 +27,23 @@ PanelWindow {
     property int sel: 0
     property string query: ""
 
-    readonly property color island: Qt.rgba(
-        root.paper.r + (root.ink.r - root.paper.r) * 0.07,
-        root.paper.g + (root.ink.g - root.paper.g) * 0.07,
-        root.paper.b + (root.ink.b - root.paper.b) * 0.07, root.glassMode ? 0.55 : 1.0)
+    readonly property bool showResults: menuMode || query.trim() !== ""
+
+    readonly property color glassFill: Qt.rgba(
+        root.paper.r, root.paper.g, root.paper.b,
+        root.liquidGlass ? 0.32 : root.glassMode ? 0.38 : 0.46)
+    readonly property color glassBorder: Qt.rgba(
+        root.ink.r, root.ink.g, root.ink.b,
+        root.paperIsDark ? 0.18 : 0.16)
 
     readonly property var apps: {
+        var q = query.trim().toLowerCase()
+        if (q === "") return []
+
         var all = []
         var vals = DesktopEntries.applications.values
         for (var i = 0; i < vals.length; i++)
             if (vals[i].name && !vals[i].noDisplay) all.push(vals[i])
-        all.sort(function (a, b) { return a.name.localeCompare(b.name) })
-
-        var q = query.trim().toLowerCase()
-        if (q === "") return all
 
         var scored = []
         for (var j = 0; j < all.length; j++) {
@@ -69,6 +76,12 @@ PanelWindow {
         return v === null ? "" : Calc.format(v)
     }
 
+    // ── direct http(s) URL detection ──
+    readonly property string directUrl: {
+        var q = query.trim()
+        return /^https?:\/\/\S+$/i.test(q) ? q : ""
+    }
+
     // ── actions: ">" lists shell actions, filtered by what follows ──
     readonly property bool actionMode: query.trim().charAt(0) === ">"
     function openPopup(prop) { close(); root.activateFocusedPopupScreen(); root[prop] = true }
@@ -87,7 +100,7 @@ PanelWindow {
         { name: "Wallpapers", comment: "wallpaper picker", glyph: "\uE1BC", run: function () { win.close(); root.ipcOpenPicker("wallpaper") } },
         { name: "Clipboard", comment: "clipboard history", glyph: "\uE14F", run: function () { win.openPopup("clipboardVisible") } },
         { name: "Overview", comment: "all workspaces", glyph: "\uE9B0", run: function () { win.openPopup("overviewVisible") } },
-        { name: "Settings", comment: "bar control panel", glyph: "\uE8B8", run: function () { win.openPopup("controlVisible") } },
+        { name: "Control panel", comment: "bar control panel", glyph: "\uE8B8", run: function () { win.openPopup("controlVisible") } },
         { name: "Screenshot", comment: "select a region", glyph: "\uF7D2", run: function () { win.sh(["bash", "-c", "sleep 0.3; dots-shot region"]) } },
         { name: "Night light", comment: "toggle", glyph: "\uF03D", run: function () { win.sh(["dots-nightlight", "toggle"]) } },
         { name: "Silence", comment: "toggle do-not-disturb", glyph: "\uE7F6", run: function () {
@@ -200,7 +213,7 @@ PanelWindow {
         return true
     }
 
-    // one list for the view: { kind: app | calc | action | menu | menuitem, name, comment, icon | glyph }
+    // one list for the view: { kind: app | calc | url | web | action | menu | menuitem, name, comment, icon | glyph }
     readonly property var entries: {
         if (menuMode) {
             var mq = query.trim().toLowerCase()
@@ -218,8 +231,10 @@ PanelWindow {
             walk(menuNode, "")
             return found
         }
+        var raw = query.trim()
+        if (raw === "") return []
         if (actionMode) {
-            var q = query.trim().slice(1).trim().toLowerCase()
+            var q = raw.slice(1).trim().toLowerCase()
             return actions.filter(function (a) {
                 return q === "" || a.name.toLowerCase().indexOf(q) >= 0 || a.comment.toLowerCase().indexOf(q) >= 0
             }).map(function (a) { return { kind: "action", name: a.name, comment: a.comment, glyph: a.glyph, action: a } })
@@ -228,7 +243,11 @@ PanelWindow {
             return { kind: "app", name: d.name || "", comment: d.comment || d.genericName || "", icon: d.icon || "", entry: d }
         })
         if (calcResult !== "")
-            out.unshift({ kind: "calc", name: "= " + calcResult, comment: query.trim() + "   ·   Enter copies", glyph: "\uEA5F" })
+            out.unshift({ kind: "calc", name: "= " + calcResult, comment: raw + "  ·  Enter to copy", glyph: "\uEA5F" })
+        if (directUrl !== "")
+            out.unshift({ kind: "url", name: directUrl, comment: "Open URL in browser", glyph: "public", url: directUrl })
+        if (out.length === 0)
+            out.push({ kind: "web", name: "Search web for \"" + raw + "\"", comment: "Open in default browser", glyph: "travel_explore", term: raw })
         return out
     }
 
@@ -246,6 +265,8 @@ PanelWindow {
         if (sel < 0 || sel >= entries.length) return
         var e = entries[sel]
         if (e.kind === "calc") { Quickshell.execDetached(["wl-copy", "--", calcResult]); close(); return }
+        if (e.kind === "url") { sh(["xdg-open", e.url]); return }
+        if (e.kind === "web") { sh(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(e.term)]); return }
         if (e.kind === "action") { e.action.run(); return }
         if (e.kind === "menu") { menuStack = menuStack.concat([e.node]); input.text = ""; sel = 0; return }
         if (e.kind === "menuitem") { e.node.run(); return }
@@ -277,6 +298,13 @@ PanelWindow {
         sel = (sel + d + n) % n
     }
 
+    readonly property int barH: 58
+    readonly property int rowH: 50
+    readonly property int maxListH: Math.min(350, Math.max(150, win.height - 260))
+    readonly property int resultsH: !showResults ? 0
+        : (entries.length === 0 ? 52 : Math.min(entries.length * rowH, maxListH) + 16)
+    readonly property int targetH: barH + (showResults ? 1 + resultsH : 0)
+
     MouseArea {
         anchors.fill: parent
         onClicked: win.close()
@@ -284,44 +312,59 @@ PanelWindow {
 
     Rectangle {
         id: card
-        anchors.centerIn: parent
-        width: Math.min(720, win.width - 80)
-        height: Math.min(560, win.height - 120)
-        radius: 12
-        color: root.cardFill
+        x: Math.round((win.width - width) / 2)
+        y: Math.round(Math.max(84, win.height * 0.24))
+        width: Math.min(620, win.width - 80)
+        height: win.targetH
+        radius: win.showResults ? 20 : 22
+        color: win.glassFill
         border.width: 1
-        border.color: root.sep
+        border.color: win.glassBorder
+        clip: true
 
+        Behavior on height { SpringAnimation { spring: 5.8; damping: 0.44; epsilon: 0.25 } }
+        Behavior on radius { Anim { kind: "spatialFast" } }
+
+        // Subtle top glass specular rim
+        Rectangle {
+            z: 10
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 22; rightMargin: 22; topMargin: 1 }
+            height: 1
+            color: Qt.rgba(1, 1, 1, root.paperIsDark ? 0.14 : 0.35)
+        }
+
+        // Consume clicks inside the glass bar so backdrop MouseArea doesn't close it
         MouseArea { anchors.fill: parent }
 
-        Rectangle {
-            id: field
-            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
-            height: 42
-            radius: 6
-            color: win.island
-            border.width: 1
-            border.color: root.sep
+        // ── Spotlight search bar (the entire resting state; zero inner box) ──
+        Item {
+            id: searchBar
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: win.barH
 
-            Text {
-                anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                text: "\u2315"
-                font.family: root.mono
-                font.pixelSize: 16
-                color: root.sumiHi
+            IconText {
+                id: leadIcon
+                anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
+                text: win.calcResult !== "" ? "calculate"
+                    : win.actionMode ? "terminal"
+                    : win.menuMode ? "menu"
+                    : "search"
+                font.pixelSize: 22
+                color: win.showResults ? root.seal : root.sumiHi
+                Behavior on color { CAnim { ms: 140 } }
             }
 
             TextInput {
                 id: input
                 anchors {
-                    left: parent.left; leftMargin: 40
-                    right: parent.right; rightMargin: 14
+                    left: leadIcon.right; leftMargin: 14
+                    right: rightAffordance.left; rightMargin: 10
                     verticalCenter: parent.verticalCenter
                 }
                 focus: true
                 color: root.ink
                 font.family: root.mono
-                font.pixelSize: 14
+                font.pixelSize: 16
                 selectByMouse: true
                 selectionColor: root.seal
                 clip: true
@@ -331,11 +374,12 @@ PanelWindow {
                     anchors.fill: parent
                     visible: input.text === ""
                     text: win.menuMode
-                        ? win.menuTitle + (win.menuStack.length ? "  ·  ⌫ back" : "  ·  type to search everything")
-                        : "search apps  ·  type maths  ·  > for actions"
+                        ? win.menuTitle + (win.menuStack.length ? "  ·  ⌫ back" : "  ·  type to search")
+                        : "Search apps, math, > actions…"
                     font: input.font
-                    color: root.sumiHi
+                    color: root.sumi
                     verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
                 }
 
                 Keys.onPressed: function (e) {
@@ -344,18 +388,71 @@ PanelWindow {
                     else if (e.key === Qt.Key_Down || (e.key === Qt.Key_N && (e.modifiers & Qt.ControlModifier))) { win.move(1); e.accepted = true }
                     else if (e.key === Qt.Key_Up || (e.key === Qt.Key_P && (e.modifiers & Qt.ControlModifier))) { win.move(-1); e.accepted = true }
                     else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { win.launch(); e.accepted = true }
-                    else if (e.key === Qt.Key_PageDown) { win.move(8); e.accepted = true }
-                    else if (e.key === Qt.Key_PageUp) { win.move(-8); e.accepted = true }
+                    else if (e.key === Qt.Key_PageDown) { win.move(7); e.accepted = true }
+                    else if (e.key === Qt.Key_PageUp) { win.move(-7); e.accepted = true }
+                }
+            }
+
+            // Right side of the bar: inline live calculation result or clear button
+            Row {
+                id: rightAffordance
+                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                spacing: 8
+
+                UiText {
+                    visible: win.calcResult !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: "= " + win.calcResult
+                    color: root.seal
+                    font.family: root.mono
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                }
+
+                Item {
+                    visible: input.text !== ""
+                    width: 24; height: 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        color: clearMa.containsMouse ? root.fillHover : "transparent"
+                    }
+                    IconText {
+                        anchors.centerIn: parent
+                        text: "close"
+                        font.pixelSize: 15
+                        color: clearMa.containsMouse ? root.ink : root.sumi
+                    }
+                    MouseArea {
+                        id: clearMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { input.text = ""; input.forceActiveFocus() }
+                    }
                 }
             }
         }
 
+        // Hairline divider between bar and results
+        Rectangle {
+            id: divider
+            visible: win.showResults
+            anchors { top: searchBar.bottom; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
+            height: 1
+            color: root.sep
+        }
+
+        // ── Results list (only revealed when typing or in menu mode) ──
         ListView {
             id: list
+            visible: win.showResults && win.entries.length > 0
             anchors {
-                top: field.bottom; topMargin: 8
+                top: divider.bottom; topMargin: 8
                 left: parent.left; right: parent.right; bottom: parent.bottom
-                leftMargin: 8; rightMargin: 8; bottomMargin: 10
+                leftMargin: 10; rightMargin: 10; bottomMargin: 8
             }
             clip: true
             model: win.entries
@@ -366,16 +463,16 @@ PanelWindow {
                 required property int index
                 required property var modelData
                 width: list.width
-                height: 50
-                radius: 6
-                color: index === win.sel ? win.island : "transparent"
-                Behavior on color { CAnim { ms: 120 } }
+                height: win.rowH
+                radius: 11
+                color: index === win.sel ? root.fillActive : (rowMa.containsMouse ? root.fillHover : "transparent")
+                Behavior on color { CAnim { ms: 110 } }
 
                 Rectangle {
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
                     width: 3
-                    height: parent.height - 18
-                    radius: 2
+                    height: parent.height - 20
+                    radius: 1.5
                     color: root.seal
                     visible: index === win.sel
                 }
@@ -392,13 +489,13 @@ PanelWindow {
                     text: modelData.glyph || ""
                     fill: index === win.sel ? 1 : 0
                     color: modelData.kind === "calc" || index === win.sel ? root.seal : root.ink
-                    font.pixelSize: 24
+                    font.pixelSize: 22
                 }
 
                 Column {
                     anchors {
                         left: parent.left; leftMargin: 56
-                        right: parent.right; rightMargin: modelData.kind === "menu" ? 38 : 14
+                        right: parent.right; rightMargin: modelData.kind === "menu" ? 38 : 16
                         verticalCenter: parent.verticalCenter
                     }
                     spacing: 2
@@ -410,6 +507,7 @@ PanelWindow {
                         color: modelData.kind === "calc" ? root.seal : root.ink
                         font.family: root.mono
                         font.pixelSize: modelData.kind === "calc" ? 16 : 13
+                        font.weight: modelData.kind === "calc" || index === win.sel ? Font.DemiBold : Font.Normal
                         elide: Text.ElideRight
                     }
                     Text {
@@ -433,6 +531,7 @@ PanelWindow {
                 }
 
                 MouseArea {
+                    id: rowMa
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
@@ -443,9 +542,9 @@ PanelWindow {
         }
 
         Text {
-            anchors.centerIn: list
-            visible: win.entries.length === 0
-            text: "no matches"
+            anchors { top: divider.bottom; horizontalCenter: parent.horizontalCenter; topMargin: 18 }
+            visible: win.showResults && win.entries.length === 0
+            text: "No matches"
             color: root.sumiHi
             font.family: root.mono
             font.pixelSize: 12

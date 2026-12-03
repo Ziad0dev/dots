@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Effects
 import qs.ext.colors
 
 // Liquid Glass clock: smoked glass pill with a subtle top specular rim,

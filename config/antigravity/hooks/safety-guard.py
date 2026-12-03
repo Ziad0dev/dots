@@ -50,9 +50,10 @@ ASK_CMD_PATTERNS = [
 ]
 
 SENSITIVE_PATH_PATTERNS = [
-    re.compile(r"^/var/lib/sops-nix/key\.txt$"),
-    re.compile(r"/.ssh/id_[^/]+$"),
-    re.compile(r"/.gnupg/private-keys-v1\.d/"),
+    re.compile(r"^(?:/persist)?/var/lib/sops-nix/key\.txt$"),
+    re.compile(r"/\.config/sops/age/keys\.txt$"),
+    re.compile(r"/\.ssh/id_[^/]+$"),
+    re.compile(r"/\.gnupg/private-keys-v1\.d/"),
 ]
 
 

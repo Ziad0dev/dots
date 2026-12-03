@@ -21,7 +21,7 @@ The desktop currently declares the Restic password. Mullvad's WireGuard config c
 | `rclone-gdrive-client-id`, `rclone-gdrive-client-secret` (optional) | `/run/secrets/…`, Google OAuth client for `dots-cloud-backup` (`home/cloud-backup.nix`) |
 | `aoc-session` (optional) | `/run/secrets/aoc-session`, owned by you: the Advent of Code `session` cookie, read by `./aoc fetch` in the AoC project |
 
-The host age key is `/var/lib/sops-nix/key.txt`; its encrypted backup is stored in the password store at `dots/age-nixos` (and your personal editing key at `~/.config/sops/age/keys.txt`). On an impermanent host the host key is bind-mounted from `/persist`, and the installer restores it there. Keep an independent backup of both age keys: the home Restic backup holds the password store, so it cannot be the only recovery copy. `.sops.yaml` lists both post-quantum `age1pq1…` public keys as recipients for the desktop file.
+The host age key lives at `/var/lib/sops-nix/key.txt` (encrypted backup in the password store at `dots/age-nixos`), and your live personal editing key lives at `~/.config/sops/age/keys.txt`. On an impermanent host the host key is bind-mounted from `/persist`, and the installer restores it there. Keep an independent backup of both age keys: the home Restic backup holds the password store, so it cannot be the only recovery copy. `.sops.yaml` lists both post-quantum `age1pq1…` public keys as recipients for the desktop file.
 
 To add Mullvad after generating a new WireGuard config, run `sops secrets/nixos.yaml` and add the config as a `mullvad-wg: |` block in the editor. Then declare its path in `hosts/nixos/configuration.nix`:
 

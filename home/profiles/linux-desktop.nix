@@ -143,7 +143,7 @@ in
   xdg.desktopEntries.discord = {
     name = "Discord";
     genericName = "Internet Messenger";
-    exec = "discord --enable-features=WaylandWindowDecorations %U";
+    exec = "discord %U";
     icon = "discord";
     terminal = false;
     categories = [

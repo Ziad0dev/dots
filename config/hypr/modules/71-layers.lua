@@ -49,11 +49,11 @@ hl.layer_rule({
     no_anim      = true,
 })
 
--- Animated 20-30 fps Bottom-layer audio visualizers and the frameless ornament:
+-- Animated 20-30 fps Bottom-layer audio visualizers, ornament, and desktop clock:
 -- never run compositor blur, only suppress open/close animations.
 hl.layer_rule({
     name    = "rise-cava",
-    match   = { namespace = "^quickshell-desk(cava|visualizer|ornament)$" },
+    match   = { namespace = "^quickshell-desk(cava|visuali[sz]er|ornament|clock)$" },
     no_anim = true,
 })
 

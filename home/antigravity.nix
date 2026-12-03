@@ -70,6 +70,8 @@ in
         "command(reboot)"
         "command(poweroff)"
         "read_file(/var/lib/sops-nix/key.txt)"
+        "read_file(/persist/var/lib/sops-nix/key.txt)"
+        "read_file(~/.config/sops/age/keys.txt)"
       ];
       description = "Default permissions.deny list seeded into settings.json when unset.";
     };
