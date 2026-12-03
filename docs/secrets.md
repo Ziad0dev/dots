@@ -4,9 +4,9 @@ The desktop's SOPS file, `secrets/nixos.yaml`, is tracked in this public repo as
 
 | File | Decrypted by | Edited by |
 |---|---|---|
-| `secrets/nixos.yaml` | the desktop, with `/var/lib/sops-nix/key.txt` | your GPG key |
+| `secrets/nixos.yaml` | the desktop, with `/var/lib/sops-nix/key.txt` | your post-quantum age key (`~/.config/sops/age/keys.txt`) |
 
-`.sops.yaml` contains public recipient information and creation rules. It is tracked so SOPS can select recipients; keep GPG and age private keys outside this public repo.
+`.sops.yaml` contains public recipient information (`age1pq1…`, ML-KEM-768 + X25519 hybrid keys made with `age-keygen -pq`) and creation rules. It is tracked so SOPS can select recipients; keep all age private keys outside this public repo.
 
 ## Desktop secrets
 
@@ -21,7 +21,7 @@ The desktop currently declares the Restic password. Mullvad's WireGuard config c
 | `rclone-gdrive-client-id`, `rclone-gdrive-client-secret` (optional) | `/run/secrets/…`, Google OAuth client for `dots-cloud-backup` (`home/cloud-backup.nix`) |
 | `aoc-session` (optional) | `/run/secrets/aoc-session`, owned by you: the Advent of Code `session` cookie, read by `./aoc fetch` in the AoC project |
 
-The host age key is `/var/lib/sops-nix/key.txt`; its encrypted backup is stored in the password store at `dots/age-nixos`. On an impermanent host the key is bind-mounted from `/persist`, and the installer restores it there. Keep an independent backup of the age key and the GPG key recovery material: the home Restic backup holds the password store, so it cannot be the only recovery copy. `.sops.yaml` has the matching public age recipient and your GPG key as recipients for the desktop file.
+The host age key is `/var/lib/sops-nix/key.txt`; its encrypted backup is stored in the password store at `dots/age-nixos` (and your personal editing key at `~/.config/sops/age/keys.txt`). On an impermanent host the host key is bind-mounted from `/persist`, and the installer restores it there. Keep an independent backup of both age keys: the home Restic backup holds the password store, so it cannot be the only recovery copy. `.sops.yaml` lists both post-quantum `age1pq1…` public keys as recipients for the desktop file.
 
 To add Mullvad after generating a new WireGuard config, run `sops secrets/nixos.yaml` and add the config as a `mullvad-wg: |` block in the editor. Then declare its path in `hosts/nixos/configuration.nix`:
 
@@ -33,6 +33,6 @@ Keep the config out of chat and do not write a plaintext copy into the repo. Run
 
 ## Rotating
 
-- A recipient changed: edit `.sops.yaml`, then `sops updatekeys secrets/nixos.yaml`.
+- A recipient changed: edit `.sops.yaml`, then `sops updatekeys secrets/nixos.yaml` (and `sops rotate -i secrets/nixos.yaml` if removing a compromised or classical recipient so the data key itself is fresh).
 - A value changed: `sops secrets/nixos.yaml`, edit, save, then switch with `nh os switch`.
-- A host key leaked: generate a new age key, update `.sops.yaml`, run `sops updatekeys`, and rotate every value in that file. Old ciphertext may remain in Git history and clones.
+- A host key leaked: generate a new key with `age-keygen -pq`, update `.sops.yaml`, run `sops updatekeys` and `sops rotate -i`, and rotate every value in that file. Old ciphertext may remain in Git history and clones.

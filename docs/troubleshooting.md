@@ -143,6 +143,10 @@ ro.hardware.egl=swiftshader
 
 then `sudo waydroid upgrade --offline` and `sudo systemctl restart waydroid-container`. Expect it to be CPU-bound: fine for apps, not for games.
 
+### Discord: "Cannot find module 'discord_desktop_core'"
+
+Discord 1.0.171 and newer dropped the old module loader that the nixpkgs package relies on ([nixpkgs#587050](https://github.com/NixOS/nixpkgs/issues/587050)). `home/nixcord.nix` patches the package's `build_info.json` to set `disableUpdater` and `localModulesRoot`, which makes the new loader use the bundled modules. Discord can't write its crash logs then (`blackbox: getBlackboxDirectory error` on stderr); that does no harm. Remove the patch once nixpkgs ships its own fix.
+
 ### Discord: streams from Apple devices glitch, with colour fringing
 
 Known, not fixed here. On this NVIDIA setup, H.264 video from Apple devices (screen shares, cameras) glitches and fringes in every Chromium-based client: the Discord app (with or without Vencord, hardware or software decoding, Wayland or XWayland) and Discord in Helium. Hardware decoding goes through nvidia-vaapi-driver, which hands out pictures before they're decoded ([nvidia-vaapi-driver#455](https://github.com/elFarto/nvidia-vaapi-driver/issues/455)); software decoding is libwebrtc's ffmpeg decoder, whose log shows `avcodec_receive_frame error: -11` on keyframes. Patching the driver to wait in `vaEndPicture` didn't help. Discord in Zen plays these streams cleanly: watch them there. Check again after a Discord or nvidia-vaapi-driver update.

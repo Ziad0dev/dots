@@ -63,6 +63,7 @@ When home-manager rides on a system (`mk.nixos`, `mk.darwin`) it runs with `useG
 | `hyprland-preview-share-picker` | screenshare picker for xdph | |
 | `zen-browser`, `helium` | browsers | |
 | `nixcord` | Discord + Vencord + OpenASAR | its `nixpkgs-packages` and `nixpkgs-ci` inputs also follow ours |
+| `spicetify-nix` | Spotify + Spicetify (`home/spicetify.nix`) | `nixpkgs` follows ours |
 | `obsidian-extensions` | overlay: `obsidianPlugins`, `obsidianThemes` | |
 | `zig-overlay`, `zls` | Retained optional Zig/ZLS inputs | System overlay and packages are paused until a compatible pair builds; see [Development](development.md#where-toolchains-come-from) |
 | `nix-index-database` | prebuilt nix-index DB, powers `,` | |

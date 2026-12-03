@@ -18,9 +18,26 @@ let
   discord = lib.makeOverridable (lib.mirrorFunctionArgs pkgs.discord.override (
     args:
     let
-      base = pkgs.discord.override (
+      stock = pkgs.discord.override (
         builtins.intersectAttrs (lib.functionArgs pkgs.discord.override) args
       );
+      # Discord 1.0.171 dropped the legacy module loader nixpkgs relies on and
+      # dies with "Cannot find module 'discord_desktop_core'". The new host only
+      # loads local modules when build_info.json sets disableUpdater and
+      # localModulesRoot. Drop once nixpkgs ships the fix:
+      # https://github.com/NixOS/nixpkgs/issues/587050
+      base = stock.override {
+        unwrappedDiscord = stock.unwrappedDiscord.overrideAttrs (old: {
+          nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
+          postInstall = (old.postInstall or "") + ''
+            for app in "$out"/opt/*/; do
+              jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
+                "$app/resources/build_info.json" > build_info.json
+              install -m444 build_info.json "$app/resources/build_info.json"
+            done
+          '';
+        });
+      };
     in
     pkgs.symlinkJoin {
       name = "${base.name}-vaapi";

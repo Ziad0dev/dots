@@ -21,6 +21,8 @@ in
   imports = [
     inputs.nixcord.homeModules.nixcord
     ../nixcord.nix
+    inputs.spicetify-nix.homeManagerModules.default
+    ../spicetify.nix
     ../emacs.nix
     ../virt-home.nix
     ../gaming-home.nix

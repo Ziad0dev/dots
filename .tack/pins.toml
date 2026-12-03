@@ -68,6 +68,9 @@ url = "git+https://codeberg.org/wvhulle/bootvine"
 url = "gh:FlameFlag/nixcord"
 follows = { nixpkgs-packages = "nixpkgs", nixpkgs-ci = "nixpkgs", nix-darwin = "nix-darwin" }
 
+[inputs.spicetify-nix]
+url = "gh:Gerg-L/spicetify-nix"
+
 [inputs.obsidian-extensions]
 url = "gh:karaolidis/nix-obsidian-extensions"
 
