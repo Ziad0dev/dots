@@ -75,11 +75,16 @@ in
     uninstallUnmanaged = true;
 
     # every app reads the themed gtk.css (theme colours, translucency for
-    # Hyprland's blur) that themectl writes as a real file; GTK/icon themes
-    # live in the Nix store, which sandboxes can't see
+    # Hyprland's blur) and kdeglobals/Kvantum/qtct dark configs that themectl
+    # writes as real files; GTK/icon themes live in the Nix store, which
+    # sandboxes can't see
     overrides.settings.global.Context.filesystems = [
       "xdg-config/gtk-3.0:ro"
       "xdg-config/gtk-4.0:ro"
+      "xdg-config/kdeglobals:ro"
+      "xdg-config/Kvantum:ro"
+      "xdg-config/qt5ct:ro"
+      "xdg-config/qt6ct:ro"
     ];
     overrides.settings."com.github.taiko2k.tauonmb".Context.filesystems = [
       "/mnt/media/music:ro"

@@ -119,6 +119,12 @@
     # older GTK4/Rust pins don't break on nixpkgs-unstable bumps)
     nix-software-center.url = "github:snowfallorg/nix-software-center";
 
+    # Superlogical Rex server + CLI (prebuilt binary; Linux desktop GUI not out yet)
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
   };
 
   outputs = inputs: import ./lib/outputs.nix inputs;

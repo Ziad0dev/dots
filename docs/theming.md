@@ -105,6 +105,10 @@ Templates use `${key}` for `#rrggbb`, `${key_hex}` for the bare hex (Hyprland's 
 | `share-picker.css.in` | `share-picker.css` | `stylesheets:` in `config/hyprland-preview-share-picker/config.yaml` |
 | `vencord.css.in` | `vencord.css` | linked as `~/.config/Vencord/themes/dots.css` and enabled in `home/nixcord.nix`; themectl touches the link so Discord reloads it |
 | `kdeglobals.in` | `kdeglobals` | its `[Colors:*]` and `[WM]` groups replace those in `~/.config/kdeglobals` (the rest of the file is kept; the original is saved once as `kdeglobals.dots-backup`). KDE apps such as the Kdenlive Flatpak read it |
+| `qtct.conf.in` | `qtct.conf` | copied to `~/.config/qt{5,6}ct/colors/dots.conf` and selected by `dots-appearance`, so every Qt 5/6 app (including Flatpaks) inherits the theme palette even outside Kvantum widgets |
+| `calibre.json.in` | `calibre.json` | merged into `~/.config/calibre/gui.json` as `color_palette = "dark"` with the `dots` dark palette (skipped while Calibre is running, backed up once as `gui.json.dots-backup`) |
+| `foot.ini.in` | `foot.ini` | linked as `~/.config/foot/foot.ini` (`home/theming.nix`) |
+| `kiwix.qss.in` | `kiwix.qss` | appended to Kiwix Desktop's stylesheet at startup via the `kiwix` overlay in `lib/overlays.nix` |
 | `obs.ovt.in` | `obs.ovt` | linked as `~/.config/obs-studio/themes/Dots.ovt`, a variant of OBS's Yami. Pick it once: Settings → Appearance → Theme Yami, Style Dots. OBS reads it at start |
 | `obsidian.css.in` | `obsidian.css` | the `dots-theme` CSS snippet in `Documents/notes` (`home/obsidian.nix`), reloaded live on theme switch |
 

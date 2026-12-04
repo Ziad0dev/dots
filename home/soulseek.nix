@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   config,
   username,
@@ -478,6 +479,18 @@ in
     ];
     startupNotify = true;
   };
+
+  # Nicotine+ owns its config file and defaults to dark_mode = False; flip it
+  # on activation only while the client isn't running so it won't be overwritten.
+  home.activation.nicotineDarkMode = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    cfg="${config.xdg.configHome}/nicotine/config"
+    if [[ ! -v DRY_RUN ]] && [ -f "$cfg" ] \
+      && ! ${pkgs.procps}/bin/pgrep -f 'bin/\.?nicotine' >/dev/null 2>&1 \
+      && ${pkgs.gnugrep}/bin/grep -q '^dark_mode = False$' "$cfg"; then
+      cp -p "$cfg" "$cfg.bak"
+      ${pkgs.gnused}/bin/sed -i 's|^dark_mode = False$|dark_mode = True|' "$cfg"
+    fi
+  '';
 
   xdg.dataFile."nicotine/plugins/dots_bridge".source = ../scripts/nicotine-bridge;
   xdg.configFile."soulseek-rs/config.toml".text = ''

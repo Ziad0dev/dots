@@ -166,4 +166,45 @@
       else
         prev.fetch;
   })
+  # Kiwix Desktop compiles hardcoded light QSS into the binary and renders ZIM
+  # pages in QtWebEngine without dark mode. Remap its built-in QSS to dark
+  # defaults, append $XDG_STATE_HOME/dots/theme/kiwix.qss if present so it
+  # follows themectl, and enable Chromium force-dark for article pages.
+  (
+    _final: prev:
+    prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
+      kiwix = prev.kiwix.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          for f in resources/css/*.css; do
+            sed -i -E \
+              -e 's/\bwhite\b/#0d0d10/gi' \
+              -e 's/#ffffff\b/#0d0d10/gi' \
+              -e 's/#fff\b/#0d0d10/gi' \
+              -e 's/#eaecf0\b/#17171c/gi' \
+              -e 's/#d9e9ff\b/#1e293b/gi' \
+              -e 's/#cccccc\b/#2e2e36/gi' \
+              -e 's/#ccc\b/#2e2e36/gi' \
+              -e 's/#666666\b/#a0a0ab/gi' \
+              -e 's/#666\b/#a0a0ab/gi' \
+              -e 's/#444444\b/#a0a0ab/gi' \
+              -e 's/#3b3b3b\b/#a0a0ab/gi' \
+              -e 's/\bblack\b/#f0f0f5/gi' \
+              -e 's/#000000\b/#f0f0f5/gi' \
+              -e 's/#3366cc\b/#60a5fa/gi' \
+              "$f"
+          done
+          sed -i 's/color: black;/color: #f0f0f5;/g; s/color: #666666;/color: #a0a0ab;/g' \
+            src/contenttypefilter.cpp
+          substituteInPlace src/kiwixapp.cpp \
+            --replace-fail \
+              'setStyleSheet(getFileContent(":/css/style.css"));' \
+              'QString css = getFileContent(":/css/style.css"); QFile dotsCss(qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state") + "/dots/theme/kiwix.qss"); if (dotsCss.open(QIODevice::ReadOnly | QIODevice::Text)) css += "\n" + QString::fromUtf8(dotsCss.readAll()); setStyleSheet(css);'
+        '';
+        preFixup = ''
+          qtWrapperArgs+=(--set QTWEBENGINE_CHROMIUM_FLAGS "--force-dark-mode --enable-features=WebContentsForceDark")
+        ''
+        + (old.preFixup or "");
+      });
+    }
+  )
 ]

@@ -243,7 +243,7 @@ qtct() {
     [ "$v" = 5 ] && tail="-1,5,50,0,0,0,0,0" || tail="-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     writable "$file"
     {
-        printf '[Appearance]\nicon_theme=%s\nstyle=kvantum\n' "$icons"
+        printf '[Appearance]\ncolor_scheme_path=%s\ncustom_palette=true\nicon_theme=%s\nstyle=kvantum\n' "$CFG/qt${v}ct/colors/dots.conf" "$icons"
         if [ -n "$font" ] || [ -n "$mono" ]; then
             printf '\n[Fonts]\n'
             [ -n "$mono" ] && printf 'fixed="%s,%s,%s"\n' "$mono" "$msize" "$tail"

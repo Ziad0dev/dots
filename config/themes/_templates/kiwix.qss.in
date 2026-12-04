@@ -1,0 +1,27 @@
+QWidget, QMainWindow, QScrollArea, QStackedWidget, QDialog {
+  background-color: ${background};
+  color: ${foreground};
+}
+QToolBar, QTabBar::tab, QMenuBar, QMenu, QStatusBar {
+  background-color: ${surface};
+  color: ${foreground};
+}
+QTabBar::tab:selected, QPushButton:hover {
+  background-color: ${accent_container};
+  color: ${foreground};
+}
+QLineEdit, QComboBox, QSpinBox, QListView, QTreeView, QTableView {
+  background-color: ${surface};
+  color: ${foreground};
+  border: 1px solid ${muted};
+  selection-background-color: ${accent};
+  selection-color: ${background};
+}
+QPushButton {
+  background-color: ${surface};
+  color: ${foreground};
+  border: 1px solid ${muted};
+}
+a, QLabel[link="true"] {
+  color: ${accent};
+}

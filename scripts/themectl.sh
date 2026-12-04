@@ -534,6 +534,40 @@ kde_compat() {
         return 1
     fi
 }
+# qt5ct / qt6ct palette for every Qt app (copied as real files so Flatpak Qt
+# sandboxes with xdg-config/qt{5,6}ct:ro can read them too).
+qtct_compat() {
+    local out="$STATE/qtct.conf" cfg="${XDG_CONFIG_HOME:-$HOME/.config}" v dir
+    [ -f "$out" ] || return 0
+    for v in 5 6; do
+        dir="$cfg/qt${v}ct/colors"
+        mkdir -p -- "$dir"
+        cp -f -- "$out" "$dir/dots.conf.tmp" && mv -f -- "$dir/dots.conf.tmp" "$dir/dots.conf"
+    done
+}
+# Calibre 9+ reads color_palette ("dark") and dark_palettes[dark_palette_name]
+# from ~/.config/calibre/gui.json (its wrapper strips QT_PLUGIN_PATH so Qt's
+# system colorScheme detection doesn't see qt6ct). Merge only those keys so
+# every other Calibre preference stays intact.
+calibre_compat() {
+    local out="$STATE/calibre.json" cfg="${XDG_CONFIG_HOME:-$HOME/.config}/calibre/gui.json" tmp
+    [ -f "$out" ] || return 0
+    command -v calibre >/dev/null 2>&1 || [ -d "${cfg%/*}" ] || return 0
+    # Calibre rewrites gui.json on exit; skip while it's open
+    if command -v pgrep >/dev/null 2>&1 && pgrep -f 'calibre-parallel|bin/\.?calibre($| )' >/dev/null 2>&1; then
+        return 0
+    fi
+    mkdir -p -- "${cfg%/*}"
+    if [ -f "$cfg" ] && [ ! -e "$cfg.dots-backup" ]; then cp -p -- "$cfg" "$cfg.dots-backup"; fi
+    [ -s "$cfg" ] || printf '{}\n' >"$cfg"
+    tmp=$(mktemp "${cfg}.XXXXXX")
+    if jq --slurpfile pal "$out" '.color_palette = "dark" | .dark_palette_name = "dots" | .dark_palettes = ((.dark_palettes // {}) + {dots: $pal[0]})' "$cfg" >"$tmp"; then
+        mv -f -- "$tmp" "$cfg"
+    else
+        rm -f -- "$tmp"
+        return 1
+    fi
+}
 gtk_compat() {
     local out d scheme
     # the desktop's light/dark preference: Zen and Firefox (and so every site
@@ -780,6 +814,8 @@ write_theme() {
     sddm_compat "$name"
     kvantum_compat "$name"
     kde_compat
+    qtct_compat
+    calibre_compat
     gtk_compat
     zen_compat
     vscode_compat

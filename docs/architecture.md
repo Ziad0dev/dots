@@ -70,6 +70,7 @@ When home-manager rides on a system (`mk.nixos`, `mk.darwin`) it runs with `useG
 | `nix-flatpak` | declarative user flatpaks (`home/flatpak.nix`) | no inputs of its own |
 | `vpn-confinement` | `vpnNamespaces` NixOS module | |
 | `vm-curator` | VM management tool | |
+| `rex` | Superlogical Rex server + CLI (`home/profiles/linux-desktop.nix`) | prebuilt binary (`stable` channel); `nixpkgs` follows ours |
 
 Most inputs with a nixpkgs input follow ours; Ghostty and llm-agents intentionally keep their own pins to match upstream binary-cache builds. Other duplicates drag in a second or third nixpkgs.
 

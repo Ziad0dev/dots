@@ -23,6 +23,7 @@ in
     ../nixcord.nix
     inputs.spicetify-nix.homeManagerModules.default
     ../spicetify.nix
+    inputs.rex.homeManagerModules.default
     ../emacs.nix
     ../virt-home.nix
     ../gaming-home.nix
@@ -53,6 +54,10 @@ in
   # alongside voxtype (SUPER + V): Superwhisper holds Right Alt
   services.superwhisper.enable = true;
 
+  # Superlogical Rex CLI + personal user server (Linux desktop GUI not out yet)
+  programs.rex.enable = true;
+  services.rex.enable = true;
+
   # Lights up in the bar when a Superwhisper release is newer than the one
   # installed; .github/workflows/superwhisper-update.yml opens the bump PR.
   dots.upstreamWatch.watches.superwhisper = {
@@ -75,6 +80,8 @@ in
     BROWSER = "zen-beta";
     SDL_VIDEODRIVER = "wayland";
     DOCKER_HOST = "unix://$XDG_RUNTIME_DIR/docker.sock";
+    # Calibre ignores Qt's dark palette on Linux unless forced via this env var
+    CALIBRE_USE_DARK_PALETTE = "1";
   };
 
   programs.fish.shellAliases = {

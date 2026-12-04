@@ -11,7 +11,7 @@ set $dots_urgent #ee5396
 set $dots_menu fuzzel
 include ~/.local/state/dots/theme/sway.conf
 
-set $session_vars WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP NIXOS_OZONE_WL MOZ_ENABLE_WAYLAND QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME
+set $session_vars WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP NIXOS_OZONE_WL MOZ_ENABLE_WAYLAND QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE CALIBRE_USE_DARK_PALETTE
 
 # output modes and layout belong to one machine: kept outside the repo
 include ~/.config/dots-local/sway/outputs.conf
