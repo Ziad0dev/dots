@@ -1113,7 +1113,7 @@ ThemeAiUsage {
     property string _screenRecordingElapsedProbePid: ""
     property int _screenRecordingBaseElapsed: 0
     property real _screenRecordingBaseMs: 0
-    readonly property string screenRecordingStatePath: "/tmp/dots-screenrecord-filename"
+    readonly property string screenRecordingStatePath: Quickshell.env("HOME") + "/.local/state/dots/indicators/screenrecord"
     property bool _recordingRefreshPending: false
     property string voxState: "idle"          // idle/recording/transcribing
     property string voxHint: ""

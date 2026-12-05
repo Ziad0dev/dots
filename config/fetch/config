@@ -3,10 +3,6 @@
 # so screenshots only reveal NixOS.
 
 show_title=0
-shading_mode=sextants
-solid_edges=1
-spin=xy
-height=15
 label_color=38;2;51;177;255
 
 custom_OS=NixOS

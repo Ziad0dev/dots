@@ -19,7 +19,6 @@ PanelWindow {
     id: island
     required property var root
 
-    screen: root.activePopupScreen || (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -165,8 +164,47 @@ PanelWindow {
     Behavior on reveal { Anim { kind: shown ? "spatial" : "exit" } }
     visible: reveal > 0.01
 
+    // Secondary guard when the compositor drops the layer surface without
+    // replacing the ShellScreen (output reset / DPMS): toggle visible through
+    // its binding so QuickShell recreates the backing layer-shell window.
+    property int recoverAttempts: 0
+    onBackingWindowVisibleChanged: if (backingWindowVisible) recoverAttempts = 0
+    Connections {
+        target: island
+        function onResourcesLost() { if (island.reveal > 0.01) recoverTimer.restart() }
+        function onClosed() { if (island.reveal > 0.01) recoverTimer.restart() }
+    }
+    Timer {
+        id: recoverTimer
+        interval: 750
+        repeat: false
+        onTriggered: {
+            if (!island.screen || island.screen.name === ""
+                || island.screen.width <= 0 || island.screen.height <= 0) return
+            if (island.reveal <= 0.01 || island.backingWindowVisible) return
+            island.recoverAttempts++
+            console.warn("[DynamicIsland] window lost; recreating layer window (attempt "
+                + island.recoverAttempts + "/3)")
+            island.expanded = false
+            island.visible = false
+            island.visible = Qt.binding(function () { return island.reveal > 0.01 })
+            if (island.recoverAttempts < 3) recoverVerifyTimer.restart()
+        }
+    }
+    Timer {
+        id: recoverVerifyTimer
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            if (island.reveal > 0.01 && !island.backingWindowVisible
+                && island.recoverAttempts < 3) {
+                recoverTimer.restart()
+            }
+        }
+    }
+
     mask: Region {
-        Region { item: island.visible ? pill : null }
+        Region { item: island.visible ? hoverZone : null }
     }
 
     Timer {
@@ -208,6 +246,28 @@ PanelWindow {
         screenName: island.screen ? island.screen.name : ""
     }
 
+    // Covers both `pill` and the frame-thickness gap between `pill` and the
+    // screen edge so hovering the edge pixels never drops hover when `pill.y`
+    // shifts by `frameThickness` on expand.
+    Item {
+        id: hoverZone
+        x: pill.x
+        width: pill.width
+        y: island.onBottom ? pill.y : 0
+        height: island.onBottom ? Math.max(0, parent.height - pill.y) : (pill.y + pill.height)
+
+        HoverHandler {
+            onHoveredChanged: {
+                if (hovered) {
+                    collapseTimer.stop()
+                    island.expanded = true
+                } else {
+                    collapseTimer.restart()
+                }
+            }
+        }
+    }
+
     Rectangle {
         id: pill
         x: Math.round((parent.width - width) / 2)
@@ -218,10 +278,12 @@ PanelWindow {
         height: island.targetH
         radius: root.frameOn ? (island.expanded ? root.panelRadius : 11) : (island.expanded ? 20 : 11)
 
-        Behavior on width { SpringAnimation { spring: 4.8; damping: 0.36; epsilon: 0.25 } }
-        Behavior on height { SpringAnimation { spring: 5.2; damping: 0.38; epsilon: 0.25 } }
-        Behavior on y { SpringAnimation { spring: 5.2; damping: 0.40; epsilon: 0.25 } }
-        Behavior on radius { Anim { kind: "spatialFast" } }
+        // All four dimensions share the same overshoot-free curve so FrameBlobs
+        // doesn't wobble or pinch while expanding/collapsing.
+        Behavior on width { Anim { kind: "size" } }
+        Behavior on height { Anim { kind: "size" } }
+        Behavior on y { Anim { kind: "size" } }
+        Behavior on radius { Anim { kind: "size" } }
 
         opacity: island.reveal
         color: root.frameCardBg
@@ -317,17 +379,6 @@ PanelWindow {
             anchors.topMargin: 1
             height: 1
             color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.16)
-        }
-
-        HoverHandler {
-            onHoveredChanged: {
-                if (hovered) {
-                    collapseTimer.stop()
-                    island.expanded = true
-                } else {
-                    collapseTimer.restart()
-                }
-            }
         }
 
         // Scroll on compact notch adjusts volume directly

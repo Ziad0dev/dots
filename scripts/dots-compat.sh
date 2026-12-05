@@ -57,6 +57,12 @@ case "$CMD" in
         ;;
 
     dots-capture-screenrecording)
+        rec_state="${XDG_STATE_HOME:-$HOME/.local/state}/dots/indicators/screenrecord"
+        write_rec_state() {
+            mkdir -p "$(dirname "$rec_state")"
+            # Overwrite in place so Quickshell's FileView keeps its inotify watch.
+            printf '%s\n' "$1" > "$rec_state"
+        }
         case "${1:-}" in
             --save-replay)
                 # gsr-replay.service is declared in modules/recording.nix and
@@ -69,6 +75,7 @@ case "$CMD" in
                 ;;
             --stop)
                 systemctl --user stop dots-gsr.service 2>/dev/null || true
+                write_rec_state ""
                 ;;
             *)
                 # a second start would only fail inside systemd-run (quietly);
@@ -109,11 +116,13 @@ case "$CMD" in
                     --property=TimeoutStopSec=15 \
                     -- gpu-screen-recorder ${DOTS_GSR_ARGS:-$capture -f 60 -c mp4 -k h264 -ac aac -q very_high -a default_output} \
                        -o "$out"
+                write_rec_state "$out"
                 # gpu-screen-recorder exits at once on a bad region, a missing
                 # audio device or a busy GPU; with --collect the unit is then
                 # gone and nothing says the recording never started
                 sleep 1.5
                 if ! systemctl --user is-active --quiet dots-gsr.service; then
+                    write_rec_state ""
                     notify-send -u critical -a dots "Recording failed to start" \
                         "gpu-screen-recorder exited right away (journalctl --user -u dots-gsr)" 2>/dev/null || true
                 fi

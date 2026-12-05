@@ -143,10 +143,11 @@ Item {
     }
 
     function activeScreenStillValid() {
-        if (!theme.activePopupScreenName) return false
+        if (!theme.activePopupScreen || !theme.activePopupScreenName) return false
 
         for (var i = 0; i < barScreens.length; i++) {
-            if (barScreens[i].name === theme.activePopupScreenName) return true
+            if (barScreens[i] === theme.activePopupScreen
+                && barScreens[i].name === theme.activePopupScreenName) return true
         }
 
         return false
@@ -159,7 +160,16 @@ Item {
             theme.activePopupScreenName = ""
         } else if (!activeScreenStillValid()) {
             if (theme.anyPopupVisible) theme.closePopups()
-            theme.activatePopupScreen(barScreens[0])
+            var target = barScreens[0]
+            if (theme.activePopupScreenName) {
+                for (var i = 0; i < barScreens.length; i++) {
+                    if (barScreens[i].name === theme.activePopupScreenName) {
+                        target = barScreens[i]
+                        break
+                    }
+                }
+            }
+            theme.activatePopupScreen(target)
         }
     }
 
@@ -395,8 +405,20 @@ Item {
         }
     }
 
+    Variants {
+        model: root.barScreens
+
+        delegate: Component {
+            DynamicIsland {
+                required property var modelData
+
+                root: theme
+                screen: modelData
+            }
+        }
+    }
+
     Screensaver { id: screensaver; root: theme; screens: root.outputScreens }
-    DynamicIsland { root: theme }
     TooltipOverlay { root: theme }
     OsdPanel { root: theme }
     NotificationPopups { root: theme }

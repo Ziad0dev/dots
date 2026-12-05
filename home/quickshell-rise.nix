@@ -408,7 +408,10 @@ in
       Slice = "app-graphical.slice";
       # rise/ext keeps its settings here and its caches (palettes, favourites,
       # lock stats) under ~/.cache/quickshell; FileView won't create folders
-      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %S/dots/shell/ext %C/quickshell";
+      ExecStartPre = [
+        "${pkgs.coreutils}/bin/mkdir -p %S/dots/shell/ext %S/dots/indicators %C/quickshell"
+        "${pkgs.coreutils}/bin/touch %S/dots/indicators/screenrecord"
+      ];
       # tray apps and MPRIS players with broken D-Bus properties logged a
       # warning on every update (~80 an hour); nothing here can act on them
       ExecStart = lib.mkForce "${iconEnv}/bin/rise-icon-env ${thpOff}/bin/thp-off ${config.programs.quickshell.package}/bin/quickshell --config rise --log-rules quickshell.dbus.properties.warning=false";

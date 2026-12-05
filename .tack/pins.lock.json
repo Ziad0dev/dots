@@ -38,9 +38,9 @@
     "type": "github",
     "owner": "chaotic-cx",
     "repo": "nyx",
-    "rev": "3acdd6f1541825bc7aa5188231eb92d1e2ec6d11",
-    "narHash": "sha256-QPI0gYQ2nfHwLnHi52YsxKhdioaLMA1uHFtBHqKR0gc=",
-    "lastModified": 1796350491,
+    "rev": "6d43764afc3f20a4791857efaf106da62294173d",
+    "narHash": "sha256-HzueyTaQ1wWoeB2qxEHc+RpfRRnBQchpFHZpGPBdyrE=",
+    "lastModified": 1796404688,
     "public": true
   },
   "disko": {
@@ -81,18 +81,18 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
-    "narHash": "sha256-iWVYnOfaPAyAwOsmObU2mZxdvAm70yruQ+hnThl5syw=",
-    "lastModified": 1796309565,
+    "rev": "40c962e04f1b4b9cc9d3c2cbffd353671569e064",
+    "narHash": "sha256-VjVgiw06w0p7noFCoSdJb61D+RtM8mHN+z3WCBzjlGA=",
+    "lastModified": 1796442876,
     "public": true
   },
   "hyprland": {
     "type": "github",
     "owner": "hyprwm",
     "repo": "Hyprland",
-    "rev": "89f484fc1bc57769316b55793d7c8cbbe305b26c",
-    "narHash": "sha256-V5t+sPD4iEpDAST/3egOTB4gp9pM35Ua38z056Zx9BI=",
-    "lastModified": 1796334341,
+    "rev": "a6a518a1a789a7e6fcc6fecaa76bb57420f7f329",
+    "narHash": "sha256-YL8LZ5XmlcQRuaw4NlH6L5tKtBqumfw12qTyBjMJWaY=",
+    "lastModified": 1796417538,
     "public": true
   },
   "hyprland-preview-share-picker": {
@@ -124,9 +124,9 @@
     "type": "github",
     "owner": "numtide",
     "repo": "llm-agents.nix",
-    "rev": "6a857f7c6d24407ac519eb96cbce9e198db4894b",
-    "narHash": "sha256-1EucZyuO+EhI1OxoDvDJxL9dv7p+XvJdpcUV91kf5D8=",
-    "lastModified": 1796329380,
+    "rev": "3f152348b57722e4d0faeb26937919e6e214033f",
+    "narHash": "sha256-3+d3NhGhAFNR+s5VmEmD/m+L2C1oY5DYep5RSFsMAkM=",
+    "lastModified": 1796454358,
     "public": true
   },
   "nix-darwin": {
@@ -168,9 +168,9 @@
     "type": "github",
     "owner": "FlameFlag",
     "repo": "nixcord",
-    "rev": "b03cf2bd9c77e7600b52a224726bd56e8fe487ed",
-    "narHash": "sha256-4BlyOhUeSAbg4d3ivDeRmniix+i05h/MrEq1a3m3yTI=",
-    "lastModified": 1796331959,
+    "rev": "f74365e1d5ec97cfc9fcb88efa3718a4a95ce5d1",
+    "narHash": "sha256-Slc8TcrBzAgdhhS/yowf2/LwHo4WLLEBSvLZqEm7fl0=",
+    "lastModified": 1796434960,
     "public": true
   },
   "nixpkgs": {
@@ -238,9 +238,9 @@
     "type": "github",
     "owner": "mitchellh",
     "repo": "zig-overlay",
-    "rev": "ed1a5bc9085db9597d0f6b8c1abce9aa5b3ef6e7",
-    "narHash": "sha256-O7ySyjYwwCFj4nfEt7SxS+gdGONzM0a3PFTDBRIoZdk=",
-    "lastModified": 1796300616,
+    "rev": "fe10c36c90609a24440828faf1c7ccf7ddfb6d5a",
+    "narHash": "sha256-4MZ/a4eZQmyHME/3Pk+Kzm3pFtIfk7/niu+9sY4f3fo=",
+    "lastModified": 1796430649,
     "public": true
   }
 }

@@ -6,19 +6,41 @@ import Quickshell.Wayland
 
 // Desktop clock (STYLE → Desk clock): large time and date on the wallpaper,
 // bottom-left, on the Bottom layer — above the wallpaper, below windows, so it
-// only shows on empty workspaces. Takes no input. Palette-coloured, over a
-// feathered dark scrim: unseen on a dark wallpaper, and on a bright or busy one
-// (white blossoms under it) it dims just the area behind the text, which a drop
-// shadow on thin glyphs couldn't.
+// shows on empty and floating-only workspaces and hides under tiled/fullscreen
+// ones. Takes no input. Palette-coloured, over a feathered dark scrim: unseen
+// on a dark wallpaper, and on a bright or busy one (white blossoms under it) it
+// dims just the area behind the text, which a drop shadow on thin glyphs couldn't.
 PanelWindow {
     id: desk
     required property var root
 
+    property int _ipcTick: 0
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name === "changefloatingmode") {
+                Hyprland.refreshToplevels()
+                desk._ipcTick++
+            }
+        }
+    }
+
     readonly property var monitor: Hyprland.monitorFor(desk.screen)
     readonly property var workspace: monitor ? monitor.activeWorkspace : null
-    readonly property bool desktopEmpty: !workspace || !workspace.toplevels || workspace.toplevels.values.length === 0
+    readonly property bool desktopCovered: {
+        void desk._ipcTick
+        if (!workspace) return false
+        if (workspace.hasFullscreen) return true
+        const list = workspace.toplevels ? workspace.toplevels.values : []
+        for (let i = 0; i < list.length; i++) {
+            const c = list[i].lastIpcObject
+            if (!c || !c.floating) return true
+        }
+        return false
+    }
 
-    visible: root.styleDeskClock && desktopEmpty
+    visible: root.styleDeskClock && !desktopCovered
+    onVisibleChanged: if (visible) now = new Date()
     color: "transparent"
     anchors { bottom: true; left: true }
     // the face sits padX/padY in from the window's edges, room for the scrim's

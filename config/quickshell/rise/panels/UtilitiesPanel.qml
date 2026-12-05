@@ -124,7 +124,7 @@ PanelWindow {
         Anim { kind: root.utilitiesVisible ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
-    onVisibleChanged: if (visible) refresh()
+    onVisibleChanged: if (visible) { refresh(); root.refreshRecordingStatus() }
     // a hover-opened panel must not steal the keyboard (games, editors…)
     WlrLayershell.keyboardFocus: root.utilitiesVisible && !root.utilitiesHoverOpened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
