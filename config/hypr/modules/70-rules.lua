@@ -29,10 +29,13 @@ hl.window_rule({
 })
 
 -- Discord flickers under blur/opacity effects: keep it fully opaque and
--- exempt from blur, inactive dim and shadow (incl. `dots-look glass on`)
+-- exempt from blur, inactive dim and shadow (incl. `dots-look glass on`).
+-- Placed on workspace 10 by window rule rather than an exec rule, because
+-- Discord runs under bwrap and opens a splash window before its main window.
 hl.window_rule({
     name      = "discord",
     match     = { class = "^(discord)$" },
+    workspace = "10 silent",
     opacity   = "1.0 override 1.0 override 1.0 override",
     opaque    = true,
     no_blur   = true,
@@ -57,9 +60,8 @@ hl.window_rule({
 })
 
 -- the scratchpad's own copy (SUPER + CTRL + M, 64-keys-scratch.lua; only
--- that key starts this class). Discord and Tauon get their scratchpads from
--- the launch itself (autostart, the scratch keys), not from a rule, so
--- opening them normally doesn't hide them away.
+-- that key starts this class). Tauon gets its scratchpad from the launch key
+-- rather than a rule, so opening it normally doesn't hide it away.
 hl.window_rule({
     name      = "sysmon-pad",
     match     = { class = "^(dev\\.dots\\.sysmon\\.pad)$" },

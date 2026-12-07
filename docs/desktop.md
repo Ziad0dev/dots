@@ -159,7 +159,7 @@ The area picker is Rise's (`AreaPicker.qml`, after Caelestia's; it cuts the pick
 
 ## Named scratchpads
 
-After Caelestia's special workspaces (`config/hypr/modules/64-keys-scratch.lua`): music, chat and a system monitor each live on a special workspace of their own (the monitor's is a second copy; the first stays on workspace 9, the second monitor) and slide in over whatever you're doing with one key (`SUPER + M`, `SUPER + CTRL + C`, `SUPER + CTRL + M`), and away with the same key. A key whose app isn't running starts it there, and one whose app is open somewhere else brings it over. Only those launches (and Discord's at login) go to a scratchpad: the same app opened from the launcher or the dock opens where you are. `SUPER + C` still focuses Discord, which brings its scratchpad up. `SUPER + minus` stays the plain scratchpad.
+After Caelestia's special workspaces (`config/hypr/modules/64-keys-scratch.lua`): music, chat and a system monitor each live on a special workspace of their own (the monitor's is a second copy; the first stays on workspace 9, the second monitor) and slide in over whatever you're doing with one key (`SUPER + M`, `SUPER + CTRL + C`, `SUPER + CTRL + M`), and away with the same key. A key whose app isn't running starts it there, and one whose app is open somewhere else brings it over (so `SUPER + CTRL + C` pulls Discord over from workspace 10). Only those launches go to a scratchpad: Tauon opened from the launcher or the dock opens where you are, and Discord opens on workspace 10. `SUPER + C` focuses Discord wherever it is. `SUPER + minus` stays the plain scratchpad.
 
 ## Web apps
 
@@ -197,7 +197,7 @@ LocalSend (**Menu → Share**) sends files and text to phones and computers on t
 | `org.qbittorrent.qBittorrent` | Workspace 3 (silent) |
 | `dev.dots.sysmon` | Workspace 9, the second monitor (silent, no focus) — tmux session `sysmon` with btop over nvtop |
 | `dev.dots.sysmon.pad` | The `monitor` scratchpad (silent) — its own tmux session, `sysmon-pad` |
-| `discord` | Opaque, no blur, dim or shadow. Autostart opens it on the `chat` scratchpad |
+| `discord` | Workspace 10 (silent); opaque, no blur, dim or shadow |
 | `org.pwmt.zathura` | Opaque, no blur, inhibits idle when fullscreen |
 | `flameshot` | Floating, pinned |
 | `com.gabm.satty` (screenshot editor) | Floating |

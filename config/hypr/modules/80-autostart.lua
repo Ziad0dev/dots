@@ -25,8 +25,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon --no-cache")
 
     hl.exec_cmd("zen-beta", { workspace = "1" })
-    -- on its "chat" scratchpad (SUPER + CTRL + C), out of the way
-    hl.exec_cmd("discord", { workspace = "special:chat silent" })
+    -- placed on workspace 10 silent by the discord window rule (70-rules.lua)
+    hl.exec_cmd("discord")
 
     hl.exec_cmd([[sh -c 'sleep 2; ghostty --class=dev.dots.sideterm']])
     hl.exec_cmd(util.sysmon_cmd("dev.dots.sysmon", "sysmon"))
