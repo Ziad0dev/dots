@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -5,7 +7,7 @@ import "../IconMap.js" as IconMap
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     property string gid: "G15"
 
     property bool btOn:       false
@@ -107,7 +109,7 @@ Item {
         onTriggered: { btProc.result = ""; btProc.running = false; btProc.running = true }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "bluetoothVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "bluetooth" }
 
     MouseArea {
         anchors.fill: parent
@@ -120,7 +122,7 @@ Item {
             if (e.button === Qt.RightButton)
                 Quickshell.execDetached(["ghostty", "--class=com.dots.float.sm", "-e", "bluetui"])
             else
-                root.popout.click("bluetoothVisible")
+                root.popout.click("bluetooth")
         }
     }
 }

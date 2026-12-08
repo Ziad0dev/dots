@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -5,7 +7,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: profilePanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -18,19 +20,19 @@ PanelWindow {
     readonly property int barBottom: 35
     readonly property int gap: 8
 
-    readonly property var profiles: [
+    readonly property variant profiles: [
         { key: "power-saver",  icon: "\uF06C",  label: "Power Saver" },
         { key: "balanced",     icon: "\uF24E", label: "Balanced" },
         { key: "performance",  icon: "\uF0E7", label: "Performance" },
     ]
 
-    property real reveal: root.powerProfileVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("powerProfile") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "powerProfileVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.powerProfileVisible && !root.popout.hoverMode
+        || (root.popout.last === "powerProfile" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("powerProfile") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: profilePanel.root.popout.hoverMode
@@ -43,13 +45,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.powerProfileVisible = false
+        onClicked: root.closePanel("powerProfile")
     }
 
     PopoutClip {
         id: popClip
         root: profilePanel.root
-        flag: "powerProfileVisible"
+        flag: "powerProfile"
         card: card
         Rectangle {
             id: card
@@ -63,11 +65,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: profilePanel.reveal
-            focus: root.powerProfileVisible
+            focus: root.isPanelOpen("powerProfile")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.powerProfileVisible = false;
+                    root.closePanel("powerProfile");
                     event.accepted = true;
                 }
             }
@@ -106,7 +108,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.powerProfileVisible = false
+                            onClicked: root.closePanel("powerProfile")
                         }
                     }
                 }
@@ -118,7 +120,7 @@ PanelWindow {
                     model: profilePanel.profiles
 
                     delegate: Item {
-                        required property var modelData
+                        required property variant modelData
                         required property int index
 
                         width: parent.width
@@ -167,7 +169,7 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.setPowerProfile(modelData.key)
-                                root.powerProfileVisible = false
+                                root.closePanel("powerProfile")
                             }
                         }
                     }

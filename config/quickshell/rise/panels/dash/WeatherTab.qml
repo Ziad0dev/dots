@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../modules"
 
@@ -5,8 +7,8 @@ import "../../modules"
 // three-day forecast (wttr.in, fetched by the dashboard at most every 10 min).
 Item {
     id: wt
-    required property var dash
-    readonly property var wx: dash.wx
+    required property QtObject dash
+    readonly property variant wx: dash.wx
     property bool shown: true
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -64,7 +66,7 @@ Item {
                 Repeater {
                     model: wt.wx ? [{ icon: "wb_twilight", text: wt.wx.sunrise }, { icon: "bedtime", text: wt.wx.sunset }] : []
                     delegate: Rectangle {
-                        required property var modelData
+                        required property variant modelData
                         width: sunRow.implicitWidth + 24; height: 36
                         radius: 2
                         color: "transparent"
@@ -152,7 +154,7 @@ Item {
                     { icon: "water_drop", label: "Rain", value: wt.wx.precip + " mm", color: wt.dash.secondary }
                 ]
                 delegate: Rectangle {
-                    required property var modelData
+                    required property variant modelData
                     width: (detailRow.width - 5 * detailRow.spacing) / 6
                     height: 60
                     radius: 2
@@ -209,7 +211,7 @@ Item {
             Repeater {
                 model: wt.wx ? wt.wx.forecast : []
                 delegate: Rectangle {
-                    required property var modelData
+                    required property variant modelData
                     required property int index
                     width: (fcRow.width - (wt.wx.forecast.length - 1) * fcRow.spacing) / Math.max(1, wt.wx.forecast.length)
                     height: fcCol.implicitHeight + 24

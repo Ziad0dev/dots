@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -7,7 +9,7 @@ import Quickshell.Wayland
 // matches the bar (QsMenuAnchor draws its own unthemeable native popup).
 PanelWindow {
     id: trayMenu
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -20,19 +22,19 @@ PanelWindow {
     readonly property int gap: 8
 
     // drill-down stack of menu handles (root menu + any opened submenus)
-    property var menuStack: []
-    readonly property var currentHandle: menuStack.length > 0 ? menuStack[menuStack.length - 1] : null
+    property variant menuStack: []
+    readonly property variant currentHandle: menuStack.length > 0 ? menuStack[menuStack.length - 1] : null
 
     function strip(t) { return (t || "").replace(/_([^_])/, "$1") }   // drop GTK mnemonic underscore
 
     Connections {
         target: root
-        function onTrayMenuVisibleChanged() {
-            trayMenu.menuStack = root.trayMenuVisible && root.trayMenuHandle ? [root.trayMenuHandle] : []
+        function onActivePanelChanged() {
+            trayMenu.menuStack = root.isPanelOpen("trayMenu") && root.trayMenuHandle ? [root.trayMenuHandle] : []
         }
         // another tray app took over the open menu: show its menu from the top
         function onTrayMenuHandleChanged() {
-            if (root.trayMenuVisible && root.trayMenuHandle)
+            if (root.isPanelOpen("trayMenu") && root.trayMenuHandle)
                 trayMenu.menuStack = [root.trayMenuHandle]
         }
     }
@@ -42,13 +44,13 @@ PanelWindow {
         menu: trayMenu.currentHandle
     }
 
-    property real reveal: root.trayMenuVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("trayMenu") ? 1 : 0
     Behavior on reveal {
         // Keep the frame blob responsive; it reshapes as this value changes.
-        NumberAnimation { duration: root.trayMenuVisible ? 90 : 70; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: root.isPanelOpen("trayMenu") ? 90 : 70; easing.type: Easing.OutCubic }
     }
-    visible: reveal > 0.001 || (root.popout.last === "trayMenuVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.trayMenuVisible && !root.popout.hoverMode
+    visible: reveal > 0.001 || (root.popout.last === "trayMenu" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("trayMenu") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: Region {
@@ -62,7 +64,7 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.trayMenuVisible = false
+        onClicked: root.closePanel("trayMenu")
     }
 
     // The shared PopoutMorph owns this surface and its frame rim. Keep the
@@ -70,7 +72,7 @@ PanelWindow {
     PopoutClip {
         id: popClip
         root: trayMenu.root
-        flag: "trayMenuVisible"
+        flag: "trayMenu"
         card: card
 
         Rectangle {
@@ -85,10 +87,10 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: trayMenu.reveal
-            focus: root.trayMenuVisible && !root.popout.hoverMode
+            focus: root.isPanelOpen("trayMenu") && !root.popout.hoverMode
 
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) { root.trayMenuVisible = false; event.accepted = true }
+                if (event.key === Qt.Key_Escape) { root.closePanel("trayMenu"); event.accepted = true }
             }
 
             MouseArea { anchors.fill: parent; onClicked: {} }
@@ -145,7 +147,7 @@ PanelWindow {
                             anchors.margins: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.trayMenuVisible = false
+                            onClicked: root.closePanel("trayMenu")
                         }
                     }
                 }
@@ -180,7 +182,7 @@ PanelWindow {
 
                     delegate: Item {
                         id: entry
-                        required property var modelData
+                        required property variant modelData
                         width: col.width
                         height: modelData.isSeparator ? 7 : 26
 
@@ -255,7 +257,7 @@ PanelWindow {
                                         trayMenu.menuStack = trayMenu.menuStack.concat([entry.modelData])
                                     } else {
                                         entry.modelData.triggered()
-                                        root.trayMenuVisible = false
+                                        root.closePanel("trayMenu")
                                     }
                                 }
                             }

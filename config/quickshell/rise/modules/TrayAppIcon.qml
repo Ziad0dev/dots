@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -7,11 +9,11 @@ import Quickshell
 // (`image`); image takes precedence, matching Caelestia's tray config.
 Item {
     id: trayIcon
-    required property var root
-    required property var item
+    required property QtObject root
+    required property QtObject item
     property int size: 16
 
-    readonly property var substitution: root.trayIconSub(item)
+    readonly property variant substitution: root.trayIconSub(item)
     readonly property string symbol: substitution && !substitution.image && substitution.icon
         ? String(substitution.icon) : ""
     readonly property string imageSource: {

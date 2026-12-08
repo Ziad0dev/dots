@@ -43,7 +43,7 @@ let
     ];
     text = ''
       export DOTS_UPSTREAM_WATCHES="${watchDir}"
-      ${builtins.readFile ../scripts/dots-upstream-watch.sh}
+      exec ${pkgs.dots-cli}/bin/dots-cli dots-upstream-watch "$@"
     '';
   };
 in
@@ -52,7 +52,7 @@ in
     enable = lib.mkEnableOption "upstream fix watcher read by the Quickshell bar";
 
     interval = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "[^[:space:]].*";
       default = "daily";
       description = "systemd OnCalendar expression for the watch timer.";
     };
@@ -74,8 +74,7 @@ in
               default = "";
             };
             url = lib.mkOption {
-              type = lib.types.str;
-              default = "";
+              type = lib.types.strMatching "https?://.*";
             };
             check = lib.mkOption { type = lib.types.lines; };
           };

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/modules/cava/Visualizer.qml), GPL-3.0-or-later.
 import Quickshell
 import Quickshell.Wayland
@@ -91,7 +92,11 @@ EOF
     Canvas {
         id: canvas
         anchors.fill: parent
-        property var cavaData: []
+        property list<real> cavaData: []
+
+        function yFor(sample) {
+            return musicVis.flipped ? (sample * height) : height - (sample * height)
+        }
 
         onPaint: {
             var ctx = getContext("2d")
@@ -115,7 +120,7 @@ EOF
             if (isShadow) {
                 ctx.globalAlpha = 0.25
                 ctx.save()
-                ctx.translate(0, flipped ? 10 : -10)
+                ctx.translate(0, musicVis.flipped ? 10 : -10)
                 ctx.scale(1.02, 1.05)
             } else {
                 ctx.globalAlpha = 1.0
@@ -125,40 +130,23 @@ EOF
 
             // For flipped: base is at top (y=0), waves grow downward
             // For normal: base is at bottom (y=height), waves grow upward
-            var baseY = flipped ? 0 : height
+            var baseY = musicVis.flipped ? 0 : height
 
             ctx.moveTo(0, baseY)
-
-            var startY = flipped
-                ? (data[0] * height)
-                : height - (data[0] * height)
-            ctx.lineTo(0, startY)
+            ctx.lineTo(0, yFor(data[0]))
 
             var barWidth = width / (data.length - 1)
 
             for (var i = 0; i < data.length - 1; i++) {
                 var xCurr = i * barWidth
-                var yCurr = flipped
-                    ? (data[i] * height)
-                    : height - (data[i] * height)
-
+                var yCurr = yFor(data[i])
                 var xNext = (i + 1) * barWidth
-                var yNext = flipped
-                    ? (data[i + 1] * height)
-                    : height - (data[i + 1] * height)
+                var yNext = yFor(data[i + 1])
 
-                var xMid = (xCurr + xNext) / 2
-                var yMid = (yCurr + yNext) / 2
-
-                ctx.quadraticCurveTo(xCurr, yCurr, xMid, yMid)
+                ctx.quadraticCurveTo(xCurr, yCurr, (xCurr + xNext) / 2, (yCurr + yNext) / 2)
             }
 
-            var lastX = (data.length - 1) * barWidth
-            var lastY = flipped
-                ? (data[data.length - 1] * height)
-                : height - (data[data.length - 1] * height)
-
-            ctx.lineTo(lastX, lastY)
+            ctx.lineTo((data.length - 1) * barWidth, yFor(data[data.length - 1]))
             ctx.lineTo(width, baseY)
             ctx.closePath()
             ctx.fill()

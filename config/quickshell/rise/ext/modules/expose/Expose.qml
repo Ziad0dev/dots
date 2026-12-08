@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/modules/expose/Expose.qml), GPL-3.0-or-later.
 import Quickshell
 import QtQuick

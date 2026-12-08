@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -10,7 +12,7 @@ import Quickshell.Wayland
 // within 4s, so a stray click or Enter can't end the session. Never hover-opened.
 PanelWindow {
     id: session
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -19,9 +21,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "dots-session"
-    WlrLayershell.keyboardFocus: root.sessionVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.isPanelOpen("session") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    readonly property var items: [
+    readonly property variant items: [
         { id: "lock",     label: "Lock",      glyph: "", confirm: false, cmd: ["dots-lock"] },
         { id: "suspend",  label: "Suspend",   glyph: "", confirm: false, cmd: ["systemctl", "suspend"] },
         { id: "logout",   label: "Log out",   glyph: "", confirm: true,  cmd: ["hyprctl", "dispatch", "exit"] },
@@ -41,23 +43,23 @@ PanelWindow {
             return
         }
         armed = ""
-        root.sessionVisible = false
+        root.closePanel("session")
         Quickshell.execDetached(it.cmd)
     }
 
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
     Component.onCompleted: loaded = true
-    property real reveal: loaded && root.sessionVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("session") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.sessionVisible ? "spatial" : "exit" }
+        Anim { kind: root.isPanelOpen("session") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
     onVisibleChanged: if (visible) { sel = 0; armed = "" }
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.sessionVisible = false
+        onClicked: root.closePanel("session")
     }
 
     FrameCard { root: session.root; card: card; reveal: session.reveal; edge: "right" }
@@ -75,9 +77,9 @@ PanelWindow {
 
         opacity: session.reveal
         transform: Translate { x: (1 - session.reveal) * 48 }
-        focus: root.sessionVisible
+        focus: root.isPanelOpen("session")
         Keys.onPressed: function (e) {
-            if (e.key === Qt.Key_Escape) { root.sessionVisible = false; e.accepted = true }
+            if (e.key === Qt.Key_Escape) { root.closePanel("session"); e.accepted = true }
             else if (e.key === Qt.Key_Down || e.key === Qt.Key_J || e.key === Qt.Key_Tab) { session.sel = (session.sel + 1) % session.items.length; e.accepted = true }
             else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) { session.sel = (session.sel + session.items.length - 1) % session.items.length; e.accepted = true }
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { session.activate(session.sel); e.accepted = true }
@@ -94,7 +96,7 @@ PanelWindow {
                 model: session.items
                 delegate: Rectangle {
                     id: btn
-                    required property var modelData
+                    required property variant modelData
                     required property int index
                     readonly property bool current: index === session.sel
                     readonly property bool isArmed: session.armed === modelData.id

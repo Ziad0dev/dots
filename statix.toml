@@ -5,6 +5,4 @@ disabled = [
 
 ignore = [
   ".direnv",
-  ".tack",
-  "templates",
 ]

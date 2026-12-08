@@ -24,7 +24,7 @@ let
       systemd
       util-linux
     ];
-    text = builtins.readFile ../scripts/dots-mail.sh;
+    text = ''exec ${pkgs.dots-cli}/bin/dots-cli dots-mail "$@"'';
   };
 in
 {
@@ -36,7 +36,7 @@ in
     };
 
     syncInterval = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "[^[:space:]].*";
       default = "5min";
       description = "Systemd timer interval for background IMAP sync via dots-mail-sync.timer.";
     };

@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A grimoire panel: a hairline blood rule with a fainter one inset inside it,
 // small square bosses at the corners, and the faintest red wash.
 Rectangle {
     id: f
-    required property var dash
+    required property QtObject dash
     property bool bosses: true
     color: dash.surfaceContainer
     radius: 2

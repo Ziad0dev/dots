@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dots-cli"
+version = "0.1.0"
+description = "Strictly typed CLI tools for dots"
+requires-python = ">=3.12"
+
+[project.scripts]
+dots-cli = "dots_cli.__main__:cli_entry"
+
+[tool.setuptools.packages.find]
+include = ["dots_cli*"]

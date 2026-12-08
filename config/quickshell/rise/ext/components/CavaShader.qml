@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/components/CavaShader.qml), GPL-3.0-or-later.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
@@ -24,7 +26,7 @@ import qs.ext.components
 Item {
     id: root
 
-    property var bars: Services.Cava.values
+    property variant bars: Services.Cava.values
     property color accentColor: Colors.primary
     property int orientation: 0   // 0 bottom, 1 top, 2 left, 3 right
     property int style: 0         // 0 bars, 1 area
@@ -60,10 +62,10 @@ Item {
             height: 1
             smooth: false
 
-            property var barsData: root.bars
+            property variant barsData: root.bars
             // The row's pixels, reused from frame to frame: one putImageData
             // per cava frame instead of a fillStyle and fillRect per bar.
-            property var pixels: null
+            property variant pixels: null
             onBarsDataChanged: dataCanvas.requestPaint()
             Component.onCompleted: dataCanvas.requestPaint()
 

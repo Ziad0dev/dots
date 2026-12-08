@@ -4,7 +4,7 @@
   ...
 }:
 
-# The offline stack (flakes/offline) on this desktop: the library and the
+# The offline stack (pkgs/offline) on this desktop: the library and the
 # archive on the spare drive, the planet map on the media drive. What it
 # holds and how to use it with no internet: docs/offline.md.
 let
@@ -12,7 +12,7 @@ let
   media = "/mnt/media/offline";
 in
 {
-  imports = [ ../flakes/offline/module.nix ];
+  imports = [ ../pkgs/offline/module.nix ];
 
   zi.offline = {
     enable = true;

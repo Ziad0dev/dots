@@ -15,7 +15,7 @@ let
       rsync
       systemd
     ];
-    text = builtins.readFile ../scripts/restic-snapshot.sh;
+    text = ''exec ${pkgs.dots-cli}/bin/dots-cli dots-restic-snapshot "$@"'';
   };
 in
 {

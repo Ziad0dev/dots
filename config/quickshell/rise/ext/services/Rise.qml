@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 
@@ -6,5 +7,5 @@ import Quickshell
 // (FrameDock hands panel cards to rise's frame). Set by ExtRoot; null in the
 // lock screen instance, where there's no bar and panels float as upstream's.
 Singleton {
-    property var theme: null
+    property QtObject theme: null
 }

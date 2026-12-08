@@ -64,7 +64,10 @@ let
       poppler-utils
       pyhanko-cli
     ];
-    text = "export DOTS_PDF_JS=${annotJs}\n" + builtins.readFile ../scripts/dots-pdfsign.sh;
+    text = ''
+      export DOTS_PDF_JS=${annotJs}
+      exec ${pkgs.dots-cli}/bin/dots-cli dots-pdfsign "$@"
+    '';
   };
 
   dotsPdf = pkgs.writeShellApplication {
@@ -85,7 +88,10 @@ let
       qpdf
       util-linux
     ];
-    text = "export DOTS_PDF_JS=${annotJs}\n" + builtins.readFile ../scripts/dots-pdf.sh;
+    text = ''
+      export DOTS_PDF_JS=${annotJs}
+      exec ${pkgs.dots-cli}/bin/dots-cli dots-pdf "$@"
+    '';
   };
 in
 {

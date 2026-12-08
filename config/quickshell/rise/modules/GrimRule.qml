@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // The grimoire divider under a popout's title:  ─────── ⸸ ───────
 // in the window-border red, so it matches the frame and Hyprland.
 Item {
     id: g
-    required property var root
+    required property QtObject root
     // root can still be unset for a frame while a lazily loaded panel builds
     readonly property color ink: root ? root.windowBorder : "transparent"
     implicitHeight: 12

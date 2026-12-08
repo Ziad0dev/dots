@@ -35,7 +35,7 @@ let
       systemd
       rquickshare
     ];
-    text = builtins.readFile ../scripts/dots-phone.sh;
+    text = ''exec ${pkgs.dots-cli}/bin/dots-cli dots-phone "$@"'';
   };
 in
 {

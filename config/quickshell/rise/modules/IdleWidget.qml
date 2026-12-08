@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     // "Stay awake" mode active; Theme maps this to the active NixOS idle backend.
     readonly property bool awake: root.stayAwake

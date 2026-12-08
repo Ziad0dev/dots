@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import Quickshell
 import Quickshell.Services.SystemTray
 import QtQuick
@@ -8,7 +10,7 @@ import QtQuick
 //   right: hide into the overflow                       hover: the menu, with hover popouts on
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     // apps in the overflow panel, i.e. running but hidden from the bar
     readonly property int hiddenCount: {
@@ -90,7 +92,7 @@ Item {
                     onClicked: function (mouse) {
                         tip.hide()
                         if (mouse.button === Qt.RightButton) {
-                            if (root.trayMenuItem === modelData) root.trayMenuVisible = false
+                            if (root.trayMenuItem === modelData) root.closePanel("trayMenu")
                             root.trayToggleHidden(modelData)
                         } else if (mouse.button === Qt.MiddleButton
                                    || (modelData.onlyMenu && modelData.hasMenu)) {
@@ -113,7 +115,7 @@ Item {
             IconText {
                 anchors.centerIn: parent
                 text: "more_horiz"
-                color: overflowMa.containsMouse || root.trayVisible ? root.seal : root.ink
+                color: overflowMa.containsMouse || root.isPanelOpen("tray") ? root.seal : root.ink
                 font.pixelSize: root.trayCompact ? 14 : 18
             }
 
@@ -142,7 +144,7 @@ Item {
                 root: rootMod.root
                 owner: overflow
                 text: rootMod.hiddenCount + " hidden tray " + (rootMod.hiddenCount === 1 ? "app" : "apps")
-                popout: "trayVisible"
+                popout: "tray"
             }
 
             MouseArea {
@@ -152,7 +154,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onEntered: {
                     overflowTip.show()
-                    root.popout.hoverOpen("trayVisible", overflow)
+                    root.popout.hoverOpen("tray", overflow)
                 }
                 onExited: {
                     overflowTip.hide()
@@ -160,8 +162,8 @@ Item {
                 }
                 onClicked: {
                     overflowTip.hide()
-                    root.popout.noteItem("trayVisible", overflow)
-                    root.popout.click("trayVisible")
+                    root.popout.noteItem("tray", overflow)
+                    root.popout.click("tray")
                 }
             }
         }

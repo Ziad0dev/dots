@@ -17,10 +17,10 @@ Singleton {
     id: root
 
     property bool enabled: false
-    property var cuts: ({})
+    property variant cuts: ({})
     // wallpapers dots-depth gave up on this session (no subject, video, error)
-    property var skipped: ({})
-    property var queue: []
+    property variant skipped: ({})
+    property variant queue: []
     property string working: ""
     property bool _jobExited: false
     property bool _jobStreamDone: false

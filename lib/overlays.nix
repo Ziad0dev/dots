@@ -14,6 +14,7 @@
     rise-theme-fonts = final.callPackage ../pkgs/rise-theme-fonts { };
     sweet-gtk = final.callPackage ../pkgs/sweet-gtk { };
     papirus-tinted = final.callPackage ../pkgs/papirus-tinted { };
+    dots-cli = final.callPackage ../pkgs/dots-cli { };
   })
   (final: prev: {
     feather =
@@ -53,9 +54,9 @@
   })
   # pyopenjtalk-plus 0.4.1-post9 changed two TypeError messages without
   # updating the corresponding test expectations.
-  (final: prev: {
+  (_final: prev: {
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-      (pyFinal: pyPrev: {
+      (_pyFinal: pyPrev: {
         pyopenjtalk-plus =
           if (pyPrev.pyopenjtalk-plus.version or null) == "0.4.1-post9" then
             pyPrev.pyopenjtalk-plus.overridePythonAttrs (old: {

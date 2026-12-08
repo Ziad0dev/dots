@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../modules"
 
 // Material 3 switch: a pill track, and a thumb that grows and slides when on.
 Item {
     id: sw
-    required property var dash
+    required property QtObject dash
     property bool checked: false
     signal toggled()
 

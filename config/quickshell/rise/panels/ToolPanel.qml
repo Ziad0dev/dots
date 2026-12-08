@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -9,8 +11,8 @@ import Quickshell.Wayland
 // card's column.
 PanelWindow {
     id: panel
-    required property var root
-    required property string flag          // the Theme flag, e.g. "tailscaleVisible"
+    required property QtObject root
+    required property string flag          // the Theme flag, e.g. "tailscale"
     property string title: ""
     property string namespace: "dots-tool"
     property int cardWidth: 320

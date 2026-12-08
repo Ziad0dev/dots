@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     property string weatherIcon: "·"
     property string weatherPlace: ""
@@ -83,7 +85,7 @@ Item {
 
     Timer {
         interval: 60000
-        running: root.modWeather || root.weatherVisible
+        running: root.modWeather || root.isPanelOpen("weather")
         repeat: true
         triggeredOnStart: true
         onTriggered: rootMod.refresh(false)
@@ -109,18 +111,23 @@ Item {
         return mins < rise || mins >= set
     }
 
-    function glyphForCode(code, night) {
+    function glyphForCode(code: string, night: bool): string {
         const n = parseInt(code) || 0
-        if (n === 113) return night ? String.fromCodePoint(0xe32b) : String.fromCodePoint(0xe30d)
-        if (n === 116) return night ? String.fromCodePoint(0xe32e) : String.fromCodePoint(0xe302)
-        if (n === 119 || n === 122) return String.fromCodePoint(0xe33d)
-        if (n === 143 || n === 248 || n === 260) return String.fromCodePoint(0xe313)
-        if (n === 176 || n === 263 || n === 266 || n === 293 || n === 296 || n === 353) return night ? String.fromCodePoint(0xe333) : String.fromCodePoint(0xe308)
-        if (n === 179 || n === 227 || n === 230 || n === 323 || n === 326 || n === 368) return night ? String.fromCodePoint(0xe327) : String.fromCodePoint(0xe30a)
-        if (n === 182 || n === 185 || n === 281 || n === 284 || n === 311 || n === 314 || n === 317 || n === 320 || n === 350 || n === 362 || n === 365 || n === 374 || n === 377) return String.fromCodePoint(0xe3ad)
-        if (n === 200 || n === 386 || n === 389 || n === 392 || n === 395) return String.fromCodePoint(0xe31d)
-        if (n === 299 || n === 302 || n === 305 || n === 308 || n === 356 || n === 359) return String.fromCodePoint(0xe318)
-        if (n === 329 || n === 332 || n === 335 || n === 338 || n === 371) return String.fromCodePoint(0xe31a)
+        const pair = (d, ni) => String.fromCodePoint(night ? ni : d)
+        if (n === 113) return pair(0xe30d, 0xe32b)
+        if (n === 116) return pair(0xe302, 0xe32e)
+        const flat = { 119: 0xe33d, 122: 0xe33d, 143: 0xe313, 248: 0xe313, 260: 0xe313 }
+        if (flat[n]) return String.fromCodePoint(flat[n])
+        if ([176, 263, 266, 293, 296, 353].indexOf(n) >= 0) return pair(0xe308, 0xe333)
+        if ([179, 227, 230, 323, 326, 368].indexOf(n) >= 0) return pair(0xe30a, 0xe327)
+        return _glyphHeavy(n)
+    }
+
+    function _glyphHeavy(n: int): string {
+        if ([182, 185, 281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377].indexOf(n) >= 0) return String.fromCodePoint(0xe3ad)
+        if ([200, 386, 389, 392, 395].indexOf(n) >= 0) return String.fromCodePoint(0xe31d)
+        if ([299, 302, 305, 308, 356, 359].indexOf(n) >= 0) return String.fromCodePoint(0xe318)
+        if ([329, 332, 335, 338, 371].indexOf(n) >= 0) return String.fromCodePoint(0xe31a)
         return String.fromCodePoint(0xe33d)
     }
 
@@ -136,7 +143,7 @@ Item {
         font.pixelSize: 14
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "weatherVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "weather" }
 
     MouseArea {
         id: mouse
@@ -151,7 +158,7 @@ Item {
             if (e.button === Qt.RightButton) {
                 rootMod.refresh(true);
             } else {
-                root.popout.click("weatherVisible");
+                root.popout.click("weather");
             }
         }
     }

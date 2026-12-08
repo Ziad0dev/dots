@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell.Io
 
@@ -9,7 +11,7 @@ import Quickshell.Io
 Item {
     id: lyr
 
-    required property var root
+    required property QtObject root
     property bool active: false
     property string title: ""
     property string artist: ""
@@ -19,7 +21,7 @@ Item {
     property int visibleLines: 5
     property real lead: 0.25         // seconds: show a line slightly before it's sung
 
-    property var lines: []           // [{ t: seconds, text }]
+    property variant lines: []           // [{ t: seconds, text }]
     readonly property bool hasLyrics: lines.length > 0
     readonly property string trackKey: artist + "\u001f" + title + "\u001f" + album + "\u001f" + Math.round(length)
     property string loadedKey: ""
@@ -116,7 +118,7 @@ Item {
         Repeater {
             model: lyr.lines
             delegate: Text {
-                required property var modelData
+                required property variant modelData
                 required property int index
                 readonly property int dist: Math.abs(index - lyr.current)
                 width: list.width

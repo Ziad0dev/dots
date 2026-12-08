@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Bar glyph while caps lock is on (state from Theme's LED watcher).
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     readonly property bool on: root.capsLockOn
 

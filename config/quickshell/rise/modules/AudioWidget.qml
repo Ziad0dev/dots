@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,7 +8,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
     property string gid: "G6"
 
     AudioData { id: audio; poll: true }
@@ -137,7 +139,7 @@ Item {
 
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "volVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "volume" }
 
     property bool audioErrorNotified: false
     property int pendingVolumeSteps: 0
@@ -215,7 +217,7 @@ Item {
             tip.hide()
             if (e.button === Qt.RightButton)       { if (!muteRunner.running) muteRunner.running = true }
             else if (e.button === Qt.MiddleButton) { micMute.running = false; micMute.running = true }
-            else                                   { root.popout.click("volVisible") }
+            else                                   { root.popout.click("volume") }
         }
     }
 }

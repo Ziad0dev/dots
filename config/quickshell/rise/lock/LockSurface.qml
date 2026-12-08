@@ -1,0 +1,222 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+
+// Unified lock screen: blurred wallpaper, rounded screen frame with accent rim,
+// clock, side telemetry/media/notification cards, and glass password card.
+Item {
+    id: root
+    required property LockContext context
+    required property LockTheme theme
+
+    readonly property int frameThickness: 10
+    readonly property int frameRounding: 0
+    function tint(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a) }
+
+    Image {
+        id: wallpaper
+        anchors.fill: parent
+        source: "file://" + root.theme.backgroundPath
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        visible: false
+    }
+    MultiEffect {
+        anchors.fill: parent
+        source: wallpaper
+        visible: wallpaper.status === Image.Ready
+        blurEnabled: true
+        blur: 0.55
+        blurMax: 48
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: root.theme.bg
+        visible: wallpaper.status !== Image.Ready
+    }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: root.tint(root.theme.bg, 0.35) }
+            GradientStop { position: 1.0; color: root.tint(root.theme.bg, 0.70) }
+        }
+    }
+
+    component FrameBand: Rectangle {
+        required property real inset
+        required property real rounding
+        required property real thickness
+        property real over: 200
+        anchors.fill: parent
+        anchors.margins: -over
+        color: "transparent"
+        border.width: over + inset
+        radius: rounding + over + thickness
+    }
+    FrameBand { inset: root.frameThickness + 2; rounding: root.frameRounding; thickness: root.frameThickness; border.color: root.theme.frameEdge }
+    FrameBand { inset: root.frameThickness; rounding: root.frameRounding; thickness: root.frameThickness; border.color: root.theme.bg }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: passwordBox.forceActiveFocus()
+    }
+
+    LockCentre {
+        anchors.fill: parent
+        anchors.margins: root.frameThickness
+        theme: root.theme
+    }
+
+    Column {
+        id: clockCol
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height * 0.22
+        spacing: 4
+
+        property date now: new Date()
+        Timer { interval: 1000; running: true; repeat: true; onTriggered: clockCol.now = new Date() }
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: clockCol.now.getHours().toString().padStart(2, "0") + ":"
+                + clockCol.now.getMinutes().toString().padStart(2, "0")
+            color: root.theme.ink
+            font.family: root.theme.mono
+            font.pixelSize: 120
+            font.weight: Font.Light
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: {
+                const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+                const months = ["January", "February", "March", "April", "May", "June", "July",
+                                "August", "September", "October", "November", "December"]
+                return (days[clockCol.now.getDay()] + " · " + clockCol.now.getDate() + " "
+                    + months[clockCol.now.getMonth()]).toUpperCase()
+            }
+            color: root.theme.seal
+            font.family: root.theme.mono
+            font.pixelSize: 15
+            font.letterSpacing: 4
+        }
+    }
+
+    Rectangle {
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height * 0.56
+        width: 380
+        height: cardCol.implicitHeight + 44
+        radius: 28
+        color: root.tint(root.theme.bg, 0.62)
+        border.color: root.tint(root.theme.seal, 0.55)
+        border.width: 1.5
+
+        Column {
+            id: cardCol
+            anchors.centerIn: parent
+            width: parent.width - 48
+            spacing: 14
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 64; height: 64; radius: 32
+                color: root.tint(root.theme.seal, 0.16)
+                border.color: root.theme.seal
+                border.width: 2
+                Text {
+                    anchors.centerIn: parent
+                    text: (Quickshell.env("USER") || "?").charAt(0).toUpperCase()
+                    color: root.theme.seal
+                    font.family: root.theme.mono
+                    font.pixelSize: 28
+                    font.weight: Font.Medium
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Quickshell.env("USER") || ""
+                textFormat: Text.PlainText
+                color: root.theme.ink
+                font.family: root.theme.mono
+                font.pixelSize: 15
+            }
+
+            Rectangle {
+                id: pill
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                height: 48
+                radius: 24
+                color: root.tint(root.theme.ink, 0.08)
+                border.color: root.context.showFailure
+                    ? root.theme.err
+                    : (passwordBox.activeFocus ? root.theme.seal : root.tint(root.theme.ink, 0.22))
+                border.width: 1.5
+                Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                TextInput {
+                    id: passwordBox
+                    anchors.fill: parent
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    verticalAlignment: TextInput.AlignVCenter
+                    horizontalAlignment: TextInput.AlignHCenter
+                    color: root.theme.ink
+                    font.family: root.theme.mono
+                    font.pixelSize: 16
+                    font.letterSpacing: 3
+                    echoMode: TextInput.Password
+                    passwordCharacter: "•"
+                    enabled: !root.context.unlockInProgress
+                    focus: true
+                    inputMethodHints: Qt.ImhSensitiveData
+
+                    onTextChanged: root.context.currentText = text
+                    onAccepted: root.context.tryUnlock()
+
+                    Connections {
+                        target: root.context
+                        function onCurrentTextChanged(): void {
+                            if (passwordBox.text !== root.context.currentText)
+                                passwordBox.text = root.context.currentText
+                        }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.context.unlockInProgress ? "checking…" : "password"
+                        color: root.theme.sumi
+                        font.family: root.theme.mono
+                        font.pixelSize: 14
+                        visible: passwordBox.text.length === 0
+                    }
+                }
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.context.errorText !== "" ? root.context.errorText : "incorrect password"
+                textFormat: Text.PlainText
+                color: root.theme.err
+                font.family: root.theme.mono
+                font.pixelSize: 12
+                visible: root.context.showFailure
+            }
+        }
+    }
+
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: root.frameThickness + 28
+        text: "type your password · enter to unlock"
+        color: root.theme.sumi
+        font.family: root.theme.mono
+        font.pixelSize: 11
+        font.letterSpacing: 1
+    }
+}

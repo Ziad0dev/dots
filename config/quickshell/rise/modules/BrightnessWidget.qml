@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -5,7 +7,7 @@ import "../DotsPower.js" as DotsPower
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     property bool   hasBacklight: false
     property int    percent:      0
@@ -178,7 +180,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "brightnessVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "brightness" }
 
     MouseArea {
         anchors.fill: parent
@@ -190,7 +192,7 @@ Item {
         onClicked: (e) => {
             tip.hide()
             if (e.button === Qt.RightButton) { nightLightToggle.running = false; nightLightToggle.running = true }
-            else root.popout.click("brightnessVisible")
+            else root.popout.click("brightness")
         }
         onWheel: (e) => {
             rootMod.runBrightnessStep(e.angleDelta.y > 0)

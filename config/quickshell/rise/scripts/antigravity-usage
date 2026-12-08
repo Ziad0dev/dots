@@ -9,9 +9,12 @@ and ~/.gemini/antigravity-cli/settings.json — no network calls, 0 tokens.
 Writes ~/.cache/antigravity-usage.json atomically with 5h / today / 7d token
 totals and hourly rate for Antigravity overall and for Google Neon models.
 """
+
+from __future__ import annotations
+
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 AGY_DIR = Path.home() / ".gemini" / "antigravity-cli"
@@ -20,13 +23,13 @@ SETTINGS_FILE = AGY_DIR / "settings.json"
 CACHE_FILE = Path.home() / ".cache" / "antigravity-usage.json"
 
 
-def write_cache(obj: dict) -> None:
+def write_cache(obj: dict[str, object]) -> None:
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = CACHE_FILE.with_name(f"{CACHE_FILE.name}.{os.getpid()}.tmp")
     try:
         tmp.write_text(json.dumps(obj), encoding="utf-8")
         os.replace(tmp, CACHE_FILE)
-    except Exception:
+    except BaseException:
         tmp.unlink(missing_ok=True)
         raise
 
@@ -34,13 +37,13 @@ def write_cache(obj: dict) -> None:
 def iso_ts(s: str) -> int:
     try:
         return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
-    except Exception:
+    except ValueError:
         return 0
 
 
 def active_model() -> str:
     try:
-        data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+        data: object = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
         if isinstance(data, dict):
             return str(data.get("model") or "").strip()
     except (OSError, ValueError):
@@ -48,63 +51,83 @@ def active_model() -> str:
     return ""
 
 
-def is_neon(model: str) -> bool:
-    m = model.lower()
-    return "neon" in m
+def _int_field(entry: dict[object, object], key: str) -> int:
+    val = entry.get(key)
+    return int(val) if isinstance(val, int | float) and not isinstance(val, bool) else 0
 
 
-def count_usage() -> dict:
-    now_dt = datetime.now(timezone.utc)
+def _parse_json_dict(line: str) -> dict[object, object] | None:
+    if '"input_tokens"' not in line and '"output_tokens"' not in line:
+        return None
+    try:
+        e: object = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return e if isinstance(e, dict) else None
+
+
+def _parse_entry(line: str, since_7d: float) -> tuple[int, int, str, bool] | None:
+    e = _parse_json_dict(line)
+    if e is None:
+        return None
+    tok = (
+        _int_field(e, "input_tokens")
+        + _int_field(e, "output_tokens")
+        + _int_field(e, "cache_read_tokens")
+    )
+    created = str(e.get("created_at") or "")
+    ts = iso_ts(created)
+    if tok <= 0 or ts < since_7d:
+        return None
+    return tok, ts, created[:10], "neon" in str(e.get("model") or "").lower()
+
+
+def _accum_line(
+    line: str,
+    cutoffs: tuple[float, float, float, str],
+    tot: dict[str, int],
+    neon: dict[str, int],
+) -> None:
+    since_7d, since_5h, since_1h, today = cutoffs
+    parsed = _parse_entry(line, since_7d)
+    if parsed is None:
+        return
+    tok, ts, day, is_neon_model = parsed
+    buckets = (tot, neon) if is_neon_model else (tot,)
+    for b in buckets:
+        b["7d"] += tok
+        b["5h"] += tok if ts >= since_5h else 0
+        b["1h"] += tok if ts >= since_1h else 0
+        if day == today:
+            b["today"] += tok
+            b["turns_today"] += 1
+
+
+def _scan_transcript(
+    f: Path,
+    cutoffs: tuple[float, float, float, str],
+    tot: dict[str, int],
+    neon: dict[str, int],
+) -> None:
+    try:
+        if f.stat().st_mtime < cutoffs[0]:
+            return
+        with f.open("r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                _accum_line(line, cutoffs, tot, neon)
+    except OSError:
+        return
+
+
+def count_usage() -> dict[str, object]:
+    now_dt = datetime.now(UTC)
     now = now_dt.timestamp()
-    since_7d = now - 7 * 86400
-    since_5h = now - 5 * 3600
-    since_1h = now - 3600
-    today = now_dt.strftime("%Y-%m-%d")
-
+    cutoffs = (now - 7 * 86400, now - 5 * 3600, now - 3600, now_dt.strftime("%Y-%m-%d"))
     tot = {"5h": 0, "1h": 0, "today": 0, "7d": 0, "turns_today": 0}
     neon = {"5h": 0, "1h": 0, "today": 0, "7d": 0, "turns_today": 0}
-
     if BRAIN_DIR.is_dir():
         for f in BRAIN_DIR.glob("*/.system_generated/logs/transcript.jsonl"):
-            try:
-                if f.stat().st_mtime < since_7d:
-                    continue
-                with f.open("r", encoding="utf-8", errors="replace") as fh:
-                    for line in fh:
-                        if '"input_tokens"' not in line and '"output_tokens"' not in line:
-                            continue
-                        try:
-                            e = json.loads(line)
-                        except json.JSONDecodeError:
-                            continue
-                        if not isinstance(e, dict):
-                            continue
-                        tok = (
-                            int(e.get("input_tokens") or 0)
-                            + int(e.get("output_tokens") or 0)
-                            + int(e.get("cache_read_tokens") or 0)
-                        )
-                        if tok <= 0:
-                            continue
-                        created = str(e.get("created_at") or "")
-                        ts = iso_ts(created)
-                        if ts < since_7d:
-                            continue
-                        model = str(e.get("model") or "")
-                        buckets = (tot, neon) if is_neon(model) else (tot,)
-                        is_today = created[:10] == today
-                        for b in buckets:
-                            b["7d"] += tok
-                            if ts >= since_5h:
-                                b["5h"] += tok
-                            if ts >= since_1h:
-                                b["1h"] += tok
-                            if is_today:
-                                b["today"] += tok
-                                b["turns_today"] += 1
-            except OSError:
-                continue
-
+            _scan_transcript(f, cutoffs, tot, neon)
     return {
         "updated_at": datetime.now().strftime("%H:%M:%S"),
         "_written_at": int(now),

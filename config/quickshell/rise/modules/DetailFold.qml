@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A widget's reading that folds away until its side of the bar is hovered,

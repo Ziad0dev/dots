@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/services/CalendarNotes.qml), GPL-3.0-or-later.
 import QtQuick
 import Quickshell
@@ -8,7 +9,7 @@ QtObject {
     id: root
 
     // Map of "YYYY-MM-DD" -> [ { id, text, time, repeat: "none"|"yearly" }, ... ]
-    property var notesByDate: ({})
+    property variant notesByDate: ({})
 
     property Settings store: Settings {
         location: "file://" + Quickshell.env("HOME") + "/.local/state/dots/shell/ext/calendar_notes.conf"

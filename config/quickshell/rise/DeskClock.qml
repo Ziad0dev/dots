@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -12,7 +14,7 @@ import Quickshell.Wayland
 // dims just the area behind the text, which a drop shadow on thin glyphs couldn't.
 PanelWindow {
     id: desk
-    required property var root
+    required property QtObject root
 
     property int _ipcTick: 0
     Connections {
@@ -25,8 +27,8 @@ PanelWindow {
         }
     }
 
-    readonly property var monitor: Hyprland.monitorFor(desk.screen)
-    readonly property var workspace: monitor ? monitor.activeWorkspace : null
+    readonly property QtObject monitor: Hyprland.monitorFor(desk.screen)
+    readonly property QtObject workspace: monitor ? monitor.activeWorkspace : null
     readonly property bool desktopCovered: {
         void desk._ipcTick
         if (!workspace) return false

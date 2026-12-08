@@ -23,7 +23,7 @@ in
     };
 
     keyFile = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "/.*";
       default = "/var/lib/sops-nix/key.txt";
       description = "The host's age private key. It never enters the store.";
     };

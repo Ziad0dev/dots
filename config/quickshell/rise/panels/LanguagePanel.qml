@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,7 +8,7 @@ import "../modules"
 
 PanelWindow {
     id: langPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -21,13 +23,13 @@ PanelWindow {
 
     LanguageData { id: lang; watch: false }
 
-    property real reveal: root.langVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("language") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "langVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.langVisible && !root.popout.hoverMode
+        || (root.popout.last === "language" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("language") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: langPanel.root.popout.hoverMode
@@ -41,13 +43,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.langVisible = false
+        onClicked: root.closePanel("language")
     }
 
     PopoutClip {
         id: popClip
         root: langPanel.root
-        flag: "langVisible"
+        flag: "language"
         card: card
         Rectangle {
             id: card
@@ -61,11 +63,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: langPanel.reveal
-            focus: root.langVisible
+            focus: root.isPanelOpen("language")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.langVisible = false;
+                    root.closePanel("language");
                     event.accepted = true;
                 }
             }
@@ -104,7 +106,7 @@ PanelWindow {
                             anchors.margins: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.langVisible = false
+                            onClicked: root.closePanel("language")
                         }
                     }
                 }
@@ -113,7 +115,7 @@ PanelWindow {
                     model: lang.layouts
                     delegate: Rectangle {
                         id: row
-                        required property var modelData
+                        required property variant modelData
                         required property int index
                         readonly property bool active: index === lang.activeIndex
                         width: parent.width
@@ -151,7 +153,7 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 lang.switchTo(row.index)
-                                root.langVisible = false
+                                root.closePanel("language")
                             }
                         }
                     }

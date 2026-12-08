@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A quick-group icon that opens one of the tool popouts (TailscalePanel,
@@ -5,7 +7,7 @@ import QtQuick
 // a click pins it. `lit` colours the icon, `badge` shows a small count.
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     required property string flag
     property string icon: ""
     property bool lit: false

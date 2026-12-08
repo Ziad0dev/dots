@@ -11,9 +11,9 @@ import Quickshell.Wayland
 Singleton {
     id: root
     signal stateChanged()
-    readonly property var toplevels: Hyprland.toplevels
-    readonly property var workspaces: Hyprland.workspaces
-    readonly property var monitors: Hyprland.monitors
+    readonly property QtObject toplevels: Hyprland.toplevels
+    readonly property QtObject workspaces: Hyprland.workspaces
+    readonly property QtObject monitors: Hyprland.monitors
     readonly property Toplevel activeToplevel: ToplevelManager.activeToplevel
     readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
     readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
@@ -22,16 +22,24 @@ Singleton {
     property real screenH: focusedMonitor ? focusedMonitor.height : 0
     property real screenScale: focusedMonitor ? focusedMonitor.scale : 1
 
+    component HyprWorkspaceRef: QtObject {
+        property int id: 0
+    }
+
+    component HyprClient: QtObject {
+        property string address: ""
+        property bool floating: false
+        property int focusHistoryID: 0
+        property list<int> size: [0, 0]
+        property HyprWorkspaceRef workspace: HyprWorkspaceRef {}
+    }
+
+    readonly property Component _clientFactory: Component { HyprClient {} }
+
     // parsed hyprctl data, defaults are empty
-    property var windowList: []
-    property var windowByAddress: ({})
-    property var addresses: []
-    property var layers: ({})
-    property var monitorsInfo: []
-    property var workspacesInfo: []
-    property var workspaceById: ({})
-    property var workspaceIds: []
-    property var activeWorkspaceInfo: null
+    property list<HyprClient> windowList: []
+    property list<string> addresses: []
+    property list<int> workspaceIds: []
     property string keyboardLayout: "?"
 
     // rise: whether a screen's desktop is out of sight: its workspace has a
@@ -69,75 +77,66 @@ Singleton {
             .replace(/\0/g, "\\0") + '"'
     }
 
-    // Map a legacy `dispatch` string to Hyprland's new Lua API. Returns "" if
-    // the command is not handled or its arguments fail validation. Window
-    // addresses arrive as "focuswindow address:0x..." / "...,address:0x..."
-    // selectors, which the new `window` field accepts verbatim.
-    function translateDispatch(request: string): string {
-        const parts = request.trim().split(/\s+/)
-        const cmd = parts[0]
-        const isInt = s => typeof s === "string" && /^-?\d+$/.test(s)
-        const isWinSel = s => typeof s === "string" && /^(address:0x[0-9a-fA-F]+|pid:\d+|class:[^\0\r\n]+|title:[^\0\r\n]+|activewindow|floating|tiled)$/.test(s)
-        switch (cmd) {
-        case "workspace": {
-            if (!parts[1])
-                return ""
+    function _isInt(s): bool {
+        return typeof s === "string" && /^-?\d+$/.test(s)
+    }
+
+    function _isWinSel(s): bool {
+        return typeof s === "string" && /^(address:0x[0-9a-fA-F]+|pid:\d+|class:[^\0\r\n]+|title:[^\0\r\n]+|activewindow|floating|tiled)$/.test(s)
+    }
+
+    function _translateMove(arg, silent: bool): string {
+        if (!arg) return ""
+        const comma = arg.indexOf(",")
+        if (comma < 1) return ""
+        const wsRaw = arg.slice(0, comma)
+        const winSel = arg.slice(comma + 1)
+        if (!_isWinSel(winSel)) return ""
+        const ws = _isInt(wsRaw) ? wsRaw : luaQuote(wsRaw)
+        const opt = silent ? ", silent=true" : ""
+        return 'hl.dispatch(hl.dsp.window.move({workspace=' + ws + opt + ', window=' + luaQuote(winSel) + '}))'
+    }
+
+    function _translateWindowCmd(cmd: string, arg): string {
+        if (cmd === "focuswindow")
+            return _isWinSel(arg) ? 'hl.dispatch(hl.dsp.focus({window=' + luaQuote(arg) + '}))' : ""
+        if (cmd === "closewindow")
+            return _isWinSel(arg) ? 'hl.dispatch(hl.dsp.window.close({window=' + luaQuote(arg) + '}))' : ""
+        if (cmd === "alterzorder") {
+            const mode = arg || "top"
+            return (mode === "top" || mode === "bottom") ? 'hl.dispatch(hl.dsp.window.alter_zorder({mode=' + luaQuote(mode) + '}))' : ""
+        }
+        return ""
+    }
+
+    function _translateMiscCmd(cmd: string, parts): string {
+        if (cmd === "workspace") {
+            if (!parts[1]) return ""
             // rise: set_workspace({workspace=…}) is rejected on 0.56 (it wants a
             // selector); focus({ workspace = … }) is what hyprland.lua binds use
-            const ws = isInt(parts[1]) ? parts[1] : luaQuote(parts[1])
+            const ws = _isInt(parts[1]) ? parts[1] : luaQuote(parts[1])
             return 'hl.dispatch(hl.dsp.focus({workspace=' + ws + '}))'
         }
-        case "focuswindow":
-            if (!isWinSel(parts[1]))
-                return ""
-            return 'hl.dispatch(hl.dsp.focus({window=' + luaQuote(parts[1]) + '}))'
-        case "closewindow":
-            if (!isWinSel(parts[1]))
-                return ""
-            return 'hl.dispatch(hl.dsp.window.close({window=' + luaQuote(parts[1]) + '}))'
-        case "movetoworkspacesilent": {
-            if (!parts[1])
-                return ""
-            const comma = parts[1].indexOf(",")
-            if (comma < 1)
-                return ""
-            const wsRaw = parts[1].slice(0, comma)
-            const winSel = parts[1].slice(comma + 1)
-            if (!isWinSel(winSel))
-                return ""
-            const ws = isInt(wsRaw) ? wsRaw : luaQuote(wsRaw)
-            return 'hl.dispatch(hl.dsp.window.move({workspace=' + ws + ', silent=true, window=' + luaQuote(winSel) + '}))'
-        }
-        case "movetoworkspace": {
-            if (!parts[1])
-                return ""
-            const comma = parts[1].indexOf(",")
-            if (comma < 1)
-                return ""
-            const wsRaw = parts[1].slice(0, comma)
-            const winSel = parts[1].slice(comma + 1)
-            if (!isWinSel(winSel))
-                return ""
-            const ws = isInt(wsRaw) ? wsRaw : luaQuote(wsRaw)
-            return 'hl.dispatch(hl.dsp.window.move({workspace=' + ws + ', window=' + luaQuote(winSel) + '}))'
-        }
-        case "togglespecialworkspace":
+        if (cmd === "togglespecialworkspace") {
             return parts.length > 1
                 ? 'hl.dispatch(hl.dsp.workspace.toggle_special({name=' + luaQuote(parts[1]) + '}))'
                 : 'hl.dispatch(hl.dsp.workspace.toggle_special({}))'
-        case "alterzorder": {
-            const mode = parts[1] || "top"
-            if (mode !== "top" && mode !== "bottom")
-                return ""
-            return 'hl.dispatch(hl.dsp.window.alter_zorder({mode=' + luaQuote(mode) + '}))'
         }
-        case "movecursor":
-            if (!isInt(parts[1]) || !isInt(parts[2]))
-                return ""
+        if (cmd === "movecursor" && _isInt(parts[1]) && _isInt(parts[2]))
             return 'hl.dispatch(hl.dsp.cursor.move({x=' + parts[1] + ', y=' + parts[2] + '}))'
-        default:
-            return ""
-        }
+        return ""
+    }
+
+    // Map a legacy `dispatch` string to Hyprland's new Lua API. Returns "" if
+    // the command is not handled or its arguments fail validation.
+    function translateDispatch(request: string): string {
+        const parts = request.trim().split(/\s+/)
+        const cmd = parts[0]
+        if (cmd === "movetoworkspacesilent") return _translateMove(parts[1], true)
+        if (cmd === "movetoworkspace") return _translateMove(parts[1], false)
+        const winLua = _translateWindowCmd(cmd, parts[1])
+        if (winLua !== "") return winLua
+        return _translateMiscCmd(cmd, parts)
     }
 
     // switch workspace safely
@@ -150,8 +149,8 @@ Singleton {
         const wsWindows = root.windowList.filter(w => w.workspace.id === workspaceId)
         if (wsWindows.length === 0) return null
         return wsWindows.reduce((best, win) => {
-            const bestFocus = best?.focusHistoryID ?? Infinity
-            const winFocus = win?.focusHistoryID ?? Infinity
+            const bestFocus = best ? best.focusHistoryID : Infinity
+            const winFocus = win ? win.focusHistoryID : Infinity
             return winFocus < bestFocus ? win : best
         }, null)
     }
@@ -167,19 +166,43 @@ Singleton {
         getWorkspaces.running = true
     }
 
+    function _clientArea(win): real {
+        if (!win || !win.size || win.size.length < 2) return 0
+        return win.size[0] * win.size[1]
+    }
+
     // largest window in a workspace
     function biggestWindowForWorkspace(workspaceId) {
         const windowsInThisWorkspace = root.windowList.filter(w => w.workspace.id === workspaceId)
         return windowsInThisWorkspace.reduce((maxWin, win) => {
-            const maxArea = (maxWin?.size?.[0] ?? 0) * (maxWin?.size?.[1] ?? 0)
-            const winArea = (win?.size?.[0] ?? 0) * (win?.size?.[1] ?? 0)
-            return winArea > maxArea ? win : maxWin
+            return _clientArea(win) > _clientArea(maxWin) ? win : maxWin
         }, null)
     }
 
     // refresh keyboard layout
     function refreshKeyboardLayout() {
         hyprctlDevices.running = true
+    }
+
+    function _rebuildClients(rawList) {
+        const prev = root.windowList
+        const next = []
+        const addrs = []
+        for (let i = 0; i < rawList.length; i++) {
+            const raw = rawList[i]
+            const c = _clientFactory.createObject(root, {
+                address: String(raw.address || ""),
+                floating: !!raw.floating,
+                focusHistoryID: raw.focusHistoryID || 0,
+                size: raw.size ? [raw.size[0] || 0, raw.size[1] || 0] : [0, 0]
+            })
+            c.workspace.id = raw.workspace ? (raw.workspace.id || 0) : 0
+            next.push(c)
+            addrs.push(c.address)
+        }
+        root.windowList = next
+        root.addresses = addrs
+        for (let j = 0; j < prev.length; j++) prev[j].destroy()
     }
 
     // only create hyprctl processes if Hyprland is running
@@ -213,40 +236,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.windowList = JSON.parse(this.text)
-                    let tempWinByAddress = {}
-                    for (let win of root.windowList) tempWinByAddress[win.address] = win
-                    root.windowByAddress = tempWinByAddress
-                    root.addresses = root.windowList.map(w => w.address)
+                    root._rebuildClients(JSON.parse(this.text))
                 } catch (e) {
                     console.error("Failed to parse clients:", e)
                 }
-            }
-        }
-    }
-
-    Process {
-        id: getMonitors
-        running: false
-        stdinEnabled: false
-        command: ["hyprctl", "monitors", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.monitorsInfo = JSON.parse(this.text) }
-                catch (e) { console.error("Failed to parse monitors:", e) }
-            }
-        }
-    }
-
-    Process {
-        id: getLayers
-        running: false
-        stdinEnabled: false
-        command: ["hyprctl", "layers", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.layers = JSON.parse(this.text) }
-                catch (e) { console.error("Failed to parse layers:", e) }
             }
         }
     }
@@ -259,25 +252,9 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.workspacesInfo = JSON.parse(this.text)
-                    let map = {}
-                    for (let ws of root.workspacesInfo) map[ws.id] = ws
-                    root.workspaceById = map
-                    root.workspaceIds = root.workspacesInfo.map(ws => ws.id)
+                    const list = JSON.parse(this.text)
+                    root.workspaceIds = list.map(ws => ws.id)
                 } catch (e) { console.error("Failed to parse workspaces:", e) }
-            }
-        }
-    }
-
-    Process {
-        id: getActiveWorkspace
-        running: false
-        stdinEnabled: false
-        command: ["hyprctl", "activeworkspace", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.activeWorkspaceInfo = JSON.parse(this.text) }
-                catch (e) { console.error("Failed to parse active workspace:", e) }
             }
         }
     }
@@ -288,7 +265,7 @@ Singleton {
     // reads: the clients (covered(), the switcher, video wallpapers) and the
     // workspaces. Layers, monitors and the active workspace weren't read;
     // Quickshell.Hyprland tracks the latter two itself.
-    readonly property var _refreshEvents: ["openwindow", "closewindow", "movewindow", "changefloatingmode", "fullscreen", "workspace", "createworkspace", "destroyworkspace", "moveworkspace", "renameworkspace", "focusedmon", "monitoradded", "monitorremoved", "pin"]
+    readonly property list<string> _refreshEvents: ["openwindow", "closewindow", "movewindow", "changefloatingmode", "fullscreen", "workspace", "createworkspace", "destroyworkspace", "moveworkspace", "renameworkspace", "focusedmon", "monitoradded", "monitorremoved", "pin"]
 
     Timer {
         id: refreshTimer

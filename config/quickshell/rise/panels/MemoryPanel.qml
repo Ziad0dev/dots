@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: memPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -29,13 +31,13 @@ PanelWindow {
     readonly property real usedGiB: memUsed / 1024
     readonly property real totalGiB: memTotal / 1024
 
-    property real reveal: root.memVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("memory") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "memVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.memVisible && !root.popout.hoverMode
+        || (root.popout.last === "memory" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("memory") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: memPanel.root.popout.hoverMode
@@ -48,13 +50,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.memVisible = false
+        onClicked: root.closePanel("memory")
     }
 
     PopoutClip {
         id: popClip
         root: memPanel.root
-        flag: "memVisible"
+        flag: "memory"
         card: card
         Rectangle {
             id: card
@@ -68,11 +70,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: memPanel.reveal
-            focus: root.memVisible
+            focus: root.isPanelOpen("memory")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.memVisible = false;
+                    root.closePanel("memory");
                     event.accepted = true;
                 }
             }
@@ -111,7 +113,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.memVisible = false
+                            onClicked: root.closePanel("memory")
                         }
                     }
                 }
@@ -186,7 +188,7 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            root.memVisible = false;
+                            root.closePanel("memory");
                             btopRunner.running = false;
                             btopRunner.running = true;
                         }

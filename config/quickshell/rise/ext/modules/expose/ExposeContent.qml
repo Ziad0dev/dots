@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/modules/expose/ExposeContent.qml), GPL-3.0-or-later.
 import QtQuick
 import Quickshell
@@ -26,7 +28,7 @@ Rectangle {
     QtObject {
         id: dragState
         property bool active: false
-        property var source: null
+        property QtObject source: null
         property string address: ""
         property int sourceWs: -1
         property real w: 0
@@ -55,7 +57,7 @@ Rectangle {
                 readonly property bool isFocused: Hyprland.focusedWorkspace && wsId === Hyprland.focusedWorkspace.id
 
                 // Monitor this workspace lives on (fallback to focused monitor).
-                readonly property var wsMonitor: {
+                readonly property QtObject wsMonitor: {
                     var ws = (Hyprland.workspaces.values || []).find(w => w && w.id === cell.wsId)
                     return (ws && ws.monitor) ? ws.monitor : Hyprland.focusedMonitor
                 }
@@ -67,7 +69,7 @@ Rectangle {
                 // include windows placed outside the monitor (scrolling layout lays
                 // columns out in a virtual space wider than the screen); the thumbnail
                 // becomes a horizontally scrollable viewport over that extent.
-                readonly property var contentFrame: {
+                readonly property QtObject contentFrame: {
                     var mon = cell.wsMonitor
                     if (!mon || mon.width <= 0) return null
                     var s = overlay.thumbW / mon.width
@@ -94,7 +96,7 @@ Rectangle {
                     id: workspaceThumbnail
                     anchors.fill: parent
                     color: Colors.surface_container
-                    radius: Svc.DesktopTheme.rad(10)
+                    radius: 10
                     border.width: cell.isFocused ? 3 : 1
                     border.color: cell.isFocused ? Colors.primary : Colors.outline
                     clip: true
@@ -146,10 +148,10 @@ Rectangle {
 
                             delegate: Rectangle {
                                 id: windowRect
-                            required property var modelData
+                            required property variant modelData
 
-                            readonly property var frame: cell.contentFrame
-                            readonly property var ipc: modelData ? modelData.lastIpcObject : null
+                            readonly property QtObject frame: cell.contentFrame
+                            readonly property QtObject ipc: modelData ? modelData.lastIpcObject : null
                             visible: modelData && frame && ipc && ipc.at && ipc.size
 
                             readonly property real originalX: (frame && ipc && ipc.at) ? (ipc.at[0] - frame.x) * frame.scale : 0
@@ -164,7 +166,7 @@ Rectangle {
                             z: 1
 
                             color: "transparent"
-                            radius: Svc.DesktopTheme.rad(3)
+                            radius: 3
                             clip: true
 
                             // Hide the live thumbnail while it is being dragged;
@@ -181,7 +183,7 @@ Rectangle {
                             Rectangle {
                                 anchors.fill: parent
                                 color: "transparent"
-                                radius: Svc.DesktopTheme.rad(3)
+                                radius: 3
                                 border.width: dragArea.containsMouse ? 2 : 0
                                 border.color: Colors.primary
                             }
@@ -280,7 +282,7 @@ Rectangle {
         height: dragState.h
         z: 100
         color: "transparent"
-        radius: Svc.DesktopTheme.rad(3)
+        radius: 3
         clip: true
         opacity: 0.85
 
@@ -294,7 +296,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             color: "transparent"
-            radius: Svc.DesktopTheme.rad(3)
+            radius: 3
             border.width: 2
             border.color: Colors.primary
         }

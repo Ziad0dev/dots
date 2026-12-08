@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Status-row warning while sudo's password is cached (Theme.sudoCached, read
@@ -6,7 +8,7 @@ import QtQuick
 // passwordless-sudo indicator, which warns about the same exposure.
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     readonly property bool on: root.sudoCached
 

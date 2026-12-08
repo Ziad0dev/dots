@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Hyprland
 
 PanelWindow {
     id: wsPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -19,13 +21,13 @@ PanelWindow {
     readonly property int barBottom: 35
     readonly property int gap: 8
 
-    property real reveal: root.workspaceVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("workspace") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "workspaceVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.workspaceVisible && !root.popout.hoverMode
+        || (root.popout.last === "workspace" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("workspace") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: wsPanel.root.popout.hoverMode
@@ -36,12 +38,12 @@ PanelWindow {
         height: hover ? popClip.height + gap : wsPanel.height
     }
 
-    MouseArea { anchors.fill: parent; onClicked: root.workspaceVisible = false }
+    MouseArea { anchors.fill: parent; onClicked: root.closePanel("workspace") }
 
     PopoutClip {
         id: popClip
         root: wsPanel.root
-        flag: "workspaceVisible"
+        flag: "workspace"
         card: card
         Rectangle {
             id: card
@@ -55,10 +57,10 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: wsPanel.reveal
-            focus: root.workspaceVisible
+            focus: root.isPanelOpen("workspace")
 
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) { root.workspaceVisible = false; event.accepted = true }
+                if (event.key === Qt.Key_Escape) { root.closePanel("workspace"); event.accepted = true }
             }
 
             MouseArea { anchors.fill: parent; onClicked: {} }
@@ -82,7 +84,7 @@ PanelWindow {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
                         Behavior on color { CAnim { ms: 120 } }
-                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.workspaceVisible = false }
+                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.closePanel("workspace") }
                     }
                 }
 
@@ -95,7 +97,7 @@ PanelWindow {
                         model: Hyprland.workspaces
 
                         delegate: Rectangle {
-                            required property var modelData
+                            required property variant modelData
                             visible: modelData.id > 0   // F13: hide special (negative-id) workspaces from the normal list
                             readonly property bool isActive: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
                             width: col.width
@@ -128,7 +130,7 @@ PanelWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     root.gotoWorkspace(modelData.id)
-                                    root.workspaceVisible = false
+                                    root.closePanel("workspace")
                                 }
                             }
                         }

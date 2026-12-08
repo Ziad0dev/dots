@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Shared text element for STATIC UI labels: native (FreeType) glyph rendering is

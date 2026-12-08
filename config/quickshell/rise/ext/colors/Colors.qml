@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -15,7 +16,7 @@ Singleton {
     id: root
 
     readonly property string path: Quickshell.env("HOME") + "/.local/state/dots/shell/current/theme/colors.sh"
-    readonly property var raw: Palette.parseAll(colorsFile.text())
+    readonly property variant raw: Palette.parseAll(colorsFile.text())
 
     function pick(keys, fallback) {
         for (let i = 0; i < keys.length; i++) {

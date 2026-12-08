@@ -3,7 +3,7 @@
   # the wired NIC, named by the host: it's hardware, and the LAN-facing
   # ports open on it only
   options.dots.lanInterface = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.strMatching "[A-Za-z0-9._-]+";
     example = "enp5s0";
     description = "Network interface the LAN-facing services open their firewall ports on.";
   };

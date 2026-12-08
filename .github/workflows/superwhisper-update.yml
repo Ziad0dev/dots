@@ -1,6 +1,6 @@
 name: superwhisper-update
 
-# Monthly Superwhisper bump (flakes/superwhisper/package.nix) as a pull
+# Monthly Superwhisper bump (pkgs/superwhisper/default.nix) as a pull
 # request. scripts/superwhisper-bump.py verifies each new archive's SHA-256
 # and minisign signature before it changes the hashes. As in flake-update.yml,
 # a PR opened with GITHUB_TOKEN triggers no other workflows, so check.yml and
@@ -55,7 +55,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git switch -c "$branch"
-            git add -- flakes/superwhisper/package.nix
+            git add -- pkgs/superwhisper/default.nix
             git commit -m "superwhisper: $VERSION"
             git push -f origin "$branch"
             notes="https://github.com/superultrainc/superwhisper-linux-releases/releases/tag/v$VERSION"

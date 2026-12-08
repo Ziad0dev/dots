@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -7,7 +9,7 @@ import "../DotsPower.js" as DotsPower
 
 PanelWindow {
     id: batPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -40,13 +42,13 @@ PanelWindow {
         return t.length > 0 ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown"
     }
 
-    property real reveal: root.batteryVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("battery") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "batteryVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.batteryVisible && !root.popout.hoverMode
+        || (root.popout.last === "battery" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("battery") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: batPanel.root.popout.hoverMode
@@ -57,12 +59,12 @@ PanelWindow {
         height: hover ? popClip.height + gap : batPanel.height
     }
 
-    MouseArea { anchors.fill: parent; onClicked: root.batteryVisible = false }
+    MouseArea { anchors.fill: parent; onClicked: root.closePanel("battery") }
 
     PopoutClip {
         id: popClip
         root: batPanel.root
-        flag: "batteryVisible"
+        flag: "battery"
         card: card
         Rectangle {
             id: card
@@ -76,10 +78,10 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: batPanel.reveal
-            focus: root.batteryVisible
+            focus: root.isPanelOpen("battery")
 
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) { root.batteryVisible = false; event.accepted = true }
+                if (event.key === Qt.Key_Escape) { root.closePanel("battery"); event.accepted = true }
             }
 
             MouseArea { anchors.fill: parent; onClicked: {} }
@@ -103,7 +105,7 @@ PanelWindow {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
                         Behavior on color { CAnim { ms: 120 } }
-                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.batteryVisible = false }
+                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.closePanel("battery") }
                     }
                 }
 
@@ -187,7 +189,7 @@ PanelWindow {
                     MouseArea {
                         id: btopMa
                         anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.batteryVisible = false; btopRunner.running = false; btopRunner.running = true }
+                        onClicked: { root.closePanel("battery"); btopRunner.running = false; btopRunner.running = true }
                     }
                 }
             }
@@ -218,7 +220,7 @@ PanelWindow {
 
     Timer {
         interval: 5000
-        running: root.batteryVisible
+        running: root.isPanelOpen("battery")
         repeat: true
         triggeredOnStart: true
         onTriggered: batPanel.refreshBatteryData()

@@ -1,7 +1,10 @@
 -- pdf.core — run dots-pdf / dots-pdfsign, find the PDF to act on, show results.
+local picker = require("pdf.picker")
+
 local M = {}
 
 local bin = { pdf = "dots-pdf", sign = "dots-pdfsign" }
+local exists, trim = picker.exists, picker.trim
 
 ---@type string|nil last PDF we acted on or produced (so operations chain)
 M.last = nil
@@ -15,15 +18,6 @@ end
 
 function M.is_pdf(path)
   return type(path) == "string" and path:lower():match("%.pdf$") ~= nil
-end
-
-local function exists(path)
-  return path ~= nil and path ~= "" and vim.uv.fs_stat(path) ~= nil
-end
-
-local function trim(s)
-  local r = (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  return r
 end
 
 -- --- viewer --------------------------------------------------------------
@@ -121,135 +115,18 @@ function M.show(tool, argv, title, ft)
   end)
 end
 
--- --- prompts -------------------------------------------------------------
+-- --- prompts & PDF discovery (see pdf.picker) ----------------------------
 
-function M.input(prompt, default, completion, cb)
-  vim.ui.input({ prompt = prompt, default = default or "", completion = completion }, function(v)
-    if v ~= nil then
-      cb(v)
-    end
-  end)
-end
+M.input = picker.input
+M.select = picker.select
+M.ask = picker.ask
 
-function M.select(items, opts, cb)
-  vim.ui.select(items, opts, function(item, idx)
-    if item ~= nil then
-      cb(item, idx)
-    end
-  end)
-end
-
---- Ask a list of questions in order. field = { key, prompt, default, completion,
---- choices = { ... } }. A field whose `when(values)` is false is skipped.
-function M.ask(fields, cb)
-  local values = {}
-  local function step(i)
-    local f = fields[i]
-    if not f then
-      return cb(values)
-    end
-    if f.when and not f.when(values) then
-      return step(i + 1)
-    end
-    local default = type(f.default) == "function" and f.default(values) or f.default
-    if f.choices then
-      M.select(f.choices, { prompt = f.prompt }, function(v)
-        values[f.key] = v
-        step(i + 1)
-      end)
-    else
-      M.input(f.prompt, default, f.completion, function(v)
-        values[f.key] = trim(v)
-        step(i + 1)
-      end)
-    end
-  end
-  step(1)
-end
-
--- --- which PDF? ----------------------------------------------------------
-
-local function oil_pdf()
-  local ok, oil = pcall(require, "oil")
-  if not ok or vim.bo.filetype ~= "oil" then
-    return nil
-  end
-  local entry = oil.get_cursor_entry()
-  local dir = oil.get_current_dir()
-  if entry and dir and M.is_pdf(entry.name) then
-    return dir .. entry.name
-  end
-end
-
-local function vimtex_pdf()
-  if not vim.b.vimtex then
-    return nil
-  end
-  local ok, out = pcall(vim.fn.eval, "b:vimtex.out()")
-  if ok and exists(out) then
-    return out
-  end
-end
-
-local function sibling_pdf()
-  local name = vim.api.nvim_buf_get_name(0)
-  if name == "" then
-    return nil
-  end
-  local pdf = vim.fn.fnamemodify(name, ":r") .. ".pdf"
-  if pdf ~= name and exists(pdf) then
-    return pdf
-  end
-end
-
-local function find_pdfs()
-  local found = vim.fs.find(function(name)
-    return name:lower():match("%.pdf$") ~= nil
-  end, { path = vim.uv.cwd(), limit = 200, type = "file" })
-  table.sort(found)
-  return found
-end
-
---- Resolve the PDF to act on, then call cb(path). Order: a PDF buffer, the oil
---- entry under the cursor, the file vimtex built, a same-named sibling, then a
---- picker over PDFs below the working directory.
 function M.target(cb)
-  local name = vim.api.nvim_buf_get_name(0)
-  local path = vim.b.pdf_path
-    or (M.is_pdf(name) and exists(name) and name)
-    or oil_pdf()
-    or vimtex_pdf()
-    or sibling_pdf()
-  if path then
-    path = vim.fn.fnamemodify(path, ":p")
-    M.last = path
-    return cb(path)
-  end
-  M.pick("PDF", function(p)
-    M.last = vim.fn.fnamemodify(p, ":p")
-    cb(M.last)
-  end)
+  picker.target(M, cb)
 end
 
---- Pick any PDF below the working directory (or type a path if there are none).
 function M.pick(prompt, cb)
-  local pdfs = find_pdfs()
-  if #pdfs == 0 then
-    return M.input(prompt .. " file: ", M.last or "", "file", function(v)
-      v = vim.fn.expand(v)
-      if exists(v) then
-        cb(vim.fn.fnamemodify(v, ":p"))
-      else
-        M.notify("no such file: " .. v, vim.log.levels.ERROR)
-      end
-    end)
-  end
-  M.select(pdfs, {
-    prompt = prompt,
-    format_item = function(p)
-      return vim.fn.fnamemodify(p, ":~:.")
-    end,
-  }, cb)
+  picker.pick(M, prompt, cb)
 end
 
 --- Selected text (visual mode) collapsed to one line, or nil.

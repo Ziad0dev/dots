@@ -1,6 +1,6 @@
 # Scripts & commands
 
-Most commands here are packaged from `scripts/` with `writeShellApplication` (strict mode, shellcheck at build time). **Editing the `.sh` does nothing until you rebuild** — the copy on PATH is in the store. The exceptions, which run straight from the repo, are marked.
+Most commands here are implemented in the strictly typed Python package `pkgs/dots-cli/` and exposed via thin `writeShellApplication` wrappers (strict mode, shellcheck at build time). **Editing a module under `pkgs/dots-cli/` does nothing until you rebuild** — the copy on PATH is in the store. The exceptions, which run straight from the repo, are marked.
 
 ## themectl
 
@@ -15,7 +15,7 @@ themectl bg [set <path> | next | prev]
 
 ## `dots-*` shims
 
-Every `dots-*` name below is a symlink to one script, `scripts/dots-compat.sh`, which dispatches on `$0`. They exist so the vendored Quickshell bar has a stable command vocabulary. An unknown name exits 127.
+Every `dots-*` name below is a symlink to `dots-compat`, which invokes `pkgs/dots-cli/dots_cli/compat.py` with `"$0"` to dispatch on the invoked name. They exist so the Quickshell bar has a stable command vocabulary. An unknown name exits 127.
 
 ### State and toggles
 
@@ -72,39 +72,39 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 
 ### Adding a shim
 
-1. Add a `case` branch to `scripts/dots-compat.sh`.
-2. Add the name to `shimNames` in `home/quickshell-rise.nix` — without this the symlink isn't created.
+1. Add a handler entry to `pkgs/dots-cli/dots_cli/compat.py`.
+2. Add the name to `shimNames` in `home/quickshell-rise/paths.nix` — without this the symlink isn't created.
 3. `git add -A && update`.
 
 ## Other packaged commands
 
 | Command | From | Usage |
 |---|---|---|
-| `voxtype` | `scripts/voxtype.sh` | `toggle` · `start` · `stop` · `status [json]` · `model` · `models` · `set-model <path>`. Models: `ggml-*.bin` in `$VOXTYPE_MODEL_DIR` (default `~/.local/share/voxtype/models`) |
-| `dots-nightlight` | `home/quickshell-rise.nix` | `on` · `off` · `toggle` · `status` |
-| `dots-vpn` | `home/quickshell-rise.nix` | `on` · `off` · `toggle` · `status` — Mullvad on the host |
-| `dots-bar-tools` | `home/quickshell-rise.nix` | `tz <Zone>…` · `remind add <sec> <text>` / `list` / `cancel <unit>` · `disk targets` / `run <dir>` · `remote` — backends of the bar's Omarchy-style tools |
-| `dots-layout current\|next\|back\|set <mode> [ws]\|default [mode]` | `scripts/dots-layout.sh` | per-workspace tiling, scrolling or floating (`SUPER + T`); see [Workspace layouts](desktop.md#workspace-layouts) |
-| `dots-ghost on\|off\|layout [ws]\|shoot [dir]` | `scripts/dots-ghost.sh` | showcase mode: open all Quickshell panels/widgets at once (`on`/`off`), arrange floating windows into an asymmetric bento grid (`layout`), or capture a 7-slide gallery (`shoot`) |
-| `dots-set-wallpaper <file>` | `scripts/dots-set-wallpaper.sh` | hands the file to Rise (its own transition), else awww; records the choice |
+| `voxtype` | `pkgs/dots-cli/dots_cli/voxtype.py` | `toggle` · `start` · `stop` · `status [json]` · `model` · `models` · `set-model <path>`. Models: `ggml-*.bin` in `$VOXTYPE_MODEL_DIR` (default `~/.local/share/voxtype/models`) |
+| `dots-nightlight` | `home/quickshell-rise/services.nix` | `on` · `off` · `toggle` · `status` |
+| `dots-vpn` | `home/quickshell-rise/services.nix` | `on` · `off` · `toggle` · `status` — Mullvad on the host |
+| `dots-bar-tools` | `pkgs/dots-cli/dots_cli/bar_tools.py` | `tz <Zone>…` · `remind add <sec> <text>` / `list` / `cancel <unit>` · `disk targets` / `run <dir>` · `remote` — backends of the bar's Omarchy-style tools |
+| `dots-layout current\|next\|back\|set <mode> [ws]\|default [mode]` | `pkgs/dots-cli/dots_cli/layout.py` | per-workspace tiling, scrolling or floating (`SUPER + T`); see [Workspace layouts](desktop.md#workspace-layouts) |
+| `dots-ghost on\|off\|layout [ws]\|shoot [dir]` | `pkgs/dots-cli/dots_cli/ghost.py` | showcase mode: open all Quickshell panels/widgets at once (`on`/`off`), arrange floating windows into an asymmetric bento grid (`layout`), or capture a 7-slide gallery (`shoot`) |
+| `dots-set-wallpaper <file>` | `pkgs/dots-cli/dots_cli/set_wallpaper.py` | hands the file to Rise (its own transition), else awww; records the choice |
 | `dots-current-wallpaper` | `scripts/dots-current-wallpaper.sh` | Print the current wallpaper path |
-| `dots-thumb-prune` | `home/quickshell-rise.nix` | Prune picker thumbnails (weekly timer) |
+| `dots-thumb-prune` | `home/quickshell-rise/services.nix` | Prune picker thumbnails (weekly timer) |
 | `nvim-synctex <line> <file>` | `home/documents.nix` | Zathura → Neovim inverse search |
 | `fhs` | `modules/foreign.nix` | FHS bash — see [Development](development.md#foreign-binaries) |
-| `dots-look` | `scripts/dots-look.sh` | `anim [pick\|list\|<name>]` · `shader [pick\|list\|off\|<name>]` · `blur [on\|off\|toggle\|status]` |
-| `dots-songrec` | `scripts/dots-songrec.sh` | `desktop` (default) · `mic` · `history [n]` |
+| `dots-look` | `pkgs/dots-cli/dots_cli/look.py` | `anim [pick\|list\|<name>]` · `shader [pick\|list\|off\|<name>]` · `blur [on\|off\|toggle\|status]` |
+| `dots-songrec` | `pkgs/dots-cli/dots_cli/songrec.py` | `desktop` (default) · `mic` · `history [n]` |
 | `dots-lens` | `scripts/dots-lens.sh` | region → clipboard → lens.google.com |
-| `dots-shot` | `scripts/dots-shot.sh` | `region`/`screen`/`window` screenshot → `~/Pictures` + clipboard + notification (Open / Edit in satty) |
-| `dots-phone` | `scripts/dots-phone.sh` (`home/phone.nix`) | `ring` · `send [file…]` · `send-clipboard` · `sms` · `pair` (KDE Connect) · `mirror` · `webcam [back\|front\|stop]` (scrcpy) · `qr [text]` · `wifi-qr` · `quickshare` — see [Phone](desktop.md#phone) |
+| `dots-shot` | `pkgs/dots-cli/dots_cli/shot.py` | `region`/`screen`/`window` screenshot → `~/Pictures` + clipboard + notification (Open / Edit in satty) |
+| `dots-phone` | `pkgs/dots-cli/dots_cli/phone.py` (`home/phone.nix`) | `ring` · `send [file…]` · `send-clipboard` · `sms` · `pair` (KDE Connect) · `mirror` · `webcam [back\|front\|stop]` (scrcpy) · `qr [text]` · `wifi-qr` · `quickshare` — see [Phone](desktop.md#phone) |
 | `dots-say` | `scripts/dots-say.py` | `[toggle\|stop] [text…]` — Kokoro TTS; only with `dots.tts.enable = true` |
-| `dots-mono` | `scripts/dots-mono.sh` | `on` · `off` · `toggle` · `status` |
-| `dots-usb-sound` | `scripts/dots-usb-sound.sh` | `watch` (the unit) · `on` · `off` · `toggle` · `status` |
+| `dots-mono` | `pkgs/dots-cli/dots_cli/audio.py` | `on` · `off` · `toggle` · `status` |
+| `dots-usb-sound` | `pkgs/dots-cli/dots_cli/audio.py` | `watch` (the unit) · `on` · `off` · `toggle` · `status` |
 | `dots-diskio` | `scripts/dots-diskio.py` | live disk I/O and dirty/writeback totals |
 | `dots-screentime` | `scripts/dots-screentime.py` | `daemon` (the unit) · `today` · `yesterday` · `week` · `month` · `YYYY-MM-DD` |
-| `dots-gif` | `scripts/dots-gif.sh` | `<video> [-s start] [-t seconds] [-f fps] [-w width] [-o out.gif]` |
-| `dots-wallpapers` | `scripts/dots-wallpapers.sh` | `sync [dark\|light\|all]` · `status` · `remove` |
-| `dots-timemachine` | `scripts/dots-timemachine.sh` | no args: pick a commit · `back` · `status` · `<commit>` |
-| `dots-cloud-backup` | `scripts/dots-cloud-backup.sh` (`home/cloud-backup.nix`) | `run` · `dry-run` · `status` · `set-client [client_secret.json]` — non-destructive `rclone copy` of non-sensitive media |
+| `dots-gif` | `pkgs/dots-cli/dots_cli/media.py` | `<video> [-s start] [-t seconds] [-f fps] [-w width] [-o out.gif]` |
+| `dots-wallpapers` | `pkgs/dots-cli/dots_cli/wallpapers.py` | `sync [dark\|light\|all]` · `status` · `remove` |
+| `dots-timemachine` | `pkgs/dots-cli/dots_cli/timemachine.py` | no args: pick a commit · `back` · `status` · `<commit>` |
+| `dots-cloud-backup` | `pkgs/dots-cli/dots_cli/cloud_backup.py` (`home/cloud-backup.nix`) | `run` · `dry-run` · `status` · `set-client [client_secret.json]` — non-destructive `rclone copy` of non-sensitive media |
 
 ## Run from the repo
 
@@ -112,15 +112,15 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 |---|---|
 | `scripts/git-hooks/pre-commit` | Run by git; see [Workflow](workflow.md#commit-checks) |
 | `scripts/rise-upstream.sh` | Track the upstream Rise repo the bar was vendored from: `status`, `diff [file]`, `ahead [rev]`, `pin <rev>` (the pin lives in `config/quickshell/rise/.upstream-rev`) |
-| `tests/iso-install.py` | Install the `vm` host from the ISO under QEMU and check two boots; see [Getting started](install.md#testing-in-a-vm) |
+| `scripts/ai-lint.py` | Strict complexity, static typing, and discriminated-union ratchet (`--ratchet`, `--strict`, `--shrink-baseline`) |
 | `config/zen/zen-theme-link.sh` | Link `config/zen/*.css`, plus the rendered `dots-palette.css` and `dots-sites.css`, into every Zen profile's `chrome/`. `SRC` (default: the directory the script is in) / `ROOT` env override source and profile root. Launch Zen once first so a profile exists |
-| `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `claude-usage`, `github-inbox`, `qs-barctl`, `qs-dns`, `qs-kb-fetch`, `qs-proj`, `qs-thumb` |
+| `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `claude-usage`, `github-inbox`, `qs-dns`, `qs-kb-fetch`, `qs-thumb` |
 
 ## Fish
 
 | Abbrev | Expands to |
 |---|---|
-| `update` | `nh os switch` (desktop) · `nh darwin switch` (mac) · `nh home switch` (minimal) |
+| `update` | `nh os switch` (desktop) · `nh home switch` (standalone minimal) |
 | `upall` | the above + `-u` |
 | `flakeup` | `nix flake update --flake <repoPath>` |
 | `g` `gst` `gco` `gp` `gl` | git, status, checkout, push, pull |

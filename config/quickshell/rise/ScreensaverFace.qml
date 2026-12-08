@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "NixosArt.js" as Art
 
@@ -10,7 +12,7 @@ import "NixosArt.js" as Art
 // or key that started it isn't someone waking it).
 Item {
     id: face
-    required property var theme
+    required property QtObject theme
     property double since: Date.now()
     signal wake
 
@@ -18,7 +20,7 @@ Item {
     readonly property real w: Math.max(width, 1)
 
     // ── the grid ────────────────────────────────────────────────────────
-    readonly property var cells: Art.cells()
+    readonly property variant cells: Art.cells()
     readonly property int rows: Art.lines.length
     readonly property int cols: Art.cols()
     FontMetrics { id: fm; font.family: face.theme.mono; font.pixelSize: 100 }
@@ -49,7 +51,7 @@ Item {
     readonly property real artY: (h - artH) / 2 - h * 0.04 + oy
 
     // ── effects ─────────────────────────────────────────────────────────
-    readonly property var effects: ["decrypt", "rain", "beams", "print", "expand", "slide"]
+    readonly property variant effects: ["decrypt", "rain", "beams", "print", "expand", "slide"]
     property int effectIndex: Math.floor(Math.random() * effects.length)
     readonly property string effect: effects[effectIndex]
     property real t: 0          // intro progress, 0..1
@@ -117,7 +119,7 @@ Item {
                 model: face.cells
                 delegate: Item {
                     id: cell
-                    required property var modelData
+                    required property variant modelData
                     readonly property real p: face.progress(modelData.r, modelData.c, modelData.k)
                     readonly property real e: face.easeOut(p)
                     // the settled cell's edges and middle on whole pixels, shared

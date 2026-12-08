@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: thermalsPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -19,13 +21,13 @@ PanelWindow {
     readonly property int barBottom: 35
     readonly property int gap: 8
 
-    property real reveal: root.thermalVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("thermals") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "thermalVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.thermalVisible && !root.popout.hoverMode
+        || (root.popout.last === "thermals" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("thermals") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: thermalsPanel.root.popout.hoverMode
@@ -38,13 +40,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.thermalVisible = false
+        onClicked: root.closePanel("thermals")
     }
 
     PopoutClip {
         id: popClip
         root: thermalsPanel.root
-        flag: "thermalVisible"
+        flag: "thermals"
         card: card
         Rectangle {
             id: card
@@ -58,11 +60,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: thermalsPanel.reveal
-            focus: root.thermalVisible
+            focus: root.isPanelOpen("thermals")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.thermalVisible = false;
+                    root.closePanel("thermals");
                     event.accepted = true;
                 }
             }
@@ -100,7 +102,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.thermalVisible = false
+                            onClicked: root.closePanel("thermals")
                         }
                     }
                 }
@@ -120,7 +122,7 @@ PanelWindow {
                     ]
 
                     Item {
-                        required property var modelData
+                        required property variant modelData
                         visible: modelData.value > 0
                         width: col.width
                         height: visible ? 16 : 0

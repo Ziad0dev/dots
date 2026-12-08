@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell.Io
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     readonly property string tooltipText: root.notifCount > 0
         ? (root.notifCount + (root.notifCount === 1 ? " notification" : " notifications"))
@@ -67,7 +69,7 @@ Item {
             tip.hide()
             if (e.button === Qt.RightButton) { dndProc.running = false; dndProc.running = true }
             else if (e.button === Qt.MiddleButton) { if (root.notifService) root.notifService.clearAll() }
-            else root.notifVisible = !root.notifVisible
+            else root.togglePanel("notifications", "")
         }
     }
 }

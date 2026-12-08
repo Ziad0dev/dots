@@ -1,23 +1,31 @@
+from __future__ import annotations
+
 import datetime as dt
 import glob
+import itertools
 import os
 import signal
 import socket
 import sqlite3
 import sys
 import time
+from types import FrameType
 from urllib.parse import quote
 
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "dots")
+STATE = os.path.join(
+    os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "dots"
+)
 DB = os.path.join(STATE, "screentime.db")
 FLUSH = 30
 
 
-def db(readonly=False):
-    if readonly:
-        if not os.path.exists(DB):
-            return None
-        return sqlite3.connect(f"file:{quote(os.path.abspath(DB))}?mode=ro", uri=True)
+def db_readonly() -> sqlite3.Connection | None:
+    if not os.path.exists(DB):
+        return None
+    return sqlite3.connect(f"file:{quote(os.path.abspath(DB))}?mode=ro", uri=True)
+
+
+def db_rw() -> sqlite3.Connection:
     os.umask(0o077)
     os.makedirs(STATE, exist_ok=True)
     con = sqlite3.connect(DB)
@@ -29,25 +37,37 @@ def db(readonly=False):
     return con
 
 
-def _mtime(path):
+def _mtime(path: str) -> float:
     try:
         return os.path.getmtime(path)
     except OSError:
         return 0.0
 
 
-def socket_path():
+def socket_path() -> str | None:
     run = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
     if sig:
         p = os.path.join(run, "hypr", sig, ".socket2.sock")
         if os.path.exists(p):
             return p
-    found = sorted(glob.glob(os.path.join(run, "hypr", "*", ".socket2.sock")), key=_mtime)
+    found = sorted(
+        glob.glob(os.path.join(run, "hypr", "*", ".socket2.sock")), key=_mtime
+    )
     return found[-1] if found else None
 
 
-def locked():
+def _is_lock_cmdline(args: list[bytes]) -> bool:
+    if not args or not args[0].endswith(b"quickshell"):
+        return False
+    # unified lock screen: `quickshell -p .../Lock.qml`
+    for a, b in itertools.pairwise(args):
+        if a in (b"-p", b"--path") and b.endswith(b"/Lock.qml"):
+            return True
+    return False
+
+
+def locked() -> bool:
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
             continue
@@ -56,24 +76,18 @@ def locked():
                 args = f.read().split(b"\0")
         except OSError:
             continue
-        if args and args[0].endswith(b"quickshell"):
-            # the classic lock is `quickshell -c lock`; the default one is
-            # rise's `quickshell -p .../ExtLock.qml` (ext/scripts/lock)
-            for a, b in zip(args, args[1:], strict=False):
-                if a == b"-c" and b == b"lock":
-                    return True
-                if a in (b"-p", b"--path") and b.endswith(b"/ExtLock.qml"):
-                    return True
+        if _is_lock_cmdline(args):
+            return True
     return False
 
 
 class Tracker:
-    def __init__(self, con):
+    def __init__(self, con: sqlite3.Connection) -> None:
         self.con = con
-        self.app = None
+        self.app: str | None = None
         self.since = time.monotonic()
 
-    def flush(self):
+    def flush(self) -> None:
         now = time.monotonic()
         spent = now - self.since
         self.since = now
@@ -87,15 +101,49 @@ class Tracker:
         )
         self.con.commit()
 
-    def focus(self, app):
+    def focus(self, app: str | None) -> None:
         self.flush()
         self.app = app or None
 
 
-def daemon():
-    tracker = Tracker(db())
+def _consume_events(buf: bytes, tracker: Tracker) -> bytes:
+    while b"\n" in buf:
+        line, buf = buf.split(b"\n", 1)
+        event, _, data = line.decode(errors="replace").partition(">>")
+        if event == "activewindow":
+            tracker.focus(data.split(",", 1)[0])
+    return buf
 
-    def _stop(*_):
+
+def _serve_socket(path: str, tracker: Tracker) -> None:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(path)
+        s.settimeout(FLUSH)
+        buf = b""
+        tracker.since = time.monotonic()
+        while True:
+            try:
+                chunk = s.recv(4096)
+            except TimeoutError:
+                tracker.flush()
+                continue
+            if not chunk:
+                break
+            if time.monotonic() - tracker.since >= FLUSH:
+                tracker.flush()
+            buf = _consume_events(buf + chunk, tracker)
+    except OSError:
+        pass
+    finally:
+        tracker.focus(None)
+        s.close()
+
+
+def daemon() -> None:
+    tracker = Tracker(db_rw())
+
+    def _stop(_sig: int, _frame: FrameType | None) -> None:
         tracker.focus(None)
         sys.exit(0)
 
@@ -106,59 +154,40 @@ def daemon():
         if not path:
             time.sleep(5)
             continue
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            s.connect(path)
-            s.settimeout(FLUSH)
-            buf = b""
-            tracker.since = time.monotonic()
-            while True:
-                try:
-                    chunk = s.recv(4096)
-                except socket.timeout:
-                    tracker.flush()
-                    continue
-                if not chunk:
-                    break
-                if time.monotonic() - tracker.since >= FLUSH:
-                    tracker.flush()
-                buf += chunk
-                while b"\n" in buf:
-                    line, buf = buf.split(b"\n", 1)
-                    event, _, data = line.decode(errors="replace").partition(">>")
-                    if event == "activewindow":
-                        tracker.focus(data.split(",", 1)[0])
-        except OSError:
-            pass
-        finally:
-            tracker.focus(None)
-            s.close()
+        _serve_socket(path, tracker)
         time.sleep(2)
 
 
-def fmt(sec):
-    sec = int(sec)
-    h, m = divmod(sec // 60, 60)
+def fmt(sec: float) -> str:
+    whole = int(sec)
+    h, m = divmod(whole // 60, 60)
     return f"{h}h{m:02d}m" if h else f"{m}m"
 
 
-def report(arg):
+def _parse_range(arg: str) -> tuple[dt.date, dt.date]:
     today = dt.date.today()
-    if arg in ("", "today"):
-        start = end = today
-    elif arg == "yesterday":
-        start = end = today - dt.timedelta(days=1)
-    elif arg == "week":
-        start, end = today - dt.timedelta(days=6), today
-    elif arg == "month":
-        start, end = today - dt.timedelta(days=29), today
-    else:
-        try:
-            start = end = dt.date.fromisoformat(arg)
-        except ValueError:
-            sys.exit("usage: dots-screentime [today|yesterday|week|month|YYYY-MM-DD|daemon]")
-    con = db(readonly=True)
-    rows = (
+    presets: dict[str, tuple[dt.date, dt.date]] = {
+        "": (today, today),
+        "today": (today, today),
+        "yesterday": (today - dt.timedelta(days=1), today - dt.timedelta(days=1)),
+        "week": (today - dt.timedelta(days=6), today),
+        "month": (today - dt.timedelta(days=29), today),
+    }
+    if arg in presets:
+        return presets[arg]
+    try:
+        day = dt.date.fromisoformat(arg)
+    except ValueError:
+        sys.exit(
+            "usage: dots-screentime [today|yesterday|week|month|YYYY-MM-DD|daemon]"
+        )
+    return day, day
+
+
+def report(arg: str) -> None:
+    start, end = _parse_range(arg)
+    con = db_readonly()
+    rows: list[tuple[str, float]] = (
         con.execute(
             "SELECT app, SUM(seconds) FROM usage WHERE day BETWEEN ? AND ? GROUP BY app ORDER BY 2 DESC",
             (start.isoformat(), end.isoformat()),
@@ -167,7 +196,11 @@ def report(arg):
         else []
     )
     total = sum(r[1] for r in rows)
-    span = start.isoformat() if start == end else f"{start.isoformat()} → {end.isoformat()}"
+    span = (
+        start.isoformat()
+        if start == end
+        else f"{start.isoformat()} → {end.isoformat()}"
+    )
     print(f"\033[1m{span}  total {fmt(total)}\033[0m")
     if not rows:
         return

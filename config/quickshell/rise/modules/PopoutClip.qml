@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A hosted panel's window onto the shared popout box (PopoutMorph). Follows the
@@ -7,11 +9,11 @@ import QtQuick
 // frame is off (in frame mode the frame's blob is the background).
 Item {
     id: clip
-    required property var root
+    required property QtObject root
     required property string flag   // the panel's visibility flag on Theme
     required property Item card     // the panel's card, a child of this item
 
-    readonly property var m: root.popout
+    readonly property variant m: root.popout
     readonly property bool active: root[flag] === true
 
     x: m.boxX

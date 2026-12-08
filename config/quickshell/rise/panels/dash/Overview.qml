@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import "../../modules"
@@ -9,8 +11,8 @@ import "Occult.js" as Occult
 //   [ rites · a line from the book ]             [      ]
 Item {
     id: ov
-    required property var dash
-    readonly property var root: dash.root
+    required property QtObject dash
+    readonly property QtObject root: dash.root
     property bool shown: true
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -28,8 +30,8 @@ Item {
     implicitHeight: topH + gap + calH + gap + bottomH
 
     // almanac state, recomputed with the dashboard's clock
-    readonly property var moon: Occult.moon(dash.now)
-    readonly property var hour: Occult.planetaryHour(dash.now,
+    readonly property variant moon: Occult.moon(dash.now)
+    readonly property variant hour: Occult.planetaryHour(dash.now,
         dash.wx ? dash.wx.sunrise : "", dash.wx ? dash.wx.sunset : "")
 
     // ── omen: the weather ──
@@ -231,7 +233,7 @@ Item {
                 ]
                 delegate: Ring {
                     id: res
-                    required property var modelData
+                    required property variant modelData
                     width: Math.min(46, (ov.midH - 32 - 30) / 4); height: width
                     value: modelData.value / 100
                     color: modelData.hot && modelData.value >= 80 ? ov.dash.bloodText : ov.dash.blood
@@ -280,7 +282,7 @@ Item {
                     { icon: "power_settings_new", act: "power" }
                 ]
                 delegate: DButton {
-                    required property var modelData
+                    required property variant modelData
                     dash: ov.dash
                     icon: modelData.icon
                     filled: modelData.act === "power"

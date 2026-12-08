@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Blackletter (Grenze Gotisch, loaded by Theme from assets/fonts).

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Dashboard / settings text. Body text is Alegreya Sans (a humanist sans from

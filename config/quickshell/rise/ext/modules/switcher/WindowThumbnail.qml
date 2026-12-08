@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/modules/switcher/WindowThumbnail.qml), GPL-3.0-or-later.
 import QtQuick
 import QtQuick.Effects
@@ -14,22 +15,24 @@ import qs.ext.components
 Item {
     id: thumbContainer
 
-    property var hWin: null
+    property QtObject hWin: null
     // rise: the switcher and its grid, passed in (they were read off its
     // ids, `root` and `exposeArea`, through the creation context)
-    property var switcher: null
-    property var area: null
+    property WindowSwitcher switcher: null
+    property SwitcherExposeArea area: null
+    property int itemIndex: -1
     // rise: these were read off a `root` this file can't see (upstream bug)
     property bool animateWindows: true
-    property var lastPositions: ({})
-    property var wHandle:null
 
-    property string winKey: ''
+    readonly property QtObject wHandle: hWin ? hWin.wayland : null
+    readonly property string winKey: hWin ? String(hWin.address) : ""
+
+    property real lastX: NaN
+    property real lastY: NaN
 
     property real thumbW: -1
     property real thumbH: -1
 
-    property var clientInfo: {}
     property bool hovered: false
 
     property real targetX: -1000
@@ -68,17 +71,13 @@ Item {
         target: thumbContainer
         property: "rotation"
         duration: 400
-        easing.type: Easing.OutBack // Effetto rimbalzo/inerzia
+        easing.type: Easing.OutBack
         easing.overshoot: 1.2
     }
 
     function updateLastPos() {
-        var lp = thumbContainer.lastPositions || ({})
-        var prev = lp[winKey] || ({})
-        prev.x = x
-        prev.y = y
-        lp[winKey] = prev
-        thumbContainer.lastPositions = lp
+        thumbContainer.lastX = x
+        thumbContainer.lastY = y
     }
 
     onTargetXChanged: {
@@ -88,10 +87,7 @@ Item {
             return
         }
 
-        var lp = thumbContainer.lastPositions || ({})
-        var prev = lp[winKey]
-        var startX = (prev && prev.x !== undefined) ? prev.x : targetX
-
+        const startX = isNaN(thumbContainer.lastX) ? targetX : thumbContainer.lastX
         if (startX === targetX) {
             x = targetX
             updateLastPos()
@@ -111,10 +107,7 @@ Item {
             return
         }
 
-        var lp = thumbContainer.lastPositions || ({})
-        var prev = lp[winKey]
-        var startY = (prev && prev.y !== undefined) ? prev.y : targetY
-
+        const startY = isNaN(thumbContainer.lastY) ? targetY : thumbContainer.lastY
         if (startY === targetY) {
             y = targetY
             updateLastPos()
@@ -147,12 +140,25 @@ Item {
         }
     }
 
+    function isSpecialWorkspace(win) {
+        const ws = win.workspace
+        if (!ws) return false
+        if (ws < 0) return true
+        return String(ws.name || "").startsWith("special")
+    }
+
+    function moveCursorToClient(win) {
+        const ci = win.lastIpcObject
+        if (!ci || !ci.at || !ci.size) return
+        const cx = ci.at[0] + (ci.size[0] / 2)
+        const cy = ci.at[1] + (ci.size[1] / 2)
+        Svc.Hyprland.dispatch("movecursor " + cx + " " + cy)
+    }
+
     function activateWindow() {
         if (!hWin) return
 
-        var targetIsSpecial = (hWin?.workspace ?? 0) < 0 || (hWin?.workspace?.name ?? "").startsWith("special")
-
-        if (thumbContainer.switcher.specialActive && !targetIsSpecial) {
+        if (thumbContainer.switcher.specialActive && !isSpecialWorkspace(hWin)) {
             Svc.Hyprland.dispatch("togglespecialworkspace")
         }
 
@@ -164,10 +170,7 @@ Item {
         Svc.Hyprland.dispatch("focuswindow address:0x" + hWin.address)
         Svc.Hyprland.dispatch("alterzorder top")
         if (thumbContainer.moveCursorToActiveWindow) {
-          var cx = clientInfo.at[0] + (clientInfo.size[0]/2)
-          var cy = clientInfo.at[1] + (clientInfo.size[1]/2)
-        Svc.Hyprland.dispatch("movecursor " + cx + " " + cy)
-
+            moveCursorToClient(hWin)
         }
     }
 
@@ -200,10 +203,10 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
             onEntered: {
-                thumbContainer.area.currentIndex = index
+                thumbContainer.area.currentIndex = thumbContainer.itemIndex
             }
             onClicked: event => {
-                thumbContainer.area.currentIndex = index
+                thumbContainer.area.currentIndex = thumbContainer.itemIndex
 
                 if (event.button === Qt.LeftButton) {
                     thumbContainer.activateWindow()
@@ -213,7 +216,7 @@ Item {
                 }
             }
             onExited: {
-                if (thumbContainer.area.currentIndex === index) {
+                if (thumbContainer.area.currentIndex === thumbContainer.itemIndex) {
                     thumbContainer.area.currentIndex = -1
                 }
             }
@@ -221,7 +224,7 @@ Item {
 
         RectangularShadow {
             anchors.fill: parent
-            radius: Svc.DesktopTheme.rad(16)
+            radius: 16
             blur: 24
             spread: 10
             color: "#55000000"
@@ -231,7 +234,7 @@ Item {
         Loader {
             id: thumbLoader
             anchors.fill: parent
-            active: thumbContainer.switcher.isActive && !!thumbContainer.wHandle
+            active: thumbContainer.switcher && thumbContainer.switcher.isActive && !!thumbContainer.wHandle
             sourceComponent: ScreencopyView {
                 id: thumb
                 anchors.fill: parent
@@ -245,7 +248,7 @@ Item {
                     maskSource: Rectangle {
                         width: thumb.width
                         height: thumb.height
-                        radius: Svc.DesktopTheme.rad(16)
+                        radius: 16
                     }
                 }
 
@@ -261,7 +264,7 @@ Item {
                     border.color: thumbContainer.hovered
                         ? Colors.primary
                         : Qt.rgba(1, 1, 1, 0.12)
-                    radius: Svc.DesktopTheme.rad(16)
+                    radius: 16
                     Behavior on border.width { NumberAnimation { duration: 120 } }
                     Behavior on color        { ColorAnimation  { duration: 150 } }
                     Behavior on border.color { ColorAnimation  { duration: 150 } }
@@ -278,7 +281,7 @@ Item {
             x: (card.width - width) / 2
             y: card.height - height - 10
 
-            radius: Svc.DesktopTheme.rad(13)
+            radius: 13
             color: Qt.rgba(0, 0, 0, thumbContainer.hovered ? 0.72 : 0.55)
             border.width: 1
             border.color: thumbContainer.hovered
@@ -295,7 +298,7 @@ Item {
                 id: titleText
                 anchors.centerIn: parent
                 width: parent.width - 16
-                text: hWin.title
+                text: thumbContainer.hWin ? thumbContainer.hWin.title : ""
                 color: thumbContainer.hovered ? "white" : Qt.rgba(1, 1, 1, 0.75)
                 font.pixelSize: 12
                 font.weight: Font.Medium

@@ -1,13 +1,15 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A one-line input in the Calendar note field's style. Enter emits accepted().
 Rectangle {
     id: field
-    required property var root
+    required property QtObject root
     property alias text: input.text
     property alias input: input
     property string placeholder: ""
-    property var validator: null
+    property variant validator: null
     signal accepted()
     signal escaped()
 

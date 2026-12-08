@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../modules"
 
@@ -5,8 +7,8 @@ import "../../modules"
 // network and memory. The hero cards keep the usage history behind them.
 Item {
     id: pt
-    required property var dash
-    readonly property var root: dash.root
+    required property QtObject dash
+    readonly property QtObject root: dash.root
     property bool shown: true
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -22,7 +24,8 @@ Item {
     Row {
         id: heroRow
         spacing: pt.gap
-        Hero {
+        PerfHeroCard {
+            dash: pt.dash
             width: pt.heroW
             icon: "memory"
             label: "CPU"
@@ -33,7 +36,8 @@ Item {
             history: pt.root.cpuHist
             accent: pt.dash.primary
         }
-        Hero {
+        PerfHeroCard {
+            dash: pt.dash
             visible: pt.root.gpuAvailable
             width: pt.heroW
             icon: "developer_board"
@@ -161,6 +165,7 @@ Item {
                 }
             }
             Column {
+                id: netRates
                 x: 16; width: parent.width - 32
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 12
                 spacing: 4
@@ -170,26 +175,27 @@ Item {
                         { icon: "upload", label: "Upload", rate: pt.dash.txRate, color: pt.dash.secondary }
                     ]
                     delegate: Item {
-                        required property var modelData
-                        width: parent.width; height: 24
+                        id: rateRow
+                        required property variant modelData
+                        width: netRates.width; height: 24
                         IconText {
                             id: rateIcon
                             anchors.verticalCenter: parent.verticalCenter
-                            text: parent.modelData.icon
-                            color: parent.modelData.color
+                            text: rateRow.modelData.icon
+                            color: rateRow.modelData.color
                             font.pointSize: 16
                         }
                         DText {
                             anchors.left: rateIcon.right; anchors.leftMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
-                            text: parent.modelData.label
+                            text: rateRow.modelData.label
                             color: pt.dash.onSurfaceVariant
                         }
                         DText {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            text: pt.dash.rate(parent.modelData.rate)
-                            color: parent.modelData.color
+                            text: pt.dash.rate(rateRow.modelData.rate)
+                            color: rateRow.modelData.color
                             font.pointSize: 13; font.weight: Font.Medium
                         }
                     }
@@ -260,128 +266,5 @@ Item {
         text: (pt.root.kernelRelease ? "linux " + pt.root.kernelRelease : "") + (pt.dash.uptimeS > 0 ? "   ·   up " + pt.dash.uptimeText : "")
         color: pt.dash.outline
         font.pointSize: 10
-    }
-
-    component Hero: Rectangle {
-        id: hero
-        property string icon
-        property string label
-        property string sub
-        property string sub2
-        property real usage: 0        // percent
-        property int temp: -1         // °C, -1 = unknown
-        property var history: []
-        property color accent
-        height: 160
-        radius: 2
-        color: pt.dash.surfaceContainer
-        border.color: pt.dash.outlineVariant; border.width: 1
-        clip: true
-
-        Graph {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            height: parent.height * 0.55
-            values: hero.history
-            lineColor: hero.accent
-            fillAlpha: 0.14
-            lineWidth: 1.5
-            opacity: 0.55
-        }
-
-        Ring {
-            id: heroRing
-            x: 16; y: 16
-            width: 52; height: 52
-            thickness: 4
-            value: hero.usage / 100
-            color: hero.accent
-            trackColor: pt.dash.secondaryContainer
-            IconText {
-                anchors.centerIn: parent
-                text: hero.icon
-                color: hero.accent
-                font.pointSize: 17
-            }
-        }
-        Column {
-            anchors.left: heroRing.right; anchors.leftMargin: 14
-            anchors.right: usageShape.left; anchors.rightMargin: 8
-            anchors.verticalCenter: heroRing.verticalCenter
-            spacing: 2
-            GText {
-                text: hero.label
-                color: hero.accent
-                font.pointSize: 18
-            }
-            DText {
-                width: parent.width
-                text: hero.sub
-                color: pt.dash.onSurfaceVariant
-                font.pointSize: 10
-            }
-            DText {
-                width: parent.width
-                visible: text !== ""
-                text: hero.sub2
-                color: pt.dash.onSurfaceVariant
-                font.pointSize: 10
-            }
-        }
-
-        Column {
-            x: 20
-            anchors.bottom: parent.bottom; anchors.bottomMargin: 20
-            spacing: 6
-            visible: hero.temp >= 0
-            Row {
-                spacing: 4
-                IconText {
-                    text: hero.temp > 90 ? "thermometer_alert" : "thermometer"
-                    color: hero.temp > 90 ? pt.dash.error : hero.accent
-                    fill: 1
-                    font.pointSize: 17
-                }
-                DText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: hero.temp + "°C"
-                    color: pt.dash.onSurface
-                    font.pointSize: 14
-                }
-            }
-            Rectangle {
-                width: 170; height: 8; radius: 4
-                color: pt.dash.secondaryContainer
-                Rectangle {
-                    height: parent.height; radius: 4
-                    width: Math.max(height, parent.width * Math.min(1, hero.temp / 100))
-                    color: hero.accent
-                    Behavior on width { Anim { kind: "size"; ms: 600 } }
-                }
-            }
-        }
-
-        DashShape {
-            id: usageShape
-            anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 12
-            width: 100; height: 100
-            kind: hero.usage >= 80 ? "burst" : hero.usage >= 40 ? "sunny" : "cookie"
-            sides: hero.usage >= 80 ? 0 : hero.usage >= 40 ? 0 : 4
-            color: pt.dash.secondaryContainer
-            DText {
-                anchors.centerIn: parent
-                text: Math.round(hero.usage) + "%"
-                color: hero.accent
-                font.pointSize: 22
-                font.variableAxes: { "wdth": 60 }
-            }
-        }
-        DText {
-            anchors.bottom: usageShape.top; anchors.bottomMargin: 2
-            anchors.horizontalCenter: usageShape.horizontalCenter
-            text: "Usage"
-            color: pt.dash.onSurfaceVariant
-            font.pointSize: 10
-        }
     }
 }

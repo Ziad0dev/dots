@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 
@@ -7,7 +9,7 @@ import "../modules"
 // (Theme: wsLayout*), which applies them in Hyprland.
 ToolPanel {
     id: layPanel
-    flag: "layoutVisible"
+    flag: "layout"
     title: "Layout"
     namespace: "dots-layout"
     cardWidth: 320

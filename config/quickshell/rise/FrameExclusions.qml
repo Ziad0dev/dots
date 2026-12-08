@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -8,8 +10,8 @@ import Quickshell.Wayland
 Scope {
     id: zones
 
-    required property var root
-    required property var screen
+    required property QtObject root
+    required property ShellScreen screen
 
     readonly property bool barOnTop: root.barPosition !== "bottom"
     // the bar strip (35) + 3, as before the frame; auto-hide keeps only the edge

@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 Rectangle {
     id: ring
 
-    required property var theme
+    required property QtObject theme
     property color tint: ring.theme.seal
     property real peak: 1.34
     property int  duration: 520

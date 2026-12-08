@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import "../IconMap.js" as IconMap
@@ -12,7 +14,7 @@ import Quickshell.Io
 // Every toggle runs the same command as its bar widget.
 PanelWindow {
     id: utilPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -32,7 +34,7 @@ PanelWindow {
     property string wifi: "na"
     property string bluetooth: "na"
     property bool nightLight: false
-    property var shots: []
+    property variant shots: []
 
     readonly property string stateScript:
         "w=na; if rfkill list wifi 2>/dev/null | grep -q .; then " +
@@ -84,7 +86,7 @@ PanelWindow {
         }
     }
 
-    readonly property var tiles: [
+    readonly property variant tiles: [
         { id: "wifi", label: "Wi-Fi", glyph: "", shown: wifi !== "na", on: wifi === "1",
           cmd: wifi === "1" ? "rfkill block wifi" : "rfkill unblock wifi" },
         { id: "bt", label: "Bluetooth", glyph: IconMap.icon("bluetooth"), shown: bluetooth !== "na", on: bluetooth === "1",
@@ -108,25 +110,25 @@ PanelWindow {
         { id: "keys", label: "Keybinds", glyph: "keyboard", shown: true, on: false, ext: true,
           cmd: "qs -c rise ipc call keybinds toggle" }
     ]
-    readonly property var shownTiles: tiles.filter(function (t) { return t.shown })
+    readonly property variant shownTiles: tiles.filter(function (t) { return t.shown })
 
     function activate(tile) {
         if (tile.id === "inhibit") { root.idleInhibited = !root.idleInhibited; return }
-        if (tile.id === "rec" || tile.id === "recarea" || tile.ext) root.utilitiesVisible = false   // don't record the panel itself; ext panels take over
+        if (tile.id === "rec" || tile.id === "recarea" || tile.ext) root.closePanel("utilities")   // don't record the panel itself; ext panels take over
         run(tile.cmd)
     }
 
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
     Component.onCompleted: loaded = true
-    property real reveal: loaded && root.utilitiesVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("utilities") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.utilitiesVisible ? "spatial" : "exit" }
+        Anim { kind: root.isPanelOpen("utilities") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
     onVisibleChanged: if (visible) { refresh(); root.refreshRecordingStatus() }
     // a hover-opened panel must not steal the keyboard (games, editors…)
-    WlrLayershell.keyboardFocus: root.utilitiesVisible && !root.utilitiesHoverOpened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.isPanelOpen("utilities") && !root.utilitiesHoverOpened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // hover-opened: close once the pointer has left the card and the frame
     // bands around it (it comes in from the bottom band's corner)
@@ -139,13 +141,13 @@ PanelWindow {
     }
     Timer {
         interval: 350
-        running: root.utilitiesHoverOpened && root.utilitiesVisible && !cardHover.hovered && !stripHover.hovered
-        onTriggered: root.utilitiesVisible = false
+        running: root.utilitiesHoverOpened && root.isPanelOpen("utilities") && !cardHover.hovered && !stripHover.hovered
+        onTriggered: root.closePanel("utilities")
     }
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.utilitiesVisible = false
+        onClicked: root.closePanel("utilities")
     }
 
     FrameCard { root: utilPanel.root; card: card; reveal: utilPanel.reveal; edge: "bottom" }
@@ -164,11 +166,11 @@ PanelWindow {
         // content rises out of the bottom band as the blob grows
         opacity: utilPanel.reveal
         transform: Translate { y: (1 - utilPanel.reveal) * 48 }
-        focus: root.utilitiesVisible
+        focus: root.isPanelOpen("utilities")
 
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
-                root.utilitiesVisible = false
+                root.closePanel("utilities")
                 event.accepted = true
             }
         }
@@ -208,7 +210,7 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.utilitiesVisible = false
+                        onClicked: root.closePanel("utilities")
                     }
                 }
             }
@@ -225,7 +227,7 @@ PanelWindow {
                     model: utilPanel.shownTiles
                     delegate: Rectangle {
                         id: tile
-                        required property var modelData
+                        required property variant modelData
                         width: toggleGrid.tileW
                         height: 58
                         radius: root.tileRadius + 4
@@ -296,7 +298,7 @@ PanelWindow {
                         anchors.margins: -4
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.utilitiesVisible = false; root.ipcOpenPicker("screenshots") }
+                        onClicked: { root.closePanel("utilities"); root.ipcOpenPicker("screenshots") }
                     }
                 }
             }
@@ -308,7 +310,7 @@ PanelWindow {
                 Repeater {
                     model: utilPanel.shots
                     delegate: Rectangle {
-                        required property var modelData
+                        required property variant modelData
                         width: parent.thumbW
                         height: Math.round(width * 9 / 16)
                         radius: root.tileRadius
@@ -331,7 +333,7 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                root.utilitiesVisible = false
+                                root.closePanel("utilities")
                                 Qt.openUrlExternally(root.fileUrl(parent.modelData))
                             }
                         }

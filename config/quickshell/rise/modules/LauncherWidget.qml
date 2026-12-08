@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     property string gid: "G1"
     readonly property bool hasArchAssets: false
 
@@ -42,7 +44,7 @@ Item {
         duration: 2600; loops: Animation.Infinite
         // gate: only animate while hovered or control panel open — otherwise the
         // Canvas repainted 24/7 via onPhaseChanged even when nobody looks
-        running: ma.containsMouse || root.controlVisible
+        running: ma.containsMouse || root.isPanelOpen("control")
     }
 
     // shadow as a SIBLING of the pill (the pill itself clips, for the wave —
@@ -75,7 +77,7 @@ Item {
             anchors.fill: parent
             // only present while active (hovered or control panel open); fully
             // gone when idle. Fades so it appears/disappears smoothly.
-            opacity: (ma.containsMouse || root.controlVisible) ? 0.55 : 0
+            opacity: (ma.containsMouse || root.isPanelOpen("control")) ? 0.55 : 0
             visible: opacity > 0.001
             Behavior on opacity { Anim { kind: "effects"; ms: 220 } }
 
@@ -239,7 +241,7 @@ Item {
         onExited:  { tip.hide() }
         onClicked: {
             tip.hide()
-            root.controlVisible = !root.controlVisible
+            root.togglePanel("control", "")
         }
     }
 }

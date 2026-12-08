@@ -8,7 +8,7 @@
 {
 
   options.dots.repoPath = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.strMatching "/.*";
     default = "/home/${username}/dots";
     description = "Absolute path of the checked-out dots repo on this machine.";
   };

@@ -27,7 +27,7 @@ let
       DOTS_CLOUD_CLIENT_ID_FILE = cfg.clientIdFile;
       DOTS_CLOUD_CLIENT_SECRET_FILE = cfg.clientSecretFile;
     };
-    text = builtins.readFile ../scripts/dots-cloud-backup.sh;
+    text = ''exec ${pkgs.dots-cli}/bin/dots-cli dots-cloud-backup "$@"'';
   };
 in
 {
@@ -63,7 +63,7 @@ in
     };
 
     sources = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (lib.types.strMatching "/.*");
       default = [
         "/mnt/media/music"
         "/mnt/media/playlists"
@@ -78,19 +78,19 @@ in
     };
 
     onCalendar = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "[^[:space:]].*";
       default = "daily";
       description = "systemd timer schedule for dots-cloud-backup.timer.";
     };
 
     clientIdFile = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "/.*";
       default = "/run/secrets/rclone-gdrive-client-id";
       description = "Path to a file containing the Google OAuth client_id (e.g. decrypted by sops-nix).";
     };
 
     clientSecretFile = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "/.*";
       default = "/run/secrets/rclone-gdrive-client-secret";
       description = "Path to a file containing the Google OAuth client_secret (e.g. decrypted by sops-nix).";
     };

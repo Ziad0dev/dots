@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../modules"
 
@@ -5,7 +7,7 @@ import "../../modules"
 // `checked`) is solid blood. Square-cornered, a lozenge-sharp press.
 Rectangle {
     id: b
-    required property var dash
+    required property QtObject dash
     property string icon: ""
     property string label: ""
     property bool filled: false

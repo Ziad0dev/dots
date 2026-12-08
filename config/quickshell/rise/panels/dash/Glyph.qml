@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Astrological / alchemical signs: Libertinus has the planets and the moon,

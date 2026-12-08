@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/services/CavaWidget.qml), GPL-3.0-or-later.
 import Quickshell
 import Quickshell.Io

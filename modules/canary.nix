@@ -35,6 +35,7 @@ let
     text = ''exec ${pkgs.python3}/bin/python3 -I ${../scripts/dots-canary-notify.py} "$@"'';
   };
 
+  hasWebhook = cfg.webhookUrlFile ? file;
   portsCsv = lib.concatMapStringsSep "," toString cfg.lanPorts;
   firstPort = if cfg.lanPorts == [ ] then "" else toString (builtins.head cfg.lanPorts);
   firstFile = if cfg.watchFiles == [ ] then "" else builtins.head cfg.watchFiles;
@@ -98,7 +99,7 @@ in
     };
 
     watchFiles = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (lib.types.strMatching "/.*");
       default = [
         "/home/${username}/.ssh/id_rsa_prod"
         "/home/${username}/.config/dots-canary/aws-prod.env"
@@ -108,9 +109,22 @@ in
     };
 
     webhookUrlFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "/run/secrets/canary-webhook";
+      type = lib.types.attrTag {
+        disabled = lib.mkOption {
+          type = lib.types.submodule { };
+          description = "Disable external webhook push alerts (LAN/loopback-only egress).";
+        };
+        file = lib.mkOption {
+          type = lib.types.strMatching "/.*";
+          description = "Absolute path to a runtime file containing an ntfy or Discord webhook URL.";
+        };
+      };
+      default = {
+        disabled = { };
+      };
+      example = {
+        file = "/run/secrets/canary-webhook";
+      };
       description = "Optional runtime file containing an ntfy or Discord webhook URL for phone push alerts.";
     };
   };
@@ -172,18 +186,18 @@ in
             "AF_INET6"
           ];
           # Without a webhook, block all internet egress (LAN + loopback only).
-          IPAddressDeny = if cfg.webhookUrlFile == null then "any" else "";
+          IPAddressDeny = if hasWebhook then "" else "any";
           IPAddressAllow =
-            if cfg.webhookUrlFile == null then
+            if hasWebhook then
+              [ "any" ]
+            else
               [
                 "localhost"
                 "link-local"
                 "10.0.0.0/8"
                 "172.16.0.0/12"
                 "192.168.0.0/16"
-              ]
-            else
-              [ "any" ];
+              ];
           MemoryDenyWriteExecute = true;
           SystemCallFilter = [
             "@system-service"
@@ -193,8 +207,8 @@ in
           Restart = "on-failure";
           RestartSec = 5;
         }
-        // lib.optionalAttrs (cfg.webhookUrlFile != null) {
-          LoadCredential = "webhook:${cfg.webhookUrlFile}";
+        // lib.optionalAttrs hasWebhook {
+          LoadCredential = "webhook:${cfg.webhookUrlFile.file}";
         };
       startLimitIntervalSec = 120;
       startLimitBurst = 5;

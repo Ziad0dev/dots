@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import "../../modules"
@@ -6,8 +8,8 @@ import "../../modules"
 // and previous · play/pause · next.
 Item {
     id: mc
-    required property var dash
-    readonly property var player: dash.player
+    required property QtObject dash
+    readonly property QtObject player: dash.player
     readonly property bool playing: dash.playing
 
     readonly property real progress: player && player.length > 0 ? Math.min(1, dash.pos / player.length) : 0

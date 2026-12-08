@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Hands a panel card's background to the frame: while registered, FrameBlobs
@@ -5,7 +7,7 @@ import QtQuick
 // itself stays transparent (root.frameCardBg). Non-visual.
 Item {
     id: fc
-    required property var root
+    required property QtObject root
     required property Item card
     property real reveal: 0
     // frame edge it grows out of: "bar" (top or bottom, follows the bar), or

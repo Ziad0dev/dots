@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     property int active: 0
     property real dlBytes: 0

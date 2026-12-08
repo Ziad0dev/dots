@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/modules/switcher/SearchBox.qml), GPL-3.0-or-later.
 import QtQuick
 import qs.ext.services as Services
@@ -10,7 +12,7 @@ Item {
     implicitWidth:  480
     implicitHeight: 44
 
-    property var onTextChanged: null
+    property variant onTextChanged: null
 
     function reset() {
         searchInput.text = ""
@@ -18,7 +20,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Services.DesktopTheme.rad(22)
+        radius: 22
         color: Qt.rgba(
             Qt.color(Colors.surface_container_high).r,
             Qt.color(Colors.surface_container_high).g,

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: storagePanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -25,13 +27,13 @@ PanelWindow {
         return (bytes / 1073741824).toFixed(0) + " GiB"
     }
 
-    property real reveal: root.storageVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("storage") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "storageVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.storageVisible && !root.popout.hoverMode
+        || (root.popout.last === "storage" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("storage") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: storagePanel.root.popout.hoverMode
@@ -44,13 +46,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.storageVisible = false
+        onClicked: root.closePanel("storage")
     }
 
     PopoutClip {
         id: popClip
         root: storagePanel.root
-        flag: "storageVisible"
+        flag: "storage"
         card: card
         Rectangle {
             id: card
@@ -64,11 +66,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: storagePanel.reveal
-            focus: root.storageVisible
+            focus: root.isPanelOpen("storage")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.storageVisible = false;
+                    root.closePanel("storage");
                     event.accepted = true;
                 }
             }
@@ -106,7 +108,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.storageVisible = false
+                            onClicked: root.closePanel("storage")
                         }
                     }
                 }
@@ -149,14 +151,14 @@ PanelWindow {
 
                 Rectangle {
                     width: parent.width; height: 1; color: root.sep
-                    visible: root.storageInventoryAvailable && root.storageDrives.length > 0
+                    visible: root.storageInventoryAvailable && JSON.parse(root.storageDrivesJson || "[]").length > 0
                 }
 
                 Repeater {
-                    model: root.storageInventoryAvailable ? root.storageDrives : []
+                    model: root.storageInventoryAvailable ? JSON.parse(root.storageDrivesJson || "[]") : []
 
                     Column {
-                        required property var modelData
+                        required property variant modelData
                         width: col.width
                         spacing: 3
 
@@ -254,7 +256,7 @@ PanelWindow {
                     Repeater {
                         model: [["WRITE", storagePanel.speedWrite], ["READ", storagePanel.speedRead]]
                         delegate: Rectangle {
-                            required property var modelData
+                            required property variant modelData
                             width: root.evenW((col.width - 2 * 6 - 90) / 2)
                             height: 44
                             radius: root.tileRadius
@@ -297,9 +299,9 @@ PanelWindow {
         }
     }
 
-    property var speedTargets: []
+    property variant speedTargets: []
     property int speedIndex: 0
-    readonly property var speedTarget: speedTargets.length > 0 ? speedTargets[speedIndex % speedTargets.length] : null
+    readonly property variant speedTarget: speedTargets.length > 0 ? speedTargets[speedIndex % speedTargets.length] : null
     property int speedWrite: 0
     property int speedRead: 0
     property string speedPhase: ""

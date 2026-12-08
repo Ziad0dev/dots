@@ -1,7 +1,7 @@
 -- Superwhisper writes its own shortcuts (hold Right Alt to dictate, by
 -- default) and rewrites them when they change in its settings. This config
 -- is read-only, so the home module points it at a state file instead
--- (services.superwhisper.hyprlandBindingsFile, flakes/superwhisper/module.nix).
+-- (services.superwhisper.hyprlandBindingsFile, home/superwhisper.nix).
 -- Its default is used unless SUPERWHISPER_HYPR_BINDINGS says otherwise, and
 -- the variable is exported so the settings window started from the launcher
 -- writes to the same file rather than upstream's ~/.config/hypr/bindings.lua.

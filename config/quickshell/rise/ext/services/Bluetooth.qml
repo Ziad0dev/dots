@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/services/Bluetooth.qml), GPL-3.0-or-later.
 import QtQuick
 import Quickshell
@@ -41,12 +42,12 @@ Singleton {
     // bluetoothd's questions waiting on the user, oldest first: {id, kind,
     // device, …} as scripts/bluetooth_agent.py describes. The panel shows
     // `request`.
-    property var requests: []
-    readonly property var request: requests.length > 0 ? requests[0] : null
+    property variant requests: []
+    readonly property variant request: requests.length > 0 ? requests[0] : null
     // dbusPath -> "pairing" | "connecting" while the agent works on a device
-    property var busy: ({})
+    property variant busy: ({})
     // dbusPath -> {text, until}: why its last pair or connect failed
-    property var errors: ({})
+    property variant errors: ({})
 
     // A new question came in; shell.qml brings up the Bluetooth tab for it.
     signal requestArrived()

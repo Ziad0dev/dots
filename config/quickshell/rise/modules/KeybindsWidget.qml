@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     implicitWidth: 20
     implicitHeight: 28
@@ -11,7 +13,7 @@ Item {
     IconText {
         anchors.centerIn: parent
         text: "\uE312"
-        color: rootMod.root.keybindsVisible ? rootMod.root.seal : rootMod.root.ink
+        color: rootMod.root.isPanelOpen("keybinds") ? rootMod.root.seal : rootMod.root.ink
         font.pixelSize: 14
         Behavior on color { CAnim { ms: 120 } }
     }
@@ -26,7 +28,7 @@ Item {
         onExited:  tip.hide()
         onClicked: {
             tip.hide()
-            rootMod.root.keybindsVisible = !rootMod.root.keybindsVisible
+            rootMod.root.togglePanel("keybinds", "")
         }
     }
 }

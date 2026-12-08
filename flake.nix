@@ -1,17 +1,10 @@
 {
-  description = "dots — NixOS, nix-darwin, and standalone home-manager";
+  description = "dots — NixOS + Hyprland desktop and home-manager (x86_64-linux)";
 
   inputs = {
-
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
     chaotic.inputs.home-manager.follows = "home-manager";
-
     nixpkgs.follows = "chaotic/nixpkgs";
-
-    nix-darwin = {
-      url = "github:nix-darwin/nix-darwin/master";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
 
     helium = {
       url = "github:schembriaiden/helium-browser-nix-flake";
@@ -24,7 +17,7 @@
     };
 
     hyprland.url = "github:hyprwm/Hyprland";
-    # Secure Boot (modules/secureboot.nix); a release tag, as upstream recommends
+
     lanzaboote = {
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -46,38 +39,30 @@
       inputs.home-manager.follows = "home-manager";
     };
 
-    # SOPS support for encrypted host files stored outside this public repo
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # declarative partitioning for installs (lib/disko.nix)
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # opt-in root on tmpfs (modules/impermanence.nix)
     impermanence = {
       url = "github:nix-community/impermanence";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
 
-    # declarative flatpaks (home/flatpak.nix); no inputs of its own
     nix-flatpak.url = "github:gmodena/nix-flatpak";
-
-    vpn-confinement = {
-      url = "github:Maroka-chan/VPN-Confinement";
-    };
+    vpn-confinement.url = "github:Maroka-chan/VPN-Confinement";
 
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # boot console: live tree of systemd jobs (modules/bootvine.nix)
     bootvine = {
       url = "git+https://codeberg.org/wvhulle/bootvine";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -89,7 +74,6 @@
       inputs.nixpkgs-packages.follows = "nixpkgs";
       inputs.nixpkgs-ci.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
-      inputs.nix-darwin.follows = "nix-darwin";
     };
 
     spicetify-nix = {
@@ -115,17 +99,74 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # GUI Nix package browser / software center (keeps its own nixpkgs so its
-    # older GTK4/Rust pins don't break on nixpkgs-unstable bumps)
     nix-software-center.url = "github:snowfallorg/nix-software-center";
 
-    # Superlogical Rex server + CLI (prebuilt binary; Linux desktop GUI not out yet)
     rex = {
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
   };
 
-  outputs = inputs: import ./lib/outputs.nix inputs;
+  outputs =
+    inputs@{ nixpkgs, chaotic, ... }:
+    let
+      inherit (nixpkgs) lib;
+      system = "x86_64-linux";
+      username = "ziad0dev";
+      mk = import ./lib/mk.nix { inherit inputs lib; };
+
+      desktopModules = [
+        inputs.vpn-confinement.nixosModules.default
+        chaotic.nixosModules.nyx-cache
+        chaotic.nixosModules.nyx-overlay
+      ]
+      ++ builtins.filter (lib.hasSuffix ".nix") (lib.filesystem.listFilesRecursive ./modules);
+    in
+    {
+      nixosConfigurations = {
+        vm = mk.nixos {
+          inherit username system;
+          hostname = "vm";
+          profile = "minimal";
+          modules = [ ./hosts/vm ];
+        };
+
+        nixos = mk.nixos {
+          inherit username system;
+          hostname = "nixos";
+          profile = "desktop";
+          modules = [
+            ./hosts/nixos/hardware-configuration.nix
+            ./hosts/nixos/disk.nix
+            ./hosts/nixos/configuration.nix
+          ]
+          ++ desktopModules;
+        };
+      };
+
+      homeConfigurations =
+        lib.mapAttrs
+          (
+            name: profile:
+            mk.home {
+              inherit
+                name
+                username
+                system
+                profile
+                ;
+            }
+          )
+          {
+            "${username}@linux" = "minimal";
+            "${username}@linux-desktop" = "desktop";
+          };
+
+      formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
+
+      checks.${system}.vm = import ./tests/vm.nix {
+        inherit inputs mk username;
+        pkgs = nixpkgs.legacyPackages.${system};
+      };
+    };
 }

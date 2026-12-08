@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import Quickshell
 import "../modules"
 import Quickshell.Services.SystemTray
@@ -6,7 +8,7 @@ import QtQuick
 
 PanelWindow {
     id: trayPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -22,14 +24,14 @@ PanelWindow {
     readonly property int popupW: 328
     readonly property int maxListH: 320
 
-    property real reveal: root.trayVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("tray") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
 
     visible: reveal > 0.001
-        || (root.popout.last === "trayVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.trayVisible && !root.popout.hoverMode
+        || (root.popout.last === "tray" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("tray") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: trayPanel.root.popout.hoverMode
@@ -54,15 +56,15 @@ PanelWindow {
             if (root.trayIsSuppressed(vals[i]) && vals[i].status === Status.NeedsAttention) n++
         return n
     }
-    onHiddenCountChanged: if (root.trayVisible && hiddenCount === 0) root.trayVisible = false
+    onHiddenCountChanged: if (root.isPanelOpen("tray") && hiddenCount === 0) root.closePanel("tray")
 
     // click-outside-to-close: full-overlay dismiss area behind the card
-    MouseArea { anchors.fill: parent; onClicked: root.trayVisible = false }
+    MouseArea { anchors.fill: parent; onClicked: root.closePanel("tray") }
 
     PopoutClip {
         id: popClip
         root: trayPanel.root
-        flag: "trayVisible"
+        flag: "tray"
         card: card
         Rectangle {
             id: card
@@ -76,11 +78,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: trayPanel.reveal
-            focus: root.trayVisible
+            focus: root.isPanelOpen("tray")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.trayVisible = false
+                    root.closePanel("tray")
                     event.accepted = true
                 }
             }
@@ -135,7 +137,7 @@ PanelWindow {
                             anchors.margins: -6
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.trayVisible = false
+                            onClicked: root.closePanel("tray")
                         }
                     }
                 }
@@ -188,7 +190,7 @@ PanelWindow {
 
                                     function activateApp() {
                                         var item = modelData
-                                        root.trayVisible = false
+                                        root.closePanel("tray")
                                         // Release the layer-shell keyboard focus before asking
                                         // the application to surface/focus its primary window.
                                         Qt.callLater(function() {

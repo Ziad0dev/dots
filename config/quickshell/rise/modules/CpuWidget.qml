@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
@@ -5,7 +7,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
     property string gid: "G5"
 
     visible: implicitWidth > 0.5
@@ -15,7 +17,7 @@ Item {
     Behavior on opacity      { Anim { kind: "effects"; ms: 140 } }
 
     readonly property int percent: root.systemCpuPercent
-    readonly property var history: root.systemCpuHistory
+    readonly property variant history: root.systemCpuHistory
     readonly property int maxSamples: 30
     readonly property string tooltipText: percent + "%"
 
@@ -156,7 +158,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "cpuVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "cpu" }
 
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -171,7 +173,7 @@ Item {
                 Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "btop"])
                 return
             }
-            root.popout.click("cpuVisible")
+            root.popout.click("cpu")
         }
     }
 }

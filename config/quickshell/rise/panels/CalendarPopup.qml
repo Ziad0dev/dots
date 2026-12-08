@@ -1,12 +1,15 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
+import "calendar"
 import Quickshell
 import Quickshell.Wayland
 import qs.ext.services as Ext
 
 PanelWindow {
     id: calPopup
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -22,14 +25,14 @@ PanelWindow {
     // ── day notes (ext CalendarNotes, from dhrruvsharma/shell) ──
     // The selected day can be in any month: selOffset is its month's offset.
     property int selOffset: 0
-    Timer { id: noteFocus; interval: 120; onTriggered: noteInput.forceActiveFocus() }
+    Timer { id: noteFocus; interval: 120; onTriggered: notesSection.focusInput() }
     function dayKey(offset, day) {
         const now = new Date()
         return Ext.CalendarNotes.dateKey(new Date(now.getFullYear(), now.getMonth() + offset, day))
     }
     readonly property string selKey: root.selectedDay > 0 ? dayKey(selOffset, root.selectedDay) : ""
-    readonly property var selNotes: {
-        Ext.CalendarNotes.notesByDate
+    readonly property variant selNotes: {
+        void Ext.CalendarNotes.notesByDate
         return selKey ? Ext.CalendarNotes.notesFor(selKey) : []
     }
     readonly property string selLabel: {
@@ -38,25 +41,39 @@ PanelWindow {
         const d = new Date(+p[0], +p[1] - 1, +p[2])
         return d.toLocaleDateString(Qt.locale(), "dddd d MMMM")
     }
+    readonly property variant calendarCells: {
+        void root.calendarTick
+        const now = new Date()
+        const target = new Date(now.getFullYear(), now.getMonth() + root.calendarMonthOffset, 1)
+        const yr = target.getFullYear(), mo = target.getMonth()
+        const lead = (target.getDay() + 6) % 7
+        const daysInMonth = new Date(yr, mo + 1, 0).getDate()
+        const isCurMonth = yr === now.getFullYear() && mo === now.getMonth()
+        const todayDate = now.getDate()
+        const out = []
+        for (let i = 0; i < lead; i++) out.push({ day: 0, today: false })
+        for (let d = 1; d <= daysInMonth; d++) out.push({ day: d, today: isCurMonth && d === todayDate })
+        return out
+    }
     Connections {
         target: calPopup.root
-        function onCalendarVisibleChanged() {
-            if (!calPopup.root.calendarVisible) return
+        function onActivePanelChanged() {
+            if (!calPopup.root.isPanelOpen("calendar")) return
             calPopup.selOffset = 0
-            noteInput.text = ""
+            notesSection.clearInput()
             // the bar popout opens it without picking a day: today
             if (calPopup.root.selectedDay <= 0) calPopup.root.selectedDay = (new Date()).getDate()
             if (!calPopup.root.popout.hoverMode) noteFocus.restart()
         }
     }
 
-    property real reveal: root.calendarVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("calendar") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "calendarVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.calendarVisible && !root.popout.hoverMode
+        || (root.popout.last === "calendar" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("calendar") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: calPopup.root.popout.hoverMode
@@ -69,32 +86,32 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.calendarVisible = false
+        onClicked: calPopup.root.closePanel("calendar")
     }
 
     PopoutClip {
         id: popClip
         root: calPopup.root
-        flag: "calendarVisible"
+        flag: "calendar"
         card: card
         Rectangle {
             id: card
             width: 280
             height: col.implicitHeight + 24
-            radius: reveal > 0.001 ? root.pillRadius : 0
+            radius: calPopup.reveal > 0.001 ? calPopup.root.pillRadius : 0
             color: "transparent"
-            border.color: root.pillBorder
+            border.color: calPopup.root.pillBorder
             border.width: 0
 
             x: popClip.cardX
             y: popClip.cardY
             opacity: calPopup.reveal
-            focus: root.calendarVisible
+            focus: calPopup.root.isPanelOpen("calendar")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.calendarVisible = false;
-                    event.accepted = true;
+                    calPopup.root.closePanel("calendar")
+                    event.accepted = true
                 }
             }
 
@@ -111,33 +128,32 @@ PanelWindow {
                     width: parent.width
                     height: 24
 
-                    // ‹ previous month
                     Rectangle {
                         id: prevBtn
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24; radius: root.tileRadius
+                        width: 24; height: 24; radius: calPopup.root.tileRadius
                         color: "transparent"
                         UiText {
                             anchors.centerIn: parent
-                            text: "‹"   // ‹
-                            color: prevMa.containsMouse ? root.seal : root.sumi
-                            font.family: root.mono; font.pixelSize: 16
+                            text: "‹"
+                            color: prevMa.containsMouse ? calPopup.root.seal : calPopup.root.sumi
+                            font.family: calPopup.root.mono; font.pixelSize: 16
                         }
                         MouseArea {
                             id: prevMa
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.calendarMonthOffset--
+                            onClicked: calPopup.root.calendarMonthOffset--
                         }
                     }
 
                     // month + year — click to jump back to today
                     UiText {
                         anchors.centerIn: parent
-                        text: root.calendarMonthName + "  " + root.calendarYear
-                        color: monthMa.containsMouse && root.calendarMonthOffset !== 0 ? root.seal : root.ink
-                        font.family: root.mono
+                        text: calPopup.root.calendarMonthName + "  " + calPopup.root.calendarYear
+                        color: monthMa.containsMouse && calPopup.root.calendarMonthOffset !== 0 ? calPopup.root.seal : calPopup.root.ink
+                        font.family: calPopup.root.mono
                         font.pixelSize: 12
                         font.letterSpacing: 2
                         font.weight: Font.Medium
@@ -145,51 +161,52 @@ PanelWindow {
                             id: monthMa
                             anchors.fill: parent; anchors.margins: -6
                             hoverEnabled: true
-                            cursorShape: root.calendarMonthOffset !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.calendarMonthOffset = 0
+                            cursorShape: calPopup.root.calendarMonthOffset !== 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: calPopup.root.calendarMonthOffset = 0
                         }
                     }
 
-                    // › next month
                     Rectangle {
                         id: nextBtn
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24; radius: root.tileRadius
+                        width: 24; height: 24; radius: calPopup.root.tileRadius
                         color: "transparent"
                         UiText {
                             anchors.centerIn: parent
-                            text: "›"   // ›
-                            color: nextMa.containsMouse ? root.seal : root.sumi
-                            font.family: root.mono; font.pixelSize: 16
+                            text: "›"
+                            color: nextMa.containsMouse ? calPopup.root.seal : calPopup.root.sumi
+                            font.family: calPopup.root.mono; font.pixelSize: 16
                         }
                         MouseArea {
                             id: nextMa
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.calendarMonthOffset++
+                            onClicked: calPopup.root.calendarMonthOffset++
                         }
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: root.sep }
+                Rectangle { width: parent.width; height: 1; color: calPopup.root.sep }
 
                 // ── weekday headers ──
                 Row {
+                    id: dowRow
                     width: parent.width
                     Repeater {
                         model: ["MO","TU","WE","TH","FR","SA","SU"]
                         delegate: Item {
+                            id: dowItem
                             required property string modelData
                             required property int index
-                            width: parent.width / 7
+                            width: dowRow.width / 7
                             height: 20
                             UiText {
                                 anchors.centerIn: parent
-                                text: modelData
-                                color: index >= 5 ? root.seal : root.inkDeep
-                                opacity: index >= 5 ? 0.85 : 0.7
-                                font.family: root.mono
+                                text: dowItem.modelData
+                                color: dowItem.index >= 5 ? calPopup.root.seal : calPopup.root.inkDeep
+                                opacity: dowItem.index >= 5 ? 0.85 : 0.7
+                                font.family: calPopup.root.mono
                                 font.pixelSize: 10
                                 font.letterSpacing: 2
                             }
@@ -199,191 +216,90 @@ PanelWindow {
 
                 // ── day grid ──
                 Grid {
+                    id: dayGrid
                     columns: 7
                     rowSpacing: 2
                     columnSpacing: 0
                     width: parent.width
                     Repeater {
-                        model: root.calendarCells
+                        model: calPopup.calendarCells
                         delegate: Item {
-                            required property var modelData
+                            id: dayCell
+                            required property variant modelData
                             required property int index
-                            width: parent.width / 7
+                            width: dayGrid.width / 7
                             height: 28
 
                             readonly property int dayOfWeek: index % 7
                             readonly property bool isCurrentMonth: modelData.day !== 0
                             readonly property bool isToday: modelData.today
-                            readonly property bool isSelected: isCurrentMonth && root.selectedDay === modelData.day && root.calendarMonthOffset === calPopup.selOffset
+                            readonly property bool isSelected: isCurrentMonth && calPopup.root.selectedDay === modelData.day && calPopup.root.calendarMonthOffset === calPopup.selOffset
                             readonly property int noteCount: {
-                                Ext.CalendarNotes.notesByDate
-                                return isCurrentMonth ? Ext.CalendarNotes.countFor(calPopup.dayKey(root.calendarMonthOffset, modelData.day)) : 0
+                                void Ext.CalendarNotes.notesByDate
+                                return isCurrentMonth ? Ext.CalendarNotes.countFor(calPopup.dayKey(calPopup.root.calendarMonthOffset, modelData.day)) : 0
                             }
-
                             readonly property color textColor: {
-                                if (isToday) return root.seal.hsvValue < 0.5 ? root.ink : root.paper;
-                                if (!isCurrentMonth) return root.inkDeep;
-                                return dayOfWeek >= 5 ? root.seal : root.ink;
+                                if (isToday) return calPopup.root.seal.hsvValue < 0.5 ? calPopup.root.ink : calPopup.root.paper
+                                if (!isCurrentMonth) return calPopup.root.inkDeep
+                                return dayOfWeek >= 5 ? calPopup.root.seal : calPopup.root.ink
                             }
 
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 24; height: 24; radius: 12
-                                color: root.seal
-                                visible: isToday
+                                color: calPopup.root.seal
+                                visible: dayCell.isToday
                             }
 
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 24; height: 24; radius: 12
-                                border.color: root.seal; border.width: 1
+                                border.color: calPopup.root.seal; border.width: 1
                                 color: "transparent"
-                                visible: isSelected && !isToday
+                                visible: dayCell.isSelected && !dayCell.isToday
                             }
 
                             UiText {
                                 anchors.centerIn: parent
-                                text: modelData.day === 0 ? "" : modelData.day
-                                color: textColor
-                                opacity: isCurrentMonth ? 1.0 : 0.35
-                                font.family: root.mono
+                                text: dayCell.modelData.day === 0 ? "" : String(dayCell.modelData.day)
+                                color: dayCell.textColor
+                                opacity: dayCell.isCurrentMonth ? 1.0 : 0.35
+                                font.family: calPopup.root.mono
                                 font.pixelSize: 12
-                                font.weight: isToday ? Font.Medium : Font.Light
+                                font.weight: dayCell.isToday ? Font.Medium : Font.Light
                             }
 
-                            // a day with notes
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: -1
                                 width: 4; height: 4; radius: 2
-                                color: isToday ? root.ink : root.seal
-                                visible: noteCount > 0
+                                color: dayCell.isToday ? calPopup.root.ink : calPopup.root.seal
+                                visible: dayCell.noteCount > 0
                             }
 
                             MouseArea {
                                 anchors.fill: parent
-                                hoverEnabled: isCurrentMonth
-                                enabled: isCurrentMonth
-                                cursorShape: isCurrentMonth ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                hoverEnabled: dayCell.isCurrentMonth
+                                enabled: dayCell.isCurrentMonth
+                                cursorShape: dayCell.isCurrentMonth ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: {
-                                    calPopup.selOffset = root.calendarMonthOffset
-                                    root.selectedDay = modelData.day
+                                    calPopup.selOffset = calPopup.root.calendarMonthOffset
+                                    calPopup.root.selectedDay = dayCell.modelData.day
                                 }
                             }
                         }
                     }
                 }
 
-                // ── notes for the selected day ──
-                Rectangle { width: parent.width; height: 1; color: root.sep; visible: calPopup.selKey !== "" }
-
-                Item {
+                CalendarNotesSection {
+                    id: notesSection
                     width: parent.width
-                    height: 16
-                    visible: calPopup.selKey !== ""
-                    UiText {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: calPopup.selLabel
-                        color: root.sumiHi
-                        font.family: root.mono
-                        font.pixelSize: 10
-                        font.letterSpacing: 1
-                    }
-                    UiText {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: calPopup.selNotes.length > 0 ? calPopup.selNotes.length + (calPopup.selNotes.length === 1 ? " note" : " notes") : ""
-                        color: root.sumi
-                        font.family: root.mono
-                        font.pixelSize: 10
-                    }
-                }
-
-                Repeater {
-                    model: calPopup.selNotes
-                    delegate: Item {
-                        id: noteRow
-                        required property var modelData
-                        width: col.width
-                        height: Math.max(20, noteText.implicitHeight + 4)
-                        UiText {
-                            id: noteText
-                            anchors { left: parent.left; right: repeatBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                            text: "⸸ " + noteRow.modelData.text
-                            color: root.ink
-                            font.family: root.mono
-                            font.pixelSize: 11
-                            wrapMode: Text.Wrap
-                        }
-                        UiText {
-                            id: repeatBtn
-                            anchors { right: delBtn.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                            text: "↻"
-                            color: noteRow.modelData.repeat === "yearly" ? root.seal : repMa.containsMouse ? root.ink : root.sumi
-                            font.pixelSize: 12
-                            MouseArea {
-                                id: repMa
-                                anchors.fill: parent; anchors.margins: -4
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Ext.CalendarNotes.toggleRepeat(noteRow.modelData.id)
-                            }
-                        }
-                        UiText {
-                            id: delBtn
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            text: "✕"
-                            color: delMa.containsMouse ? root.seal : root.sumi
-                            font.pixelSize: 10
-                            MouseArea {
-                                id: delMa
-                                anchors.fill: parent; anchors.margins: -4
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: Ext.CalendarNotes.remove(noteRow.modelData.id)
-                            }
-                        }
-                    }
-                }
-
-                // add a note (Enter; Shift+Enter: every year on this day)
-                Rectangle {
-                    width: parent.width
-                    height: 26
-                    radius: root.tileRadius
-                    visible: calPopup.selKey !== "" && !root.popout.hoverMode
-                    color: root.fillIdle
-                    border.width: 1
-                    border.color: noteInput.activeFocus ? root.seal : root.sep
-                    TextInput {
-                        id: noteInput
-                        anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: root.ink
-                        font.family: root.mono
-                        font.pixelSize: 11
-                        selectByMouse: true
-                        selectionColor: root.seal
-                        clip: true
-                        Keys.onReturnPressed: function (e) {
-                            Ext.CalendarNotes.add(calPopup.selKey, text, (e.modifiers & Qt.ShiftModifier) !== 0)
-                            text = ""
-                        }
-                        Keys.onEnterPressed: function (e) {
-                            Ext.CalendarNotes.add(calPopup.selKey, text, (e.modifiers & Qt.ShiftModifier) !== 0)
-                            text = ""
-                        }
-                        Keys.onEscapePressed: root.calendarVisible = false
-                        UiText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: noteInput.text === ""
-                            text: "add a note · ⇧⏎ yearly"
-                            color: root.sumi
-                            font: noteInput.font
-                        }
-                    }
+                    root: calPopup.root
+                    selKey: calPopup.selKey
+                    selLabel: calPopup.selLabel
+                    selNotes: calPopup.selNotes
+                    onCloseRequested: calPopup.root.closePanel("calendar")
                 }
             }
         }

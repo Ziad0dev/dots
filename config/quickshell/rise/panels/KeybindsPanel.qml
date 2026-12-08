@@ -1,230 +1,267 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import "../modules"
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
+import ".."
+import "../modules"
+import "dash"
+import "keybinds"
 
 PanelWindow {
-    id: kbPanel
-    required property var root
+    id: panel
+    required property Theme root
+    property bool open: false
+
+    property string activeCategory: "all"
+    property string query: ""
+    property string bindsJson: "{}"
+    property int totalCount: 0
 
     screen: root.activePopupScreen
-
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "dots-keybinds"
+    WlrLayershell.keyboardFocus: panel.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    readonly property int barBottom: 35
-    readonly property int gap: 8
+    M3Palette { id: m3; root: panel.root }
 
-    readonly property var groups: [
-        {
-            title: "Apps & launcher",
-            binds: [
-                ["SUPER + Return", "Terminal"],
-                ["SUPER + D", "App launcher"],
-                ["SUPER + E", "Wallpaper picker"],
-            ]
-        },
-        {
-            title: "Windows",
-            binds: [
-                ["SUPER + H/J/K/L", "Focus window"],
-                ["SUPER + SHIFT + H/J/K/L", "Move window"],
-                ["SUPER + F", "Fullscreen"],
-                ["SUPER + SHIFT + Space", "Toggle floating"],
-                ["SUPER + Space", "Focus last window"],
-                ["SUPER + SHIFT + Q", "Close window"],
-                ["SUPER + R", "Resize mode"],
-            ]
-        },
-        {
-            title: "Workspaces",
-            binds: [
-                ["SUPER + 0-9", "Switch workspace"],
-                ["SUPER + SHIFT + 0-9", "Move window to workspace"],
-                ["SUPER + Tab", "Next workspace"],
-                ["SUPER + SHIFT + Tab", "Previous workspace"],
-                ["SUPER + Minus", "Toggle special workspace"],
-                ["SUPER + SHIFT + Minus", "Move window to special"],
-            ]
-        },
-        {
-            title: "Theming",
-            binds: [
-                ["SUPER + CTRL + SHIFT + Space", "Theme picker"],
-                ["SUPER + SHIFT + T", "Next theme"],
-                ["SUPER + CTRL + E", "Next wallpaper"],
-            ]
-        },
-        {
-            title: "Screenshots & recording",
-            binds: [
-                ["Print", "Screenshot region (edit)"],
-                ["SUPER + Print", "Screenshot full (copy)"],
-                ["SUPER + SHIFT + R", "Save replay buffer"],
-                ["SUPER + ALT + R", "Toggle replay buffer"],
-            ]
-        },
-        {
-            title: "System",
-            binds: [
-                ["SUPER + Escape", "Lock screen"],
-                ["SUPER + CTRL + L", "Lock screen"],
-                ["SUPER + CTRL + R", "Reload Hyprland"],
-                ["SUPER + SHIFT + E", "Exit Hyprland"],
-            ]
-        },
-    ]
+    ListModel { id: catModel }
+    ListModel { id: filteredModel }
 
-    property real reveal: root.keybindsVisible ? 1 : 0
+    function parsePayload(raw) {
+        try {
+            var data = JSON.parse(raw)
+            return data && Array.isArray(data.binds) ? data.binds : []
+        } catch (e) {
+            return []
+        }
+    }
+
+    function catLabel(cat) {
+        if (cat === "all") return "All"
+        return cat.charAt(0).toUpperCase() + cat.slice(1)
+    }
+
+    function rebuildCategories(binds) {
+        catModel.clear()
+        catModel.append({ catId: "all", label: "All" })
+        var seen = ({})
+        for (var i = 0; i < binds.length; i++) {
+            var c = String(binds[i].category ? binds[i].category : "other")
+            if (seen[c]) continue
+            seen[c] = true
+            catModel.append({ catId: c, label: catLabel(c) })
+        }
+    }
+
+    function matchesBind(item, cat, needle) {
+        var c = String(item.category ? item.category : "other")
+        if (cat !== "all" && c !== cat) return false
+        if (needle === "") return true
+        var hay = (String(item.keys) + " " + String(item.title) + " " + c).toLowerCase()
+        return hay.indexOf(needle) >= 0
+    }
+
+    function appendBindRow(item) {
+        filteredModel.append({
+            keys: String(item.keys ? item.keys : ""),
+            title: String(item.title ? item.title : ""),
+            category: String(item.category ? item.category : "other"),
+            glyph: String(item.glyph ? item.glyph : ""),
+            submap: String(item.submap ? item.submap : "")
+        })
+    }
+
+    function rebuildFiltered() {
+        filteredModel.clear()
+        var binds = parsePayload(panel.bindsJson)
+        panel.totalCount = binds.length
+        var needle = panel.query.trim().toLowerCase()
+        for (var i = 0; i < binds.length; i++) {
+            if (matchesBind(binds[i], panel.activeCategory, needle)) {
+                appendBindRow(binds[i])
+            }
+        }
+    }
+
+    function loadBinds() {
+        bindsProc.running = false
+        bindsProc.running = true
+    }
+
+    function closePanel() {
+        if (!panel.open) return
+        panel.open = false
+        panel.root.closePanel("keybinds")
+        panel.closed()
+    }
+
+    onOpenChanged: {
+        if (open) {
+            searchField.input.forceActiveFocus()
+            if (panel.totalCount === 0) loadBinds()
+        }
+    }
+
+    Process {
+        id: bindsProc
+        stdinEnabled: false
+        command: ["python3", "-I", Quickshell.shellDir + "/ext/scripts/keybinds.py", "list"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                panel.bindsJson = this.text
+                var binds = panel.parsePayload(this.text)
+                panel.rebuildCategories(binds)
+                panel.rebuildFiltered()
+            }
+        }
+    }
+
+    property real reveal: open ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.keybindsVisible ? "spatial" : "exit" }
+        Anim { kind: panel.open ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
-    WlrLayershell.keyboardFocus: root.keybindsVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    MouseArea { anchors.fill: parent; onClicked: root.keybindsVisible = false }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: panel.closePanel()
+    }
 
-    FrameCard { root: kbPanel.root; card: card; reveal: kbPanel.reveal }
+    FrameCard { root: panel.root; card: card; reveal: panel.reveal; edge: "bar" }
+
     Rectangle {
         id: card
-        width: 360
-        height: Math.min(col.implicitHeight + 24, parent.height - kbPanel.barBottom - kbPanel.gap * 2)
-        radius: root.pillRadius
-        color: root.frameCardBg
-        border.color: root.pillBorder
-        border.width: root.frameCardBorderW
-
-        x: Math.round(Math.max(6, Math.min(root.quickActionsBarX - width / 2, parent.width - width - 6)))
-        y: root.barPosition === "bottom"
-            ? (parent.height - kbPanel.barBottom - kbPanel.gap - height)
-            : (kbPanel.barBottom + kbPanel.gap)
-        opacity: kbPanel.reveal
-        transformOrigin: root.barPosition === "bottom" ? Item.Bottom : Item.Top
-        scale: root.motionHover ? (0.92 + 0.08 * kbPanel.reveal) : 1
-        focus: root.keybindsVisible
+        width: Math.min(820, parent.width - 48)
+        height: Math.min(600, parent.height - 110)
+        x: Math.round((parent.width - width) / 2)
+        y: panel.root.barPosition === "bottom" ? parent.height - height - 35 : 35
+        radius: panel.reveal > 0.001 ? panel.root.panelRadius : 0
+        color: m3.sheet
+        border.color: panel.root.pillBorder
+        border.width: panel.root.frameCardBorderW
         clip: true
+        opacity: panel.reveal
+        transform: Translate { y: (panel.root.barPosition === "bottom" ? 1 : -1) * (1 - panel.reveal) * 28 }
+        focus: panel.open
 
-        Keys.onPressed: function(event) {
-            if (event.key === Qt.Key_Escape) { root.keybindsVisible = false; event.accepted = true }
+        PillShadow { theme: panel.root; visible: panel.root.styleShadow && !panel.root.frameOn }
+
+        Keys.onPressed: function(ev) {
+            if (ev.key === Qt.Key_Escape) {
+                panel.closePanel()
+                ev.accepted = true
+            }
         }
 
         MouseArea { anchors.fill: parent; onClicked: {} }
 
-        Flickable {
-            id: scroller
+        Column {
             anchors.fill: parent
-            anchors.margins: 12
-            contentWidth: width
-            contentHeight: col.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
+            anchors.margins: 16
+            spacing: 10
 
-            Column {
-                id: col
-                width: scroller.width
-                spacing: 10
+            Item {
+                id: headerBar
+                width: parent.width
+                height: 36
 
-                Item {
-                    width: parent.width
-                    height: 24
-                    UiText {
-                        anchors.left: parent.left
+                Row {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 10
+
+                    DText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "KEYBINDS"
-                        color: root.ink
-                        font.family: root.mono
-                        font.pixelSize: 13
-                        font.letterSpacing: 2
+                        text: "Keybinds"
+                        color: m3.onSurface
+                        font.pointSize: 20
                         font.weight: Font.Medium
                     }
-                    // the keybinds editor (ext KeybindsPanel, SUPER+/)
                     UiText {
-                        anchors.right: kbClose.left
-                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "edit"
-                        color: editMa.containsMouse ? root.seal : root.sumi
-                        font.family: root.mono
+                        text: filteredModel.count + " / " + panel.totalCount
+                        color: m3.onSurfaceVariant
+                        font.family: panel.root.mono
                         font.pixelSize: 11
-                        font.letterSpacing: 1
-                        Behavior on color { CAnim { ms: 120 } }
-                        MouseArea {
-                            id: editMa
-                            anchors.fill: parent
-                            anchors.margins: -4
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.keybindsVisible = false
-                                Quickshell.execDetached(["qs", "-c", "rise", "ipc", "call", "keybinds", "open"])
-                            }
-                        }
-                    }
-                    UiText {
-                        id: kbClose
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "✕"
-                        color: closeMa.containsMouse ? root.seal : root.sumi
-                        font.pixelSize: 12
-                        Behavior on color { CAnim { ms: 120 } }
-                        MouseArea {
-                            id: closeMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.keybindsVisible = false
-                        }
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: root.sep }
+                Row {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+
+                    DButton {
+                        dash: m3
+                        height: 32
+                        icon: "refresh"
+                        onClicked: panel.loadBinds()
+                    }
+                    DButton {
+                        dash: m3
+                        height: 32
+                        icon: "close"
+                        onClicked: panel.closePanel()
+                    }
+                }
+            }
+
+            ToolField {
+                id: searchField
+                width: parent.width
+                height: 34
+                root: panel.root
+                placeholder: "Search shortcuts or actions…"
+                onTextChanged: {
+                    panel.query = text
+                    panel.rebuildFiltered()
+                }
+                onEscaped: panel.closePanel()
+            }
+
+            Flow {
+                id: catFlow
+                width: parent.width
+                spacing: 6
 
                 Repeater {
-                    model: kbPanel.groups
-                    delegate: Column {
-                        id: groupCol
-                        required property var modelData
-                        width: col.width
-                        spacing: 4
-
-                        UiText {
-                            text: groupCol.modelData.title
-                            color: root.sumiHi
-                            font.family: root.mono
-                            font.pixelSize: 10
-                            font.letterSpacing: 1
-                        }
-
-                        Repeater {
-                            model: groupCol.modelData.binds
-                            delegate: Row {
-                                id: bindRow
-                                required property var modelData
-                                width: groupCol.width
-                                height: 20
-                                UiText {
-                                    text: bindRow.modelData[0]
-                                    color: root.seal
-                                    font.family: root.mono
-                                    font.pixelSize: 11
-                                    width: bindRow.width * 0.52
-                                    elide: Text.ElideRight
-                                }
-                                UiText {
-                                    text: bindRow.modelData[1]
-                                    color: root.ink
-                                    font.family: root.mono
-                                    font.pixelSize: 11
-                                    width: bindRow.width * 0.48
-                                    elide: Text.ElideRight
-                                }
-                            }
+                    model: catModel
+                    delegate: DButton {
+                        id: chip
+                        required property string catId
+                        required property string label
+                        dash: m3
+                        height: 30
+                        label: chip.label
+                        checked: panel.activeCategory === chip.catId
+                        onClicked: {
+                            panel.activeCategory = chip.catId
+                            panel.rebuildFiltered()
                         }
                     }
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: m3.outlineVariant }
+
+            ListView {
+                id: bindList
+                width: parent.width
+                height: Math.max(0, parent.height - headerBar.height - searchField.height - catFlow.height - 42)
+                model: filteredModel
+                clip: true
+                spacing: 4
+                boundsBehavior: Flickable.StopAtBounds
+
+                delegate: BindRow {
+                    width: bindList.width
+                    root: panel.root
+                    m3: m3
                 }
             }
         }

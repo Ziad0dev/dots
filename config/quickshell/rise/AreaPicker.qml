@@ -16,7 +16,7 @@ import "modules"
 // Rise isn't running.
 Scope {
     id: picker
-    required property var root
+    required property QtObject root
 
     property bool open: false
     property bool busy: false        // saving: one shot per opening
@@ -56,7 +56,7 @@ Scope {
 
                 // the windows on this screen's workspace, topmost kinds first
                 // (pinned, fullscreen, floating): the first under the pointer wins
-                readonly property var clients: {
+                readonly property variant clients: {
                     const mon = Hyprland.monitorFor(win.modelData)
                     const ws = mon ? mon.activeWorkspace : null
                     const list = ws && ws.toplevels ? ws.toplevels.values.slice() : []

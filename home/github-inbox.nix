@@ -11,7 +11,7 @@ let
     name = "dots-github-inbox";
     text = ''
       # stderr (gh/API errors) goes to journalctl --user -u dots-github-inbox
-      ${pkgs.bash}/bin/bash ${lib.escapeShellArg script} >/dev/null || true
+      ${pkgs.dots-cli}/bin/dots-cli github-inbox >/dev/null || true
     '';
   };
 in

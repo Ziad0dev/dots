@@ -1,112 +1,122 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
-import Quickshell.Services.UPower
-import Quickshell.Services.Mpris
-import "modules"
-import "Palette.js" as Palette
 
-// Part of Theme (see Theme.qml): GitHub inbox: shared parse of scripts/github-inbox for pill + panel.
-// Same object as `theme` — split into an inheritance chain only for size;
-// every property/function here is still read as theme.<name>.
+// Part of Theme: GitHub inbox (shared parse of scripts/github-inbox for pill + panel).
 ThemeBarTools {
     id: theme
 
-    // ── GitHub inbox ──
-    // One shared parse of the script's JSON, read by the bar pill and the panel
-    // so the two views can never drift apart (same contract as the ai* block).
-    // Resolved from this file's own location, so the repo works from any checkout
-    // path (dots.repoPath) rather than a hardcoded ~/dots.
     readonly property string ghScriptPath:
         Qt.resolvedUrl("scripts/github-inbox").toString().replace(/^file:\/\//, "")
     readonly property string ghCachePath: Quickshell.env("HOME") + "/.cache/dots-github-inbox.json"
     readonly property string ghSeenPath: Quickshell.env("HOME") + "/.cache/quickshell_github_seen"
 
-    property var    ghFeed: ({})
-    property var    ghSeen: ({})
+    property string ghFeedJson: "{}"
+    property string ghSeenJson: "{}"
     property double ghFetchedMs: 0
 
-    readonly property string ghUser: String(ghFeed.user || "")
-    readonly property string ghError: String(ghFeed.error || "")
-    readonly property var ghPrs: ghFeed.prs || []
-    readonly property var ghReviews: ghFeed.reviews || []
-    readonly property var ghIssues: ghFeed.issues || []
-    readonly property var ghMentions: ghFeed.mentions || []
-    readonly property var ghNotifications: ghFeed.notifications || []
-    readonly property var ghClosed: ghFeed.closed || []
-    readonly property int ghWorkCount: ghPrs.length + ghReviews.length + ghIssues.length
-    readonly property int ghNotifCount: ghNotifications.length
+    readonly property QtObject _ghData: QtObject {
+        readonly property string user: {
+            try { return String(JSON.parse(theme.ghFeedJson).user || "") } catch (e) { return "" }
+        }
+        readonly property string error: {
+            try { return String(JSON.parse(theme.ghFeedJson).error || "") } catch (e) { return "" }
+        }
+    }
+
+    function _ghObj(raw: string): var {
+        try {
+            const p = JSON.parse(raw)
+            return p && typeof p === "object" ? p : {}
+        } catch (e) { return {} }
+    }
+
+    function _ghList(key: string): var {
+        const arr = _ghObj(ghFeedJson)[key]
+        return Array.isArray(arr) ? arr : []
+    }
+
+    readonly property string ghUser: _ghData.user
+    readonly property string ghError: _ghData.error
+    readonly property list<QtObject> _unusedGh: []
+    function ghPrsList(): var { return _ghList("prs") }
+    function ghReviewsList(): var { return _ghList("reviews") }
+    function ghIssuesList(): var { return _ghList("issues") }
+    function ghMentionsList(): var { return _ghList("mentions") }
+    function ghNotificationsList(): var { return _ghList("notifications") }
+    function ghClosedList(): var { return _ghList("closed") }
+
+    readonly property int ghWorkCount: ghPrsList().length + ghReviewsList().length + ghIssuesList().length
+    readonly property int ghNotifCount: ghNotificationsList().length
     readonly property int ghUnreadMentions: {
-        var n = 0
-        for (var i = 0; i < ghMentions.length; i++) if (ghMentionUnread(ghMentions[i])) n++
+        const list = ghMentionsList()
+        let n = 0
+        for (let i = 0; i < list.length; i++) if (ghMentionUnread(list[i])) n++
         return n
     }
 
-    // GitHub has no per-mention read state, so it lives here: url -> updatedAt at
-    // the moment it was opened. New activity on the thread re-dots it.
-    function ghMentionUnread(m) {
+    function ghMentionUnread(m: var): bool {
         if (!m || m.notifUnread !== true) return false
-        var seenAt = ghSeen[String(m.url || "")]
+        const seen = _ghObj(ghSeenJson)
+        const seenAt = seen[String(m.url || "")]
         return !seenAt || String(m.updatedAt || "") > String(seenAt)
     }
 
-    function ghMarkSeen(item) {
+    function ghMarkSeen(item: var): void {
         if (!item) return
-        var next = {}
-        for (var i = 0; i < ghMentions.length; i++) {
-            var url = String(ghMentions[i].url || "")
-            if (ghSeen[url]) next[url] = ghSeen[url]
+        const seen = _ghObj(ghSeenJson)
+        const mentions = ghMentionsList()
+        const next = {}
+        for (let i = 0; i < mentions.length; i++) {
+            const url = String(mentions[i].url || "")
+            if (seen[url]) next[url] = seen[url]
         }
         next[String(item.url || "")] = String(item.updatedAt || "")
-        ghSeen = next
+        ghSeenJson = JSON.stringify(next)
         ghSeenSaveProc.command = ["bash", "-c",
             "p=$1; d=$(dirname \"$p\"); mkdir -p \"$d\"; tmp=$(mktemp \"$d/.gh-seen.XXXXXX\") || exit 1; printf '%s' \"$2\" > \"$tmp\" && mv -f \"$tmp\" \"$p\" || { rm -f \"$tmp\"; exit 1; }",
-            "_", ghSeenPath, JSON.stringify(next)]
+            "_", ghSeenPath, ghSeenJson]
         ghSeenSaveProc.running = false
         ghSeenSaveProc.running = true
-        ghMarkThreadRead(item.threadId)
+        ghMarkThreadRead(String(item.threadId || ""))
     }
 
-    function ghMarkThreadRead(threadId) {
+    function ghMarkThreadRead(threadId: string): void {
         if (!threadId) return
-        Quickshell.execDetached([ghScriptPath, "--mark-read", String(threadId)])
+        Quickshell.execDetached([ghScriptPath, "--mark-read", threadId])
     }
 
-    // Drop the row now and mark the thread read in the background — waiting for
-    // the next refresh would leave a read notification sitting in the panel.
-    function ghDismissNotification(item) {
+    function ghDismissNotification(item: var): void {
         if (!item) return
-        var remaining = []
-        for (var i = 0; i < ghNotifications.length; i++)
-            if (ghNotifications[i] !== item) remaining.push(ghNotifications[i])
-        var next = {}
-        for (var k in ghFeed) next[k] = ghFeed[k]
-        next.notifications = remaining
-        ghFeed = next
-        ghMarkThreadRead(item.threadId)
+        const feed = _ghObj(ghFeedJson)
+        const list = Array.isArray(feed.notifications) ? feed.notifications : []
+        const remaining = []
+        for (let i = 0; i < list.length; i++)
+            if (list[i].url !== item.url || list[i].threadId !== item.threadId) remaining.push(list[i])
+        feed.notifications = remaining
+        ghFeedJson = JSON.stringify(feed)
+        ghMarkThreadRead(String(item.threadId || ""))
     }
 
-    // Rows are click-to-open and the script already drops anything that is not
-    // github.com; re-check here so a stale cache cannot outlive that filter.
-    function ghOpen(item) {
-        var url = String((item && item.url) || "")
+    function ghOpen(item: var): void {
+        const url = String((item && item.url) || "")
         if (url.indexOf("https://github.com/") !== 0) return
         Quickshell.execDetached(["systemd-run", "--user", "--scope", "--quiet", "--collect",
                                  "--", "xdg-open", url])
-        githubVisible = false
+        closePanel("github")
     }
 
-    function ghFetchedAgo() {
+    function ghFetchedAgo(): string {
         if (ghFetchedMs <= 0) return ""
-        var s = Math.max(0, Math.round((Date.now() - ghFetchedMs) / 1000))
+        const s = Math.max(0, Math.round((Date.now() - ghFetchedMs) / 1000))
         if (s < 90) return s + "s ago"
-        var m = Math.round(s / 60)
-        if (m < 90) return m + "m ago"
-        return Math.round(m / 60) + "h ago"
+        const m = Math.round(s / 60)
+        return m < 90 ? m + "m ago" : Math.round(m / 60) + "h ago"
     }
 
-    function refreshGithub(force) {
+    function refreshGithub(force: bool): void {
         if (force === true) ghFetchProc.command = ["bash", "-c",
             "rm -f \"$1\"; exec \"$2\"", "_", ghCachePath, ghScriptPath]
         else ghFetchProc.command = [ghScriptPath]
@@ -114,23 +124,24 @@ ThemeBarTools {
         ghFetchProc.running = true
     }
 
-    Process { id: ghMarkProc }
-    Process { id: ghSeenSaveProc }
+    Process { id: ghMarkProc; stdinEnabled: false }
+    Process { id: ghSeenSaveProc; stdinEnabled: false }
 
     Process {
         id: ghFetchProc
+        stdinEnabled: false
         stdout: StdioCollector {
             onStreamFinished: {
-                var t = String(this.text || "").trim()
+                const t = String(this.text || "").trim()
                 if (!t) return
                 try {
-                    var parsed = JSON.parse(t)
+                    const parsed = JSON.parse(t)
                     if (parsed && typeof parsed === "object") {
-                        theme.ghFeed = parsed
+                        theme.ghFeedJson = JSON.stringify(parsed)
                         theme.ghFetchedMs = Date.now()
                     }
                 } catch (e) {
-                    theme.ghFeed = { error: "unreadable response from github-inbox" }
+                    theme.ghFeedJson = JSON.stringify({ error: "unreadable response from github-inbox" })
                 }
             }
         }
@@ -138,26 +149,26 @@ ThemeBarTools {
 
     Process {
         id: ghSeenLoadProc
+        stdinEnabled: false
         command: ["cat", theme.ghSeenPath]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                var t = String(this.text || "").trim()
+                const t = String(this.text || "").trim()
                 if (!t) return
                 try {
-                    var parsed = JSON.parse(t)
-                    if (parsed && typeof parsed === "object") theme.ghSeen = parsed
-                } catch (e) { }
+                    const parsed = JSON.parse(t)
+                    if (parsed && typeof parsed === "object") theme.ghSeenJson = JSON.stringify(parsed)
+                } catch (e) {}
             }
         }
     }
 
     Timer {
-        // 5min normally; 60s while the panel is open. The script keeps its own
-        // 60s disk cache, so extra ticks collapse instead of hitting the API.
-        interval: theme.githubVisible ? 60000 : 300000
-        running: theme.modGithub || theme.githubVisible
-        repeat: true; triggeredOnStart: true
-        onTriggered: theme.refreshGithub()
+        interval: theme.isPanelOpen("github") ? 60000 : 300000
+        running: theme.modGithub || theme.isPanelOpen("github")
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: theme.refreshGithub(false)
     }
 }

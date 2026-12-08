@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/services/Cava.qml), GPL-3.0-or-later.
 import QtQuick
 import Quickshell
@@ -8,11 +10,11 @@ Singleton {
     id: root
 
     property bool running: false
-    property var values: []
+    property variant values: []
     property int barsCount: 32
-    property var _parseBuffer: new Array(barsCount)
+    property variant _parseBuffer: new Array(barsCount)
     property bool _silent: false
-    property var config: ({
+    property variant config: ({
         "general": {
             "bars": barsCount,
             "framerate": 20,

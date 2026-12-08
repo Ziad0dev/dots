@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
-    property var screen: null
+    required property QtObject root
+    property ShellScreen screen: null
 
     implicitWidth: 22
     implicitHeight: 28
@@ -14,7 +16,7 @@ Item {
         text: "palette"
         font.pixelSize: 14
         font.weight: Font.Normal
-        color: root.imagePickerVisible
+        color: root.isPanelOpen("wallpaperPicker")
             ? root.seal
             : Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.65)
         Behavior on color { CAnim { ms: 150 } }
@@ -34,9 +36,10 @@ Item {
         onExited:  tip.hide()
         onClicked: function(mouse) {
             tip.hide()
-            rootMod.root.toggleImagePicker(
-                mouse.button === Qt.RightButton ? "wallpaper" : "theme",
-                rootMod.screen)
+            rootMod.root.activatePopupScreen(rootMod.screen)
+            rootMod.root.togglePanel(
+                "wallpaperPicker",
+                mouse.button === Qt.RightButton ? "wallpaper" : "theme")
         }
     }
 }

@@ -1,0 +1,51 @@
+[project]
+name = "dots"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+  "F",       # pyflakes
+  "E9",      # syntax / runtime errors
+  "B",       # flake8-bugbear
+  "C90",     # mccabe cyclomatic complexity
+  "PLR0911", # max return statements
+  "PLR0912", # max branches
+  "PLR0913", # max arguments
+  "PLR0915", # max statements
+  "ANN",     # strict type annotations (incl. ANN401 banning Any)
+  "UP",      # pyupgrade modern typing
+  "SIM",     # simplify conditionals
+  "PIE",     # misc lints
+  "RET",     # explicit consistent returns
+  "RUF",     # ruff-specific correctness rules
+  "BLE",     # ban blind except Exception
+  "PGH",     # ban blanket type: ignore / noqa
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 6
+
+[tool.ruff.lint.pylint]
+max-branches = 6
+max-returns = 4
+max-args = 5
+max-statements = 35
+max-nested-blocks = 3
+max-bool-expr = 4
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = "error"
+reportMissingImports = "none"
+reportMissingModuleSource = "none"
+exclude = [
+  "**/__pycache__",
+  "result*",
+  ".direnv",
+]

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
@@ -28,7 +30,7 @@ QtObject {
         return hasMeta || p.playbackState === MprisPlaybackState.Playing
     }
 
-    readonly property var player: {
+    readonly property QtObject player: {
         var vals = Mpris.players.values
         var paused = null
         for (var i = 0; i < vals.length; i++) {

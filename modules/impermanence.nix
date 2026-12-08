@@ -18,13 +18,13 @@ in
     enable = lib.mkEnableOption "root on tmpfs, with declared state kept in /persist";
 
     directories = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (lib.types.strMatching "/.*");
       default = [ ];
       description = "Extra directories to keep across boots.";
     };
 
     files = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (lib.types.strMatching "/.*");
       default = [ ];
       description = "Extra files to keep across boots.";
     };

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -8,7 +10,7 @@ import Quickshell.Wayland
 // renders the same parsed cache the bar pill reads.
 PanelWindow {
     id: aiPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -24,13 +26,13 @@ PanelWindow {
     // usage data: read straight from root.aiCl* (parsed once in ThemeAiUsage.qml,
     // shared with the bar pill)
 
-    property real reveal: root.aiUsageVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("aiUsage") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "aiUsageVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.aiUsageVisible && !root.popout.hoverMode
+        || (root.popout.last === "aiUsage" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("aiUsage") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: aiPanel.root.popout.hoverMode
@@ -43,7 +45,7 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.aiUsageVisible = false
+        onClicked: root.closePanel("aiUsage")
     }
 
     // ── reusable label · bar · % row ──
@@ -102,7 +104,7 @@ PanelWindow {
     PopoutClip {
         id: popClip
         root: aiPanel.root
-        flag: "aiUsageVisible"
+        flag: "aiUsage"
         card: card
         Rectangle {
             id: card
@@ -116,11 +118,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: aiPanel.reveal
-            focus: root.aiUsageVisible
+            focus: root.isPanelOpen("aiUsage")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.aiUsageVisible = false;
+                    root.closePanel("aiUsage");
                     event.accepted = true;
                 }
             }
@@ -167,7 +169,7 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.aiUsageVisible = false
+                                onClicked: root.closePanel("aiUsage")
                             }
                         }
                     }
@@ -261,5 +263,5 @@ PanelWindow {
     }
 
     // Usage data lives in ThemeAiUsage.qml (shared with the bar pill); opening this
-    // panel re-reads the cache once via root.aiUsageVisible.
+    // panel re-reads the cache once via root.isPanelOpen("aiUsage").
 }

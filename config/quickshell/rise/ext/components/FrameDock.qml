@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import qs.ext.services as Services
 import "../../modules" as RiseModules
@@ -36,7 +38,7 @@ Item {
     // the screen the card is on (ext's overlay follows rise's popup screen)
     property string screenName: theme ? theme.activePopupScreenName : ""
 
-    readonly property var theme: Services.Rise.theme
+    readonly property QtObject theme: Services.Rise.theme
     readonly property bool framed: theme !== null && theme.frameOn
     readonly property bool barOnTop: !theme || theme.barPosition !== "bottom"
     readonly property string side: edge === "bar" ? (barOnTop ? "top" : "bottom") : edge
@@ -78,7 +80,7 @@ Item {
     }
 
     // rounded like rise's panels once docked
-    readonly property real radius: framed ? theme.panelRadius : Services.DesktopTheme.rad(16)
+    readonly property real radius: framed ? theme.panelRadius : 16
 
     visible: false
     width: 0

@@ -62,7 +62,7 @@ in
 {
   options.dots.sddm = {
     theme = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.enum (import ../lib/themes.nix lib);
       default = "kanagawa";
       description = "Theme under config/themes whose colors.sh is baked into the greeter.";
     };

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,7 +10,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
     property string gid: "G7"
 
     // ── process detection is local (drives the pill's visibility); usage data is
@@ -81,7 +83,7 @@ Item {
     Timer {
         // each check scans /proc (~25 ms of CPU); a usage pill needn't know
         // within 5 s, and its numbers only refresh every 10 min anyway
-        interval: 15000; running: root.modAi || root.aiUsageVisible; repeat: true; triggeredOnStart: true
+        interval: 15000; running: root.modAi || root.isPanelOpen("aiUsage"); repeat: true; triggeredOnStart: true
         onTriggered: {
             detectClaude.running = false; detectClaude.running = true
             detectAgy.running = false; detectAgy.running = true
@@ -198,13 +200,13 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "aiUsageVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "aiUsage" }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         onEntered: if (shown) { root.refreshAiUsage(); tip.show() }
         onExited: { tip.hide() }
-        onClicked: { tip.hide(); root.popout.click("aiUsageVisible") }
+        onClicked: { tip.hide(); root.popout.click("aiUsage") }
     }
 }

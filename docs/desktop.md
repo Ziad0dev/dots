@@ -23,7 +23,7 @@ SDDM (kwin greeter, dots theme)
 
 Defined at the top of `config/hypr/hyprland.lua` in `monitorProfiles`:
 
-Monitor profiles (exact mode, position, rotation, HDR calibration) belong to one machine, so they stay out of the repo: `config/hypr/modules/10-monitors.lua` loads them from `~/.config/dots-local/hypr/monitors.lua`, a Lua file returning a list of `hl.monitor()` tables. An output without a profile gets its preferred mode, placed automatically. The sway session reads its `output` lines from `~/.config/dots-local/sway/outputs.conf` the same way.
+Monitor profiles (exact mode, position, rotation, HDR calibration) belong to one machine, so they stay out of the repo: `config/hypr/modules/10-monitors.lua` loads them from `~/.config/dots-local/hypr/monitors.lua`, a Lua file returning a list of `hl.monitor()` tables. An output without a profile gets its preferred mode, placed automatically.
 
 A `monitor.added` handler re-applies the matching profile when a display reconnects.
 
@@ -211,11 +211,11 @@ through `config/ghostty/blur.css` (`gtk-custom-css`).
 
 ## Quickshell Rise
 
-The bar, launcher, control panel, pickers and notifications UI. Vendored in `config/quickshell/rise/`, run by `programs.quickshell` (`home/quickshell-rise.nix`) as the `quickshell` user unit, bound to `hyprland-session.target`.
+The bar, launcher, control panel, pickers and notifications UI. Vendored in `config/quickshell/rise/`, run by `programs.quickshell` (`home/quickshell-rise/default.nix`) as the `quickshell` user unit, bound to `hyprland-session.target`.
 
 - `shell.qml` is the entry; `modules/` holds bar widgets, `panels/` the pop-outs, `core/` the IPC router and state, `scripts/` the helpers it shells out to (AI-quota fetchers, keybind scraper, bar control).
 - It reads colours from `~/.local/state/dots/shell/current/theme/colors.sh` — a symlink themectl maintains to the active palette.
-- `Theme.qml` is one object split across an inheritance chain for size: `ThemeTelemetry` ← `ThemeGithub` ← `ThemeAiUsage` ← `Theme`. Everything is still read as `theme.<name>`; ids don't cross files.
+- `Theme.qml` is composed across a typed inheritance chain (`ThemeTelemetryBase` ← `ThemeTelemetry` ← `ThemeBarTools` ← `ThemeGithub` ← `ThemeAiUsage` ← `ThemePalette` ← `ShellAnchors` ← `ShellState` ← `ShellConfig` ← `ThemeIndicators` ← `ThemeWidgetStyles` ← `Theme`). `ShellState` holds the single discriminated `activePanel` + `panelArg` driving one panel `Loader` in `shell.qml`. Everything is still read as `theme.<name>`.
 - Motion goes through `modules/Anim.qml` / `CAnim.qml` and the curve table in `modules/Motion.js` (Material 3 Expressive): `kind: "spatialFast"` for moves and scale (springy), `"size"` for width/height (no overshoot), `"effects"` for opacity and colour, `"spatial"`/`"exit"` for panel reveals. Use these instead of a bare `NumberAnimation`.
 - **Frame** (STYLE → Frame, on by default): the bar is the thick edge of one rounded frame around each screen, and the 23 panels that hang off the bar register their card with `modules/FrameCard.qml`, so `FrameBlobs.qml` draws their background as a blob in the same group — they melt out of the bar and retract into it. The shapes come from Caelestia's `Caelestia.Blobs` QML module (SDF smooth-union, GPL-3.0, [caelestia-dots/shell](https://github.com/caelestia-dots/shell)), built on its own from a pinned upstream rev by `pkgs/caelestia-blobs` and put on the unit's `QML_IMPORT_PATH`; no Caelestia code is copied into this repo. `FrameExclusions.qml` reserves the frame's space with four 1×1 windows per screen. If the module can't load, the bar falls back to the classic island and logs `[frame] Caelestia.Blobs unavailable`. The frame has square inner corners; the widgets sit flat on its top band (no pill fill, border or shadow of their own). With Frost on, the frame layer is 55% opaque so Hyprland's blur reads through the bar and the panels. Next to the Frame tile: **Edge** draws a 2px rim in the window-border colour (`color1`, the bright end of Hyprland's active border gradient) along the frame's inner edge and around every panel (a second blob group, grown by 2px, behind the fill), and **Auto-hide** shrinks the bar band to the frame edge until you hover it — windows then only reserve the edge. With the frame on, the frame's edges open things on hover: the bottom-left corner (the left band's bottom 160px and the bottom band's left end) the dashboard, the right band the notification sidebar, the middle of the bottom band the theme / wallpaper drawer, and pushing into the bottom-right corner (the bottom band's last 140px, where the cursor rests even when another monitor sits to the right) opens the utilities corner; panels opened that way close when the pointer leaves and never take keyboard focus. The frame layer follows Frost, which is what lets the layer blur show through.
 - **Utilities corner** (`panels/UtilitiesPanel.qml`, `SUPER + U`): quick toggles — Wi-Fi and Bluetooth when the hardware exists, silence, stay awake, caffeine, night light, screen recording — each running the same command as its bar widget, plus the four latest screenshots. Grows out of the bottom-right frame corner.
@@ -226,7 +226,7 @@ The bar, launcher, control panel, pickers and notifications UI. Vendored in `con
 - **Desk clock** (`DeskClock.qml`, STYLE → Desk clock): large time and date bottom-left on the wallpaper, on the Bottom layer so windows cover it; no input.
 - Resource use: the frame's shadow blur only runs with STYLE → Shadow, the rim shapes only with Edge, and a panel's blob shapes exist only while it's open. The dashboard, theme drawer, utilities and session menu are loaded on open and unloaded after their exit animation, so their images don't stay in memory; their graph history lives in telemetry. Toasts and the OSD use content-sized windows (their blobs are offset to the window's screen position). The desktop visualiser (Settings → Style, off by default) is a 160px strip on the Bottom layer: cava at 30 fps, only while something plays and the workspace on that screen is empty (unmapped when hidden). Desktop widgets use GPU-native `QtQuick.Shapes` (`Shape.CurveRenderer`) and native items rather than `Canvas` repaints, and pause their timers while windows cover the desktop. `WallpaperLayer` renders only on the primary/bar screen so secondary monitors don't spin up a second fullscreen surface or video decoder, and `quickshell.service` runs with `QSG_RENDER_LOOP=basic` to share a single GL context across all `PanelWindow`s. The bar is a 48px window over its own fullscreen frame window (`FrameWindow.qml`), so bar animations only re-composite the strip.
 - With the frame on, notification toasts melt out of the right frame edge (each card a blob, stacked cards flow into one column) and the volume / mic / caps-lock OSD rises out of the bottom band; with input limited to the cards.
-- **Lock screen** (`config/quickshell/lock/LockSurface.qml`) has the same look — blurred wallpaper, the rounded frame with its accent rim (the bar's accent, read from `settings.json`), light clock, a glass card with the password field — in plain QtQuick, without the blob plugin, so it always loads.
+- **Lock screen** (`config/quickshell/rise/Lock.qml` + `config/quickshell/rise/lock/LockSurface.qml`) has the same look — blurred wallpaper, the rounded frame with its accent rim (the bar's accent, read from `settings.json`), light clock, a glass card with the password field — in plain QtQuick, without the blob plugin, so it always loads.
 - **Synced lyrics** in the media panel (`modules/SyncedLyrics.qml`): fetched from [LRCLIB](https://lrclib.net) only while the panel is open — that sends the playing track's artist and title there — and cached in `~/.cache/dots-lyrics` (misses too; network errors retry).
 - Settings live in `~/.local/state/dots/shell/settings.json` (one key per control-panel toggle, validated on load) — add a setting by adding its property to `_settingsSchema` in `Theme.qml`.
 - Compositor side: `config/hypr/modules/71-layers.lua` blurs the bar (`quickshell`), frame (`quickshell-frame`), and panels (`dots-*`) and turns off Hyprland's own layer animation for panels, which animate themselves. Bottom-layer desktop widgets (`quickshell-deskwidget`) and the workspace disc (`quickshell-deskdisc`) sit outside `^dots-.*$` and use `xray = true` to reuse the cached wallpaper blur; animated visualizers and the frameless ornament (`quickshell-deskcava`, `quickshell-deskvisualizer`, `quickshell-deskornament`) skip compositor blur altogether.
@@ -236,7 +236,7 @@ The bar, launcher, control panel, pickers and notifications UI. Vendored in `con
 - **Dock** (`Dock.qml`, after Omarchy 4.5's and macOS's): on the left edge, part of the frame. With the frame on, its shelf is a frame card, so it grows out of the left band like Caelestia's drawers and swells with the icons as they magnify under the pointer; without the frame it's a glass shelf. An apps button (the launcher), your pinned apps, then everything running, in the theme's icons. The whole bar (dock, tray, launcher, panels) takes its icon theme from `dots-appearance` when it starts (`QS_ICON_THEME`: WhiteSur-dark on oled); a theme switch changes them at the next bar restart. With many apps the icons shrink to fit between the bar and the dashboard's corner. A mark on the frame side shows a running app, longer and in the accent while it has focus; an app bounces while it starts. Hovering a running app pops out a live window preview card (`ScreencopyView` thumbnails with title, click-to-focus, and close button). Click opens the app, restores it if minimized (`special:minimized`), minimizes a focused floating-workspace window, or cycles its windows; middle-click opens a new window; right-click keeps it in the dock, removes it, minimizes/restores it, or quits it. Pins are desktop ids, one per line, in `~/.local/state/dots/dock-pins`. Settings → Bar → Dock (or the settings app's Bar page): **Auto-hide** (default: every workspace, out of the left band when the pointer touches it; the band's bottom end still opens the dashboard), **Floating only** (as in Omarchy), **Always** (reserves its width) or **Off**. It steps aside for fullscreen windows.
 - Readings fold too (`modules/DetailFold.qml`, Settings → Bar → Readings on hover, on by default): at rest the bar shows glyphs only, and hovering either side unfolds that side's numbers (CPU, memory, volume, Claude usage, GPU, temperature, storage, network speed and graph, keyboard layout). A reading in trouble stays out: CPU at 80 °C or more, storage or GPU memory at 90 % or more, a blocked Claude limit.
 - One colour rule across the bar: glyphs in the accent, readings in the text colour (`barValue` in `Theme.qml`), and a reading in trouble in `barAlert`. Symbolic tray icons are filled with the accent; colour app icons are washed in it, keeping their shading (Settings → System tray → Tint tray icons).
-- Tools after Omarchy 4.5's bar (`ThemeBarTools.qml`, `scripts/dots-bar-tools.sh`; new code, ideas from basecamp/omarchy, MIT), hover to open and click to pin like the other popouts:
+- Tools after Omarchy 4.5's bar (`ThemeBarTools.qml`, `pkgs/dots-cli/dots_cli/bar_tools.py`; new code, ideas from basecamp/omarchy, MIT), hover to open and click to pin like the other popouts:
   - **Tailscale** (quick group, lit when connected; hidden if `tailscaled` isn't running): state, this machine and the tailnet's machines (online first). Click a machine to copy its IP, right-click for its MagicDNS name. Connect / Disconnect starts the root oneshots `tailscale-connect` / `tailscale-disconnect` (`tailscale up` / `down`, `modules/media.nix`), which a polkit rule lets your user start. Your user is deliberately not the Tailscale operator, which would also allow `tailscale serve` / `funnel`. If `up` fails (e.g. it wants flags you set earlier), see `journalctl -u tailscale-connect`.
   - **World clock** (globe): the time, offset and day in each zone listed in `~/.local/state/dots/worldclock` (one IANA zone per line); add zones in the panel, hover a row for ✕.
   - **Reminders** (alarm, with a count while any are pending): a preset (5 m–1 h) or `20`, `1h30`, `at 15:30`; each is a transient systemd user timer (`dots-reminder-*`) that sends a critical notification, so it survives a bar restart. ✕ cancels.
@@ -265,39 +265,9 @@ the wheel do the module's next most common things:
 
 The wheel moves one step per notch; a touchpad's small scrolls add up to one.
 
-### Desktop widgets
+### Desktop overlays
 
-Widgets sit on the wallpaper, under the windows, each draggable to where you
-want it (the place is kept). Add them from the gallery in the themes panel's
-**Widgets** tab (`SUPER + ALT + W`): each card shows the widget live, and a
-click puts it on the desktop or takes it off. With no desktop theme they use
-the expressive look (tonal cards in the wallpaper's colours, a scalloped
-clock, wavy progress rings, after lucid); a desktop theme gives them its own
-frames. Code: `ext/modules/desktopwidgets/` (the looks are in
-`WidgetStyle.qml`), the list in `ext/services/DesktopWidgets.qml`.
-
-| Widget | What it shows |
-|---|---|
-| Clock | the theme's clock face |
-| Music player | now playing, with controls |
-| System monitor | CPU (with history), memory, temperature, disk |
-| Quote | a line from the quotes every ten minutes |
-| Visualizer | the cava spectrum |
-| Calendar | the month (wheel or arrows to turn it), days with calendar notes dotted, today's notes |
-| Progress | how much of the day, week, month and year has gone |
-| Ornament | a small moving ornament in the theme's accent: orbit, Newton's cradle, wireframe cube or wave; right-click for the next (after Ryoku's decors, drawn rather than shipped as pictures; `OrnamentWidget.qml`) |
-| Timer | countdown (presets, the wheel sets minutes), pomodoro, stopwatch; notifies at the end |
-| Lyrics | the song's timed lyrics from LRCLIB, the sung line lit |
-| Weather | now, three days, sunrise and sunset (wttr.in, like the bar's panel) |
-| At a glance | the date, the next of today's notes, what's playing |
-| Network | download and upload speed, the last minute as lines |
-| Devices | battery of wireless mice, headsets and controllers |
-| Note | a sticky note (click and type; saved as you go) |
-| To-do | a checklist: add, tick, clear the done ones |
-| Quick toggles | do not disturb, night light, Wi-Fi, microphone, stay awake |
-| Shortcuts | app icons that launch them (the list is `apps` in `ShortcutsWidget.qml`) |
-
-The calendar, progress, timer, lyrics, weather, glance, network, devices,
+The persistent desktop layers (`DeskClock.qml`, `DeskVisualiser.qml`, `ext/modules/wallpaper/WallpaperLayer.qml`, `ext/modules/depth/DepthLayer.qml`, and `ext/modules/cava/CavaWidget.qml`) sit on the Bottom/Background layers directly over the wallpaper without taking keyboard focus.
 note, to-do, toggles and shortcuts widgets are written after
 [lucid](https://github.com/Sn3akyy1/lucid)'s (MIT).
 
@@ -353,20 +323,17 @@ qs -c rise ipc call <target> <function>
 | `gamebar` | `toggle` |
 | `bar` | `style <name>`, `cycle`, `current` |
 | `depth` | `toggle`, `on`, `off`, `status` |
-| `island` | `toggle` |
 | `picker` | `theme`, `wallpaper`, `screenshots`, `videos` |
 | `theme` | `reload`, `apply <json>`, `applyLauncher <json>` |
 | `layout` | `lock`, `unlock` |
 | `dots.system-update` | `refresh` |
-| `variant` | `current`, `state`, `error`, `activate <version>` |
-| `lifecycle` | `version`, `ready` |
 
 `dots-shell restart` restarts the unit; stopping it also kills any of its helper scripts still running.
 
 ## Lock and idle
 
 
-- Lock screen: `dots-lock` (`home/quickshell-rise.nix`) takes a single-instance `flock`, exports the bar's `PATH` / `QML_IMPORT_PATH` / `QT_PLUGIN_PATH`, and launches either Rise's themed lock (`ExtLock.qml`, default) or the classic lock (`quickshell -c lock`, `config/quickshell/lock/`, when `~/.local/state/dots/shell/ext/lock-engine` says `classic`). Both show the blurred current wallpaper, clock, date, and password field themed from the active palette, authenticating through the `quickshell-lock` PAM service (`modules/lockscreen.nix`).
+- Lock screen: `dots-lock` (`home/quickshell-rise/wrappers.nix`) takes a single-instance `flock`, exports the bar's `PATH` / `QML_IMPORT_PATH` / `QT_PLUGIN_PATH`, and launches Rise's unified lock (`config/quickshell/rise/Lock.qml`). It shows the blurred current wallpaper, clock, date, and password field themed from the active palette, authenticating through the `quickshell-lock` PAM service (`modules/lockscreen.nix`).
 - On screens at least 1500 px wide, side columns after Caelestia's lock (`LockCentre.qml`): the weather (wttr.in, as the bar fetches it; no card when offline) and what's playing with previous / play-pause / next on the left, CPU, memory, disk and uptime, and the latest notifications on the right. Notifications come from the bar's saved history and show only the app and the title, never the message body, since anyone at the desk can read a lock screen; ones that arrived after locking are marked and counted.
 - `hypridle` (`config/hypr/hypridle.conf`): screensaver at **5 min** (`dots-screensaver`, drawn by the bar: `rise/Screensaver.qml`, after Omarchy's — the NixOS logo (`rise/NixosArt.js`, fastfetch's block-character art) played through terminal-text-style effects on black (decrypt, rain, beams, print, expand, slide; one after another), in a gradient through the theme's palette, with a small clock under it; the same picture on every monitor, sized to fit each, wandering a little every two minutes against burn-in; any key, click or pointer movement ends it, and the key doesn't reach the app underneath; it skips game mode; `qs -c rise ipc call screensaver start|stop|active`. It is a layer overlay rather than windows because Hyprland resets idle timers whenever a window opens or takes focus, see troubleshooting), lock at **10 min** (the screensaver goes black and stops animating but stays open until you come back: closing it would move keyboard focus to a window and reset the timers; `dots-screensaver pause`), displays off at **15 min** (`wlopm`). `lock_cmd` refuses to start a second lock instance.
 - The idle toggle in the bar stops/starts the `hypridle` user unit; the unit's start/stop hooks maintain `~/.local/state/dots/indicators/stay-awake` for the widget.
@@ -406,9 +373,9 @@ nixpkgs' WineASIO 1.3.0 names its 64-bit DLL `wineasio64.dll` while its PE modul
 
 ## Dictation
 
-`voxtype` (from `scripts/voxtype.sh`): `SUPER + V` starts recording from the default PipeWire source (16 kHz mono); press again to transcribe with whisper.cpp and type the result into the focused window with `wtype` (falls back to the clipboard). Put `ggml-*.bin` files in `~/.local/share/voxtype/models`; pick one with `voxtype models` / `voxtype set-model <path>` or from the bar. Install a model manually after reinstalling, e.g. `ggml-large-v3-turbo-q5_0.bin` (550 MB, multilingual) from `huggingface.co/ggerganov/whisper.cpp`, checked against the SHA-256 shown there. whisper.cpp is the CUDA build (`modules/media-extras.nix`), so transcription runs on the GPU.
+`voxtype` (from `pkgs/dots-cli/dots_cli/voxtype.py`): `SUPER + V` starts recording from the default PipeWire source (16 kHz mono); press again to transcribe with whisper.cpp and type the result into the focused window with `wtype` (falls back to the clipboard). Put `ggml-*.bin` files in `~/.local/share/voxtype/models`; pick one with `voxtype models` / `voxtype set-model <path>` or from the bar. Install a model manually after reinstalling, e.g. `ggml-large-v3-turbo-q5_0.bin` (550 MB, multilingual) from `huggingface.co/ggerganov/whisper.cpp`, checked against the SHA-256 shown there. whisper.cpp is the CUDA build (`modules/media-extras.nix`), so transcription runs on the GPU.
 
-Superwhisper (proprietary, `flakes/superwhisper`) runs next to it as the `superwhisper` user unit: hold **Right Alt** to dictate, let go to paste, **Escape** cancels. Open **Superwhisper** from the launcher (or `superwhisper`) to sign in, pick Cloud or Offline under Configuration → Processing, and download the offline models; settings, models and history live in `~/.config/superwhisper` and `~/.local/share/superwhisper`. Its shortcuts are a Lua file it writes itself, `~/.local/state/superwhisper/hyprland.lua`, which `config/hypr/modules/65-superwhisper.lua` loads (the Hyprland config is read-only, so it can't edit `bindings.lua` as upstream does). On its first start it also links `~/.config/wireplumber/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf` (keeps microphones from suspending, so dictation starts at once; applies from the next login). `superwhisper doctor` checks its dependencies; `journalctl --user -u superwhisper` for logs. The in-app updater is refused; updates come as a monthly `superwhisper: <version>` PR from `.github/workflows/superwhisper-update.yml` instead (merge it on a passing comment, pull, switch), and the bar's upstream-watch lights up (`dots-upstream-watch status`) once a newer release is out. `python3 -I scripts/superwhisper-bump.py` (with `minisign` on PATH) does the same bump locally: it verifies both archives' SHA-256 and minisign signature before it rewrites `version` and the hashes.
+Superwhisper (proprietary, `pkgs/superwhisper` + `home/superwhisper.nix`) runs next to it as the `superwhisper` user unit: hold **Right Alt** to dictate, let go to paste, **Escape** cancels. Open **Superwhisper** from the launcher (or `superwhisper`) to sign in, pick Cloud or Offline under Configuration → Processing, and download the offline models; settings, models and history live in `~/.config/superwhisper` and `~/.local/share/superwhisper`. Its shortcuts are a Lua file it writes itself, `~/.local/state/superwhisper/hyprland.lua`, which `config/hypr/modules/65-superwhisper.lua` loads (the Hyprland config is read-only, so it can't edit `bindings.lua` as upstream does). On its first start it also links `~/.config/wireplumber/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf` (keeps microphones from suspending, so dictation starts at once; applies from the next login). `superwhisper doctor` checks its dependencies; `journalctl --user -u superwhisper` for logs. The in-app updater is refused; updates come as a monthly `superwhisper: <version>` PR from `.github/workflows/superwhisper-update.yml` instead (merge it on a passing comment, pull, switch), and the bar's upstream-watch lights up (`dots-upstream-watch status`) once a newer release is out. `python3 -I scripts/superwhisper-bump.py` (with `minisign` on PATH) does the same bump locally: it verifies both archives' SHA-256 and minisign signature before it rewrites `version` and the hashes.
 
 ## Night light
 
@@ -416,7 +383,7 @@ Superwhisper (proprietary, `flakes/superwhisper`) runs next to it as the `superw
 
 ## Animations, shaders, blur
 
-`dots-look` (`scripts/dots-look.sh`) switches three things and remembers them in `~/.local/state/dots/hypr/`, which `config/hypr/modules/45-animations.lua` and `46-look.lua` read on every load:
+`dots-look` (`pkgs/dots-cli/dots_cli/look.py`) switches three things and remembers them in `~/.local/state/dots/hypr/`, which `config/hypr/modules/45-animations.lua` and `46-look.lua` read on every load:
 
 - **Animation presets** — `config/hypr/animations/*.lua`. `snap` is the default (the old `45-animations.lua`), `expressive` adds Material 3 Expressive spring curves and a subtle looping border gradient, and the rest come from dusky, switched to vertical workspace slides. `dots-look anim [pick|list|<name>]`, then a `hyprctl reload`.
 - **Screen shaders** — `config/hypr/shaders/*.glsl` (dusky). `dots-look shader [pick|list|off|<name>]`. A shader forces a full composite every frame, so direct scanout is gone while one is active, and they are written for SDR output — expect them to look wrong on DP-1 while HDR is engaged.
@@ -426,7 +393,7 @@ Shader and blur changes go through `hyprctl eval "hl.config(...)"` and fall back
 
 ## Extra tools
 
-From `home/desktop-tools.nix`:
+From `home/desktop-tools/default.nix`:
 
 - **`dots-songrec [desktop|mic|history]`** — records 10 s of the default sink's monitor (or the mic), identifies it with SongRec, notifies, copies `artist - title`, and appends to `~/.local/state/dots/songrec/history.tsv`. Needs the network (Shazam's API).
 - **`dots-lens`** — slurp a region, copy it as PNG, open lens.google.com; paste with `Ctrl+V`. Nothing is uploaded to a third-party host.

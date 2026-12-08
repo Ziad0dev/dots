@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 import Caelestia.Blobs
@@ -16,7 +18,7 @@ import Caelestia.Blobs
 Item {
     id: frame
 
-    property var root
+    property QtObject root
     property string screenName: ""
     property real barEdge: 35                     // current height of the bar band
 
@@ -54,7 +56,7 @@ Item {
     // a panel card's background, grown out of its frame edge with `reveal`
     component CardShape: BlobRect {
         required property Item host
-        required property var modelData
+        required property variant modelData
         property real grow: 0
         // null while its Loader is still wiring it up, or tearing it down
         readonly property Item card: modelData ? modelData.card : null
@@ -96,9 +98,9 @@ Item {
     // change, and each shape is a scene-graph node.
     component CardSlot: Item {
         id: slot
-        required property var modelData
+        required property variant modelData
         required property Item host
-        required property var shapeGroup
+        required property QtObject shapeGroup
         property real grow: 0
         readonly property bool open: modelData.card !== null && modelData.screenName === host.screenName
             && modelData.reveal > 0.001

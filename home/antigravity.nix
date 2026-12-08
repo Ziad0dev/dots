@@ -33,7 +33,7 @@ in
     };
 
     colorScheme = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.strMatching "[A-Za-z0-9 ._-]+";
       default = "terminal";
       description = "TUI color scheme seeded into settings.json (terminal inherits the Ghostty/themectl palette).";
     };
@@ -61,7 +61,7 @@ in
     };
 
     denyPermissions = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
+      type = lib.types.listOf (lib.types.strMatching "[^[:space:]].*");
       default = [
         "command(sudo)"
         "command(doas)"

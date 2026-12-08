@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: cpuPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -27,13 +29,13 @@ PanelWindow {
     property int gpuMemTotal: 0
     readonly property bool hasGpu: gpuDriver !== "" && gpuDriver !== "none"
 
-    property real reveal: root.cpuVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("cpu") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "cpuVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.cpuVisible && !root.popout.hoverMode
+        || (root.popout.last === "cpu" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("cpu") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: cpuPanel.root.popout.hoverMode
@@ -46,13 +48,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.cpuVisible = false
+        onClicked: root.closePanel("cpu")
     }
 
     PopoutClip {
         id: popClip
         root: cpuPanel.root
-        flag: "cpuVisible"
+        flag: "cpu"
         card: card
         Rectangle {
             id: card
@@ -66,11 +68,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: cpuPanel.reveal
-            focus: root.cpuVisible
+            focus: root.isPanelOpen("cpu")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.cpuVisible = false;
+                    root.closePanel("cpu");
                     event.accepted = true;
                 }
             }
@@ -109,7 +111,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.cpuVisible = false
+                            onClicked: root.closePanel("cpu")
                         }
                     }
                 }
@@ -233,7 +235,7 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            root.cpuVisible = false;
+                            root.closePanel("cpu");
                             btopRunner.running = false;
                             btopRunner.running = true;
                         }
@@ -283,7 +285,7 @@ PanelWindow {
     // refresh live while the panel is open
     Timer {
         interval: 1500
-        running: cpuPanel.visible && root.cpuVisible
+        running: cpuPanel.visible && root.isPanelOpen("cpu")
         repeat: true
         triggeredOnStart: true
         onTriggered: { dataProc.running = false; dataProc.running = true }

@@ -43,7 +43,6 @@ jobs:
           build-mode: none
           config: |
             paths-ignore:
-              - config/quickshell/lock/Palette.js
               - config/quickshell/rise/DotsPower.js
               - config/quickshell/rise/IconMap.js
               - config/quickshell/rise/NixosArt.js

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Material Symbols icon glyph. QtRendering (distance-field) so it stays crisp when

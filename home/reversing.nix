@@ -1,6 +1,5 @@
-# Reverse engineering on the desktop: the infosec toolkit's binary/pwn sets
-# (radare2 + iaito, rizin with rz-ghidra, Ghidra, GDB + GEF, ImHex,
-# pwntools, ROPgadget, …) and a radare2 config whose colours follow themectl.
+# Reverse engineering on the desktop: direct typed packages (no tryEval lookup)
+# plus a radare2 config whose colours follow themectl.
 {
   config,
   lib,
@@ -8,21 +7,69 @@
   ...
 }:
 let
-  # IDA's installer is a requireFile source, added by hand with
-  # `nix-store --add-fixed` after a download behind the Hex-Rays login.
-  # Nothing at runtime refers to it, so without this link the GC deletes it
-  # and the next IDA rebuild fails until it's downloaded again.
-  ida = (import ../flakes/infosec/packages.nix { inherit lib pkgs; }).lookup "ida-free";
+  patchelf015 = pkgs.patchelf.overrideAttrs (_: {
+    version = "0.15.2";
+    src = pkgs.fetchurl {
+      url = "https://github.com/NixOS/patchelf/releases/download/0.15.2/patchelf-0.15.2.tar.bz2";
+      hash = "sha256-F3RfVkFZyOIo/EEtplogSLhGxLa0Igt3y/IkFuAvLXw=";
+    };
+    doCheck = false;
+  });
+
+  ida = pkgs.ida-free.overrideAttrs (
+    final: prev: {
+      version = "9.4";
+      runtimeDependencies = prev.runtimeDependencies ++ [ pkgs.libxtst ];
+      nativeBuildInputs = [ patchelf015 ] ++ (prev.nativeBuildInputs or [ ]);
+      preFixup = (prev.preFixup or "") + ''
+        export PATH=${patchelf015}/bin:$PATH
+      '';
+      src = pkgs.requireFile {
+        name = "ida-free-pc_94_x64linux.run";
+        url = "https://my.hex-rays.com/dashboard/download-center/installers/release/${final.version}/ida-free";
+        hash = "sha256-cbrrP7xElqMMm7Rd8Ikfg2ibmEAJ+S2GID3aKhVJq/g=";
+      };
+    }
+  );
 in
 {
-  zi.infosec.sets = [
-    "binary"
-    "pwn"
+  home.packages = with pkgs; [
+    ghidra-bin
+    ida
+    (rizin.withPlugins (
+      ps: with ps; [
+        rz-ghidra
+        jsdec
+        sigdb
+      ]
+    ))
+    radare2
+    iaito
+    gdb
+    gef
+    imhex
+    binwalk
+    yara
+    upx
+    patchelf
+    elfutils
+    rr
+    ltrace
+    strace
+    lldb
+    detect-it-easy
+    file
+    (lib.lowPrio python3Packages.pwntools)
+    python3Packages.ropgadget
+    one_gadget
+    checksec
+    aflplusplus
+    honggfuzz
+    radamsa
+    qemu
   ];
 
-  xdg.dataFile = lib.optionalAttrs (ida != null) {
-    "dots/gcroots/ida-free-installer".source = ida.src;
-  };
+  xdg.dataFile."dots/gcroots/ida-free-installer".source = ida.src;
 
   home.file.".radare2rc".text = ''
     e cfg.fortunes = false

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -7,7 +9,7 @@ import "../DotsPower.js" as DotsPower
 
 PanelWindow {
     id: briPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -24,13 +26,13 @@ PanelWindow {
     property int queuedSetPercent: -1
     property bool brightnessErrorNotified: false
 
-    property real reveal: root.brightnessVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("brightness") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "brightnessVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.brightnessVisible && !root.popout.hoverMode
+        || (root.popout.last === "brightness" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("brightness") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: briPanel.root.popout.hoverMode
@@ -41,7 +43,7 @@ PanelWindow {
         height: hover ? popClip.height + gap : briPanel.height
     }
 
-    MouseArea { anchors.fill: parent; onClicked: root.brightnessVisible = false }
+    MouseArea { anchors.fill: parent; onClicked: root.closePanel("brightness") }
 
     function refresh() { briData.running = false; briData.running = true }
 
@@ -77,7 +79,7 @@ PanelWindow {
     PopoutClip {
         id: popClip
         root: briPanel.root
-        flag: "brightnessVisible"
+        flag: "brightness"
         card: card
         Rectangle {
             id: card
@@ -91,10 +93,10 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: briPanel.reveal
-            focus: root.brightnessVisible
+            focus: root.isPanelOpen("brightness")
 
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) { root.brightnessVisible = false; event.accepted = true }
+                if (event.key === Qt.Key_Escape) { root.closePanel("brightness"); event.accepted = true }
             }
 
             MouseArea { anchors.fill: parent; onClicked: {} }
@@ -118,7 +120,7 @@ PanelWindow {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
                         Behavior on color { CAnim { ms: 120 } }
-                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.brightnessVisible = false }
+                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.closePanel("brightness") }
                     }
                 }
 

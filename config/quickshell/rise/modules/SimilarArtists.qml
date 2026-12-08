@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -13,12 +15,12 @@ Item {
 
     signal secondary(string name)
 
-    required property var root
+    required property QtObject root
     property bool active: false
     property string artist: ""
     property int limit: 8
 
-    property var artists: []         // [{ name, mbid, score, owned }]
+    property variant artists: []         // [{ name, mbid, score, owned }]
     property string loadedFor: ""
     readonly property bool hasArtists: artists.length > 0
 
@@ -71,7 +73,7 @@ Item {
                 model: sim.artists
                 delegate: Rectangle {
                     id: chip
-                    required property var modelData
+                    required property variant modelData
                     width: Math.min(label.implicitWidth + 14, body.width)
                     height: 20
                     radius: 10

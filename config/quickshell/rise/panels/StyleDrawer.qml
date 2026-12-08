@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -11,7 +13,7 @@ import Quickshell.Io
 // the same commands as the big pickers (dots-theme-set / dots-theme-bg-set).
 PanelWindow {
     id: drawer
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -27,8 +29,8 @@ PanelWindow {
     readonly property int bottomBand: root.barPosition === "bottom" ? barBottom : (framed ? root.frameThickness : 0)
 
     property string tab: "themes"             // "themes" | "wallpapers"
-    property var themes: []                   // [{ name, preview, kit }]
-    property var wallpapers: []               // [path]
+    property variant themes: []                   // [{ name, preview, kit }]
+    property variant wallpapers: []               // [path]
     property string currentWallpaper: ""
     readonly property string themesDir: root.dotsShellRoot + "/../../themes"
 
@@ -87,18 +89,18 @@ PanelWindow {
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
     Component.onCompleted: loaded = true
-    property real reveal: loaded && root.drawerVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("drawer") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.drawerVisible ? "spatial" : "exit" }
+        Anim { kind: root.isPanelOpen("drawer") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
     onVisibleChanged: if (visible) rescan()
-    WlrLayershell.keyboardFocus: root.drawerVisible && !root.drawerHoverOpened
+    WlrLayershell.keyboardFocus: root.isPanelOpen("drawer") && !root.drawerHoverOpened
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.drawerVisible = false
+        onClicked: root.closePanel("drawer")
     }
 
     // hover-opened: close once the pointer has left the card and the band below
@@ -111,8 +113,8 @@ PanelWindow {
     }
     Timer {
         interval: 350
-        running: root.drawerHoverOpened && root.drawerVisible && !cardHover.hovered && !stripHover.hovered
-        onTriggered: root.drawerVisible = false
+        running: root.drawerHoverOpened && root.isPanelOpen("drawer") && !cardHover.hovered && !stripHover.hovered
+        onTriggered: root.closePanel("drawer")
     }
 
     FrameCard { root: drawer.root; card: card; reveal: drawer.reveal; edge: "bottom" }
@@ -130,9 +132,9 @@ PanelWindow {
 
         opacity: drawer.reveal
         transform: Translate { y: (1 - drawer.reveal) * 56 }
-        focus: root.drawerVisible
+        focus: root.isPanelOpen("drawer")
         Keys.onPressed: function(event) {
-            if (event.key === Qt.Key_Escape) { root.drawerVisible = false; event.accepted = true }
+            if (event.key === Qt.Key_Escape) { root.closePanel("drawer"); event.accepted = true }
             else if (event.key === Qt.Key_Tab) { drawer.tab = drawer.tab === "themes" ? "wallpapers" : "themes"; event.accepted = true }
         }
 
@@ -148,7 +150,7 @@ PanelWindow {
             Repeater {
                 model: [{ id: "themes", label: "Themes", glyph: "" }, { id: "wallpapers", label: "Wallpapers", glyph: "" }]
                 delegate: Rectangle {
-                    required property var modelData
+                    required property variant modelData
                     readonly property bool on: drawer.tab === modelData.id
                     width: tabRow.implicitWidth + 24
                     height: 28
@@ -228,7 +230,7 @@ PanelWindow {
 
             delegate: Item {
                 id: cell
-                required property var modelData
+                required property variant modelData
                 readonly property bool isTheme: drawer.tab === "themes"
                 readonly property string path: isTheme ? modelData.preview : modelData
                 readonly property string label: isTheme ? modelData.name

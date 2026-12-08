@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,13 +16,13 @@ import Quickshell.Services.Notifications
 // in the history, so the panel can still fire their actions.
 Item {
     id: service
-    required property var theme
+    required property QtObject theme
 
     readonly property int historyCap: 50
     readonly property int defaultTimeoutMs: 6000
 
-    property var history: []            // newest first
-    property var popups: []             // keys currently shown as popups
+    property variant history: []            // newest first
+    property variant popups: []             // keys currently shown as popups
     readonly property int count: history.length
 
     signal received(var entry)
@@ -101,7 +103,7 @@ Item {
     }
 
     // ── lookup / mutation ──
-    property var transients: ({})        // key -> entry for transient popups
+    property variant transients: ({})        // key -> entry for transient popups
 
     function find(key) {
         for (var i = 0; i < history.length; i++)
@@ -237,7 +239,7 @@ Item {
 
     // a notification carried over a reload: attach it to its restored entry
     // (keys end in ":<id>"); until the cache is read, park it
-    property var carried: []
+    property variant carried: []
     function carry(n) {
         if (!loaded) {
             carried = carried.concat([n])

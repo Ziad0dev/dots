@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/modules/timer/TimerComponent.qml), GPL-3.0-or-later.
 import QtQuick
 import QtQuick.Controls
@@ -75,13 +76,13 @@ Item {
     // Background glow effect when finished
     Rectangle {
         anchors.fill: parent
-        radius: Services.DesktopTheme.rad(24)
+        radius: 24
         color: "transparent"
         border.width: 0
 
         Rectangle {
             anchors.fill: parent
-            radius: Services.DesktopTheme.rad(24)
+            radius: 24
             color: root.finished ? Colors.withAlpha(Colors.tertiary, 0.05) : "transparent"
 
             Behavior on color { ColorAnimation { duration: 300 } }
@@ -93,123 +94,15 @@ Item {
         anchors.margins: 20
         spacing:         32
 
-
-        Item {
+        TimerDial {
             Layout.preferredWidth:  200
             Layout.preferredHeight: 200
             Layout.alignment:       Qt.AlignVCenter
-
-            // Outer glow ring for finished state
-            Rectangle {
-                anchors.centerIn: parent
-                width: 192
-                height: 192
-                radius: 96
-                color: "transparent"
-                border.width: root.finished ? 2 : 0
-                border.color: Colors.withAlpha(Colors.tertiary, 0.3)
-                opacity: root.finished ? 0.5 : 0
-
-                Behavior on opacity { NumberAnimation { duration: 300 } }
-                Behavior on border.width { NumberAnimation { duration: 300 } }
-            }
-
-            // Background track with subtle gradient
-            Canvas {
-                anchors.fill: parent
-                onPaint: {
-                    var ctx = getContext("2d")
-                    ctx.clearRect(0, 0, width, height)
-                    ctx.beginPath()
-                    ctx.arc(width / 2, height / 2, 88, 0, Math.PI * 2)
-                    ctx.strokeStyle = Colors.surface_container_highest
-                    ctx.lineWidth   = 6
-                    ctx.stroke()
-
-                    // Add subtle inner track
-                    ctx.beginPath()
-                    ctx.arc(width / 2, height / 2, 82, 0, Math.PI * 2)
-                    ctx.strokeStyle = Colors.withAlpha(Colors.surface_container_highest, 0.3)
-                    ctx.lineWidth   = 1
-                    ctx.stroke()
-                }
-            }
-
-            // Progress arc with glow effect
-            Canvas {
-                id:           arcCanvas
-                anchors.fill: parent
-
-                Connections {
-                    target: root
-                    function onProgressChanged() { arcCanvas.requestPaint() }
-                    function onFinishedChanged()  { arcCanvas.requestPaint() }
-                }
-
-                onPaint: {
-                    var ctx = getContext("2d")
-                    ctx.clearRect(0, 0, width, height)
-                    if (root.progress <= 0 && !root.finished) return
-
-                    // Draw glow for finished state
-                    if (root.finished) {
-                        ctx.beginPath()
-                        ctx.arc(width / 2, height / 2, 94, 0, Math.PI * 2)
-                        ctx.strokeStyle = Colors.withAlpha(Colors.tertiary, 0.2)
-                        ctx.lineWidth   = 12
-                        ctx.stroke()
-                    }
-
-                    ctx.beginPath()
-                    ctx.arc(width / 2, height / 2, 88,
-                        -Math.PI / 2,
-                        -Math.PI / 2 + (root.finished ? Math.PI * 2 : root.progress * Math.PI * 2))
-                    ctx.strokeStyle = root.finished
-                        ? Colors.tertiary
-                        : Colors.primary
-                    ctx.lineWidth   = root.finished ? 8 : 6
-                    ctx.lineCap     = "round"
-                    ctx.stroke()
-                }
-            }
-
-            // Time display with better typography
-            StyledText {
-                anchors.centerIn: parent
-                text: (root.running || root.finished || root.remainingSeconds > 0)
-                    ? root.displayTime(root.remainingSeconds)
-                    : "00:00:00"
-                font.pixelSize:  32
-                font.weight:     Font.Light
-                font.family:     "monospace"
-                color: root.finished
-                    ? Colors.tertiary
-                    : Colors.on_surface
-
-                // Removed layer effect as it might not be available
-            }
-
-            // "done" badge with improved styling
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom:           parent.bottom
-                anchors.bottomMargin:     16
-                visible:                  root.finished
-
-                width: 60
-                height: 24
-                radius: Services.DesktopTheme.rad(12)
-                color: Colors.withAlpha(Colors.tertiary, 0.15)
-
-                StyledText {
-                    anchors.centerIn: parent
-                    text:                     "DONE"
-                    font.pixelSize:           10
-                    font.letterSpacing:       2
-                    font.weight:              Font.Medium
-                    color:                    Colors.tertiary
-                }
-            }
+            progress:               root.progress
+            running:                root.running
+            finished:               root.finished
+            remainingSeconds:       root.remainingSeconds
+            displayText:            root.displayTime(root.remainingSeconds)
         }
 
         ColumnLayout {
@@ -235,70 +128,16 @@ Item {
                 }
             }
 
-            // Time input fields with improved design
+            // Time input fields
             RowLayout {
                 spacing: 8
                 enabled: !root.running && !root.finished
 
-                // Hours field
-                ColumnLayout {
-                    spacing: 4
-
-                    TextField {
-                        id: hoursField
-                        Layout.preferredWidth: 70
-                        Layout.preferredHeight: 50
-                        placeholderText: "HH"
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        maximumLength: 2
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 22
-                        font.weight: Font.Light
-                        font.family: "monospace"
-                        color: Colors.on_surface
-                        placeholderTextColor: Colors.outline
-                        selectByMouse: true
-                        validator: IntValidator { bottom: 0; top: 99 }
-
-                        background: Rectangle {
-                            radius: Services.DesktopTheme.rad(10)
-                            color: hoursField.activeFocus
-                                ? Colors.surface_container_highest
-                                : Colors.surface_container_low
-                            border.color: hoursField.activeFocus
-                                ? Colors.primary
-                                : hoursField.text.length > 0
-                                    ? Colors.outline
-                                    : Colors.outline_variant
-                            border.width: hoursField.activeFocus ? 2 : (hoursField.text.length > 0 ? 1.5 : 1)
-
-                            Behavior on border.color { ColorAnimation { duration: 100 } }
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onPressed: (event) => { hoursField.forceActiveFocus(); event.accepted = false }
-                            cursorShape: Qt.IBeamCursor
-                        }
-
-                        onTextChanged: {
-                            if (text.length === 2) minutesField.forceActiveFocus()
-                        }
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "HH"
-                        font.pixelSize: 8
-                        font.letterSpacing: 2
-                        font.weight: Font.Medium
-                        color: hoursField.activeFocus || hoursField.text.length > 0
-                            ? Colors.primary
-                            : Colors.outline
-
-                        Behavior on color { ColorAnimation { duration: 100 } }
-                    }
+                TimerDigitField {
+                    id: hoursField
+                    label: "HH"
+                    maxValue: 99
+                    onFilled: minutesField.focusInput()
                 }
 
                 StyledText {
@@ -310,65 +149,11 @@ Item {
                     bottomPadding:    14
                 }
 
-                // Minutes field
-                ColumnLayout {
-                    spacing: 4
-
-                    TextField {
-                        id: minutesField
-                        Layout.preferredWidth: 70
-                        Layout.preferredHeight: 50
-                        placeholderText: "MM"
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        maximumLength: 2
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 22
-                        font.weight: Font.Light
-                        font.family: "monospace"
-                        color: Colors.on_surface
-                        placeholderTextColor: Colors.outline
-                        selectByMouse: true
-                        validator: IntValidator { bottom: 0; top: 59 }
-
-                        background: Rectangle {
-                            radius: Services.DesktopTheme.rad(10)
-                            color: minutesField.activeFocus
-                                ? Colors.surface_container_highest
-                                : Colors.surface_container_low
-                            border.color: minutesField.activeFocus
-                                ? Colors.primary
-                                : minutesField.text.length > 0
-                                    ? Colors.outline
-                                    : Colors.outline_variant
-                            border.width: minutesField.activeFocus ? 2 : (minutesField.text.length > 0 ? 1.5 : 1)
-
-                            Behavior on border.color { ColorAnimation { duration: 100 } }
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onPressed: (event) => { minutesField.forceActiveFocus(); event.accepted = false }
-                            cursorShape: Qt.IBeamCursor
-                        }
-
-                        onTextChanged: {
-                            if (text.length === 2) secondsField.forceActiveFocus()
-                        }
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "MM"
-                        font.pixelSize: 8
-                        font.letterSpacing: 2
-                        font.weight: Font.Medium
-                        color: minutesField.activeFocus || minutesField.text.length > 0
-                            ? Colors.primary
-                            : Colors.outline
-
-                        Behavior on color { ColorAnimation { duration: 100 } }
-                    }
+                TimerDigitField {
+                    id: minutesField
+                    label: "MM"
+                    maxValue: 59
+                    onFilled: secondsField.focusInput()
                 }
 
                 StyledText {
@@ -380,65 +165,14 @@ Item {
                     bottomPadding:    14
                 }
 
-                // Seconds field
-                ColumnLayout {
-                    spacing: 4
-
-                    TextField {
-                        id: secondsField
-                        Layout.preferredWidth: 70
-                        Layout.preferredHeight: 50
-                        placeholderText: "SS"
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        maximumLength: 2
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 22
-                        font.weight: Font.Light
-                        font.family: "monospace"
-                        color: Colors.on_surface
-                        placeholderTextColor: Colors.outline
-                        selectByMouse: true
-                        validator: IntValidator { bottom: 0; top: 59 }
-
-                        background: Rectangle {
-                            radius: Services.DesktopTheme.rad(10)
-                            color: secondsField.activeFocus
-                                ? Colors.surface_container_highest
-                                : Colors.surface_container_low
-                            border.color: secondsField.activeFocus
-                                ? Colors.primary
-                                : secondsField.text.length > 0
-                                    ? Colors.outline
-                                    : Colors.outline_variant
-                            border.width: secondsField.activeFocus ? 2 : (secondsField.text.length > 0 ? 1.5 : 1)
-
-                            Behavior on border.color { ColorAnimation { duration: 100 } }
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            onPressed: (event) => { secondsField.forceActiveFocus(); event.accepted = false }
-                            cursorShape: Qt.IBeamCursor
-                        }
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "SS"
-                        font.pixelSize: 8
-                        font.letterSpacing: 2
-                        font.weight: Font.Medium
-                        color: secondsField.activeFocus || secondsField.text.length > 0
-                            ? Colors.primary
-                            : Colors.outline
-
-                        Behavior on color { ColorAnimation { duration: 100 } }
-                    }
+                TimerDigitField {
+                    id: secondsField
+                    label: "SS"
+                    maxValue: 59
                 }
             }
 
-            // Notification message section with improved styling
+            // Notification message section
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -493,7 +227,7 @@ Item {
                 }
             }
 
-            // Action buttons with improved design
+            // Action buttons
             RowLayout {
                 Layout.fillWidth: true
                 spacing:          12
@@ -526,17 +260,17 @@ Item {
                             : Colors.on_primary_container
                     }
 
-                    cursorShape:  Qt.PointingHandCursor
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                            if (root.finished) return
-                            if (!root.running && root.remainingSeconds === 0) {
-                                root.startTimer()
-                            } else if (root.running) {
-                                root.running = false
-                            } else {
-                                root.running = true
-                            }
+                        if (root.finished) return
+                        if (!root.running && root.remainingSeconds === 0) {
+                            root.startTimer()
+                        } else if (root.running) {
+                            root.running = false
+                        } else {
+                            root.running = true
                         }
+                    }
                 }
 
                 ClickableRect {
@@ -564,8 +298,8 @@ Item {
                         color:              Colors.on_surface_variant
                     }
 
-                    cursorShape:  Qt.PointingHandCursor
-                    onClicked:    root.resetTimer()
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked:   root.resetTimer()
                 }
             }
         }

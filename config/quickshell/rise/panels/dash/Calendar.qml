@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../../modules"
 import "Occult.js" as Occult
@@ -6,14 +8,14 @@ import "Occult.js" as Occult
 // a middle click comes back to today, which sits on a "sunny" shape.
 Item {
     id: cal
-    required property var dash
+    required property QtObject dash
 
     property date viewDate: new Date()
     readonly property int year: viewDate.getFullYear()
     readonly property int month: viewDate.getMonth()
     property bool onToday: month === dash.now.getMonth() && year === dash.now.getFullYear()
     // 42 cells: the trailing days of last month, this month, the leading days of next
-    readonly property var cells: {
+    readonly property variant cells: {
         var first = new Date(year, month, 1)
         var lead = (first.getDay() + 6) % 7
         var out = []
@@ -106,7 +108,7 @@ Item {
         Repeater {
             model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
             delegate: DText {
-                required property var modelData
+                required property variant modelData
                 required property int index
                 width: dow.width / 7
                 horizontalAlignment: Text.AlignHCenter
@@ -130,7 +132,7 @@ Item {
             model: cal.cells
             delegate: Item {
                 id: cell
-                required property var modelData
+                required property variant modelData
                 width: grid.cellW; height: 26
                 // today: a thin blood ring, a lozenge on top
                 Rectangle {

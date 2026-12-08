@@ -16,19 +16,6 @@
 
 local dir = assert(arg[1], "usage: keybinds-probe.lua <config dir> [main file] [api stubs]")
 local main = arg[2] or (dir .. "/hyprland.lua")
--- rise: NixOS keeps Hyprland's stubs in the system profile, not /usr.
-local stubsPath = arg[3]
-if not stubsPath then
-    for _, p in ipairs({ "/usr/share/hypr/stubs/hl.meta.lua", "/run/current-system/sw/share/hypr/stubs/hl.meta.lua" }) do
-        local f = io.open(p, "r")
-        if f then
-            f:close()
-            stubsPath = p
-            break
-        end
-    end
-    stubsPath = stubsPath or "/usr/share/hypr/stubs/hl.meta.lua"
-end
 
 local stdout = io.stdout
 local realOpen = io.open
@@ -40,232 +27,36 @@ local getinfo = debug.getinfo
 local sethook = debug.sethook
 local traceback = debug.traceback
 
--- ── JSON ────────────────────────────────────────────────────────────────────
+local scriptDir = getinfo(1, "S").source:match("^@(.*)/[^/]+$")
+    or (arg[0] and arg[0]:match("^(.*)/[^/]+$"))
+    or "."
+local origPath = package.path
+package.path = scriptDir .. "/?.lua;" .. origPath
+local probe = require("keybinds_probe_json")
+package.path = origPath
 
-local escapes = { ['"'] = '\\"', ['\\'] = '\\\\', ['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
-
-local encode
-
-local function isArray(t)
-    local n = 0
-    for _ in pairs(t) do
-        n = n + 1
+-- rise: NixOS keeps Hyprland's stubs in the system profile, not /usr.
+local function resolveStubs(explicit)
+    if explicit then
+        return explicit
     end
-    return n > 0 and n == #t
-end
-
-encode = function(v, depth)
-    depth = depth or 0
-    local t = type(v)
-    if t == "nil" then
-        return "null"
-    elseif t == "boolean" then
-        return tostring(v)
-    elseif t == "number" then
-        if v ~= v or v == math.huge or v == -math.huge then
-            return "null"
-        end
-        return math.type(v) == "integer" and string.format("%d", v) or string.format("%.14g", v)
-    elseif t == "string" then
-        return '"' .. (v:gsub('[%c"\\]', function(c)
-            return escapes[c] or string.format("\\u%04x", c:byte())
-        end)) .. '"'
-    elseif t == "table" then
-        if depth > 8 then
-            return '"<nested too deep>"'
-        end
-        local mt = getmetatable(v)
-        if mt and mt.__qsDescribe then
-            return encode(mt.__qsDescribe(v), depth + 1)
-        end
-        local parts = {}
-        if isArray(v) then
-            for i = 1, #v do
-                parts[i] = encode(v[i], depth + 1)
-            end
-            return "[" .. table.concat(parts, ",") .. "]"
-        end
-        local keys = {}
-        for k in pairs(v) do
-            keys[#keys + 1] = k
-        end
-        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-        for _, k in ipairs(keys) do
-            parts[#parts + 1] = encode(tostring(k)) .. ":" .. encode(v[k], depth + 1)
-        end
-        return "{" .. table.concat(parts, ",") .. "}"
-    elseif t == "function" then
-        return '{"__function":true}'
-    end
-    return encode(tostring(v))
-end
-
--- ── Dispatcher names, from Hyprland's API stubs ─────────────────────────────
-
--- { [""] = { exec_cmd = "fn", window = "window", … }, window = { close = "fn", … } }
-local function loadSpec(path)
-    local f = realOpen(path, "r")
-    if not f then
-        return nil
-    end
-    local spec, cur = {}, nil
-    for line in f:lines() do
-        local cls = line:match("^%-%-%-@class HL%.Dsp(%a*)Namespace")
-        if cls then
-            cur = cls:lower()
-            spec[cur] = spec[cur] or {}
-        elseif cur and not line:match("^%-%-%-") then
-            cur = nil
-        elseif cur then
-            local name, kind = line:match("^%-%-%-@field ([%w_]+) (%S+)")
-            if name then
-                local ns = kind:match("^HL%.Dsp(%a+)Namespace$")
-                spec[cur][name] = ns and ns:lower() or "fn"
-            end
+    for _, p in ipairs({ "/usr/share/hypr/stubs/hl.meta.lua", "/run/current-system/sw/share/hypr/stubs/hl.meta.lua" }) do
+        local f = realOpen(p, "r")
+        if f then
+            f:close()
+            return p
         end
     end
-    f:close()
-    return spec[""] and spec or nil
+    return "/usr/share/hypr/stubs/hl.meta.lua"
 end
 
-local spec = loadSpec(stubsPath)
-
-local Dispatcher = {}
-Dispatcher.__tostring = function() return "HL.Dispatcher" end
-Dispatcher.__qsDescribe = function(d)
-    local args = {}
-    for i = 1, d.n do
-        args[i] = d.args[i] == nil and "<nil>" or d.args[i]
-    end
-    return { path = d.path, args = args }
-end
-
--- hl.dsp and its namespaces. `kind` is "fn", a namespace's spec table, or
--- nil when there are no stubs (then any name goes).
-local function dspNode(path, kind)
-    return setmetatable({}, {
-        __index = function(_, k)
-            if type(k) ~= "string" then
-                return nil
-            end
-            local full = path == "" and k or path .. "." .. k
-            if spec then
-                if type(kind) ~= "table" or kind[k] == nil then
-                    error("hl.dsp." .. full .. " is not a dispatcher", 2)
-                end
-                local sub = kind[k]
-                return dspNode(full, sub == "fn" and "fn" or spec[sub])
-            end
-            return dspNode(full, nil)
-        end,
-        __call = function(_, ...)
-            if spec and kind ~= "fn" then
-                error("hl.dsp." .. path .. " is a namespace, not a dispatcher", 2)
-            end
-            return setmetatable({ path = path, n = select("#", ...), args = { ... } }, Dispatcher)
-        end,
-    })
-end
-
--- ── The stand-in hl ─────────────────────────────────────────────────────────
-
--- Callable, indexable, concatenable nothing, for every hl call whose result
--- the config might keep or chain (hl.get_active_monitor():…, rules, timers).
--- A numeric index is nil, so a query's list (hl.get_windows()) reads as
--- empty: ipairs over a Nothing that answered [1], [2], … never ended.
-local Nothing
-Nothing = setmetatable({}, {
-    __call = function() return Nothing end,
-    __index = function(_, k)
-        if type(k) == "number" then
-            return nil
-        end
-        return Nothing
-    end,
-    __concat = function(a, b) return (a == Nothing and "" or tostring(a)) .. (b == Nothing and "" or tostring(b)) end,
-    __tostring = function() return "" end,
-    __len = function() return 0 end,
-})
-
-local Keybind = {
-    __index = {
-        remove = function() end,
-        unbind = function() end,
-        set_enabled = function() end,
-        is_enabled = function() return true end,
-    },
-}
-
-local binds, unbinds, prints = {}, {}, {}
-local submap = ""
-
--- The config frame an hl call came from: the nearest file under `dir`.
-local function caller()
-    for level = 3, 40 do
-        local info = getinfo(level, "Sl")
-        if not info then
-            break
-        end
-        local src = info.source
-        if src:sub(1, 1) == "@" and src:sub(2, #dir + 1) == dir then
-            return src:sub(#dir + 3), info.currentline
-        end
-    end
-    return "?", 0
-end
-
-local function describe(dsp)
-    local mt = getmetatable(dsp)
-    if mt == Dispatcher then
-        return Dispatcher.__qsDescribe(dsp)
-    elseif type(dsp) == "function" then
-        return { path = "<function>", args = {} }
-    elseif dsp == nil then
-        return { path = "<nil>", args = {} }
-    end
-    return { path = "<" .. type(dsp) .. ">", args = {} }
-end
-
-hl = setmetatable({}, { __index = function() return Nothing end })
-hl.dsp = dspNode("", spec and spec[""])
-
-function hl.bind(keys, dsp, opts)
-    local file, line = caller()
-    binds[#binds + 1] = {
-        keys = type(keys) == "string" and keys or tostring(keys),
-        dsp = describe(dsp),
-        opts = type(opts) == "table" and opts or nil,
-        submap = submap,
-        file = file,
-        line = line,
-    }
-    return setmetatable({}, Keybind)
-end
-
-function hl.unbind(keys)
-    local file, line = caller()
-    unbinds[#unbinds + 1] = { keys = tostring(keys), file = file, line = line }
-end
-
-function hl.define_submap(name, a, b)
-    local fn = type(a) == "function" and a or b
-    local outer = submap
-    submap = tostring(name)
-    if type(fn) == "function" then
-        fn()
-    end
-    submap = outer
-end
-
-function hl.get_current_submap()
-    return submap
-end
-
-function hl.version()
-    return "0.0.0"
-end
+local spec = probe.loadSpec(resolveStubs(arg[3]), realOpen)
+local state = probe.makeHl(dir, spec, getinfo)
+hl = state.hl
 
 -- ── A sandbox for the rest ──────────────────────────────────────────────────
+
+local prints = {}
 
 local function capture(...)
     local parts = {}
@@ -376,6 +167,37 @@ package.loadlib = refuse
 package.cpath = ""
 package.path = cleanDir .. "/?.lua;" .. cleanDir .. "/?/init.lua"
 
+local function resolveFiles(safeFolder, leaf, path)
+    if not leaf:find("%*") then
+        return { path:find("%.lua$") and path or path .. ".lua" }
+    end
+    local files = {}
+    local pat = "^" .. leaf:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*") .. "$"
+    local ls = realPopen("ls -1 -- '" .. safeFolder:gsub("'", "'\\''") .. "' 2>/dev/null")
+    if ls then
+        for entry in ls:lines() do
+            if entry:find(pat) then
+                files[#files + 1] = safeFolder .. "/" .. entry
+            end
+        end
+        ls:close()
+    end
+    table.sort(files)
+    return files
+end
+
+local function loadChunk(file)
+    local sf, fErr = safePath(file)
+    if not sf then
+        error(fErr, 2)
+    end
+    local chunk, err = realLoadfile(sf)
+    if not chunk then
+        error(err, 2)
+    end
+    return chunk()
+end
+
 -- rise: Hyprland's require also takes a path relative to the requiring file,
 -- with a `*` glob in its last part (`require("./modules/*.lua")` loads every
 -- match, in name order). Plain module names go to Lua's own require.
@@ -395,33 +217,9 @@ require = function(name)
     if not safeFolder then
         error(folderErr, 2)
     end
-    local files = {}
-    if leaf:find("%*") then
-        local pat = "^" .. leaf:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*") .. "$"
-        local ls = realPopen("ls -1 -- '" .. safeFolder:gsub("'", "'\\''") .. "' 2>/dev/null")
-        if ls then
-            for entry in ls:lines() do
-                if entry:find(pat) then
-                    files[#files + 1] = safeFolder .. "/" .. entry
-                end
-            end
-            ls:close()
-        end
-        table.sort(files)
-    else
-        files[1] = path:find("%.lua$") and path or path .. ".lua"
-    end
     local last
-    for _, file in ipairs(files) do
-        local sf, fErr = safePath(file)
-        if not sf then
-            error(fErr, 2)
-        end
-        local chunk, err = realLoadfile(sf)
-        if not chunk then
-            error(err, 2)
-        end
-        last = chunk()
+    for _, file in ipairs(resolveFiles(safeFolder, leaf, path)) do
+        last = loadChunk(file)
     end
     return last
 end
@@ -441,11 +239,11 @@ end
 
 sethook()
 
-stdout:write(encode({
+stdout:write(probe.encode({
     ok = ok,
     error = ok and "" or tostring(err),
-    binds = binds,
-    unbinds = unbinds,
+    binds = state.binds,
+    unbinds = state.unbinds,
     prints = prints,
     strict = spec ~= nil,
 }), "\n")

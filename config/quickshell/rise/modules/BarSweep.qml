@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 Rectangle {
     id: sweep
 
-    required property var theme
+    required property QtObject theme
     property color tint: sweep.theme.seal
     property real band: 0.13
     property real strength: 0.0

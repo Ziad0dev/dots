@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
@@ -5,7 +7,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
     property string gid: "G12"
 
     visible: implicitWidth > 0.5
@@ -89,7 +91,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "gpuVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "gpu" }
 
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -104,7 +106,7 @@ Item {
                 Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "nvtop"])
                 return
             }
-            root.popout.click("gpuVisible")
+            root.popout.click("gpu")
         }
     }
 }

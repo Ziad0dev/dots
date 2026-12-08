@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     property string colorGid: "G3"
     readonly property color contentColor: root.seal
 

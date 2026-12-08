@@ -1,13 +1,15 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Services.UPower
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     // event-driven UPower data — updates instantly on plug / unplug
-    readonly property var dev: UPower.displayDevice
+    readonly property variant dev: UPower.displayDevice
     readonly property bool hasBattery: dev !== null && dev.isLaptopBattery
     readonly property int percent: {
         if (!dev) return 0
@@ -197,7 +199,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "batteryVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "battery" }
 
     MouseArea {
         anchors.fill: parent
@@ -208,7 +210,7 @@ Item {
         // left: the battery; right: the power profiles
         onClicked: (e) => {
             tip.hide()
-            root.popout.click(e.button === Qt.RightButton ? "powerProfileVisible" : "batteryVisible")
+            root.popout.click(e.button === Qt.RightButton ? "powerProfile" : "battery")
         }
     }
 }

@@ -1,9 +1,8 @@
 # Offline: knowledge, maps and AI without the internet
 
-`flakes/offline` keeps a library, a planet map, local AI and a way to rebuild
+`pkgs/offline` keeps a library, a planet map, local AI and a way to rebuild
 this machine on local drives, so they all keep working with no internet. It's
-a NixOS module (`zi.offline`), usable on its own as a flake
-(`nixosModules.default`); `modules/offline.nix` turns it on for the desktop.
+a NixOS module (`zi.offline`, `pkgs/offline/module.nix`); `modules/offline.nix` turns it on for the desktop.
 The idea is the same as Project N.O.M.A.D.'s offline survival server, built
 from NixOS services instead of containers.
 
@@ -20,7 +19,7 @@ from NixOS services instead of containers.
 | Desktop | Kiwix reader, CoMaps (offline maps with search and routing; download regions in the app), CyberChef | — |
 | Comms | JS8Call, Fldigi, WSJT-X, CHIRP, Direwolf, SDR++, Gqrx, rtl-sdr, Meshtastic CLI, and the Meshtastic web client at port 8094 | — |
 
-Library sets (`flakes/offline/catalog.nix`, sizes approximate):
+Library sets (`pkgs/offline/catalog.nix`, sizes approximate):
 
 | Set | Holds | Size |
 |---|---|---|

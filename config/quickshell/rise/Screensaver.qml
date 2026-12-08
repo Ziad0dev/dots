@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -21,8 +23,8 @@ import Quickshell.Wayland
 // when someone comes back, which is activity anyway.
 Item {
     id: saver
-    required property var root      // the theme (palette, fonts, clock12h)
-    required property var screens   // VariantRoot.outputScreens: every real output
+    required property QtObject root      // the theme (palette, fonts, clock12h)
+    required property list<ShellScreen> screens   // VariantRoot.outputScreens: every real output
 
     property bool active: false
     property bool paused: false
@@ -45,7 +47,7 @@ Item {
             model: saver.screens
 
             PanelWindow {
-                required property var modelData
+                required property variant modelData
                 screen: modelData
 
                 anchors { top: true; bottom: true; left: true; right: true }

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: gpuPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -26,13 +28,13 @@ PanelWindow {
         ? Math.max(0, Math.min(100, root.gpuPowerW / root.gpuPowerLimitW * 100))
         : 0
 
-    property real reveal: root.gpuVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("gpu") ? 1 : 0
     Behavior on reveal {
         Anim { kind: "effects" }
     }
     visible: reveal > 0.001
-        || (root.popout.last === "gpuVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.gpuVisible && !root.popout.hoverMode
+        || (root.popout.last === "gpu" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("gpu") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: gpuPanel.root.popout.hoverMode
@@ -45,13 +47,13 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.gpuVisible = false
+        onClicked: root.closePanel("gpu")
     }
 
     PopoutClip {
         id: popClip
         root: gpuPanel.root
-        flag: "gpuVisible"
+        flag: "gpu"
         card: card
         Rectangle {
             id: card
@@ -65,11 +67,11 @@ PanelWindow {
             x: popClip.cardX
             y: popClip.cardY
             opacity: gpuPanel.reveal
-            focus: root.gpuVisible
+            focus: root.isPanelOpen("gpu")
 
             Keys.onPressed: function(event) {
                 if (event.key === Qt.Key_Escape) {
-                    root.gpuVisible = false;
+                    root.closePanel("gpu");
                     event.accepted = true;
                 }
             }
@@ -107,7 +109,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.gpuVisible = false
+                            onClicked: root.closePanel("gpu")
                         }
                     }
                 }
@@ -146,7 +148,7 @@ PanelWindow {
                     ] : []
 
                     Item {
-                        required property var modelData
+                        required property variant modelData
                         width: col.width
                         height: 16
 
@@ -201,7 +203,7 @@ PanelWindow {
                         ] : []
 
                         Item {
-                            required property var modelData
+                            required property variant modelData
                             width: (col.width - 8) / 2
                             height: 14
                             UiText {

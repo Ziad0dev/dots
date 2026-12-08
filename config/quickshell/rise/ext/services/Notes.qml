@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/services/Notes.qml), GPL-3.0-or-later.
 import QtQuick
 import QtCore
@@ -9,12 +10,12 @@ import qs.ext.components
 QtObject {
     id: root
 
-    property var notes: []
-    property var categories: ["notes"]
+    property variant notes: []
+    property list<string> categories: ["notes"]
     property string currentCategory: "notes"
-    property var categoryCommands: ({})
-    property var categoryKeepOpen: ({})
-    property bool sortDescending: true  // New property for sort order
+    property variant categoryCommands: ({})
+    property variant categoryKeepOpen: ({})
+    property bool sortDescending: true
 
     // Commands from ipc-commands.json (scripts/gen-ipc-commands.py) land here
     readonly property string ipcCategory: "IPC Toggle"
@@ -29,7 +30,7 @@ QtObject {
         property string currentCategoryData: "notes"
         property string categoryCommandsData: "{}"
         property string categoryKeepOpenData: "{}"
-        property string sortDescendingData: "true"  // New store property
+        property string sortDescendingData: "true"
         // Commands already seeded from ipc-commands.json, so deleted ones stay deleted
         property string seededIpcData: "[]"
     }
@@ -43,108 +44,92 @@ QtObject {
         onLoaded: root.mergeIpcCommands()
     }
 
+    function _parseJson(raw, fallback, label) {
+        try {
+            return JSON.parse(raw)
+        } catch (e) {
+            console.warn("Failed to load " + label + ":", e)
+            return fallback
+        }
+    }
+
     function load() {
-        try {
-            var loadedNotes = JSON.parse(store.data)
-            // Ensure old notes without subtext are properly handled
-            notes = loadedNotes.map(function(note) {
-                if (note.subtext === undefined) {
-                    note.subtext = ""
-                }
-                return note
-            })
-        } catch (e) {
-            console.warn("Failed to load notes:", e)
-            notes = []
-        }
+        const loadedNotes = _parseJson(store.data, [], "notes")
+        notes = loadedNotes.map(function(note) {
+            if (note.subtext === undefined) note.subtext = ""
+            return note
+        })
 
-        try {
-            var loadedCategories = JSON.parse(store.categoriesData)
-            if (loadedCategories.indexOf("notes") === -1) {
-                loadedCategories.unshift("notes")
-            }
-            categories = loadedCategories
-        } catch (e) {
-            console.warn("Failed to load categories:", e)
-            categories = ["notes"]
-        }
+        const loadedCategories = _parseJson(store.categoriesData, ["notes"], "categories")
+        if (loadedCategories.indexOf("notes") === -1)
+            loadedCategories.unshift("notes")
+        categories = loadedCategories
 
-        try {
-            var loadedCommands = JSON.parse(store.categoryCommandsData)
-            categoryCommands = loadedCommands
-        } catch (e) {
-            console.warn("Failed to load category commands:", e)
-            categoryCommands = {}
-        }
-
-        // Load keep-open settings
-        try {
-            var loadedKeepOpen = JSON.parse(store.categoryKeepOpenData)
-            categoryKeepOpen = loadedKeepOpen
-        } catch (e) {
-            console.warn("Failed to load category keep-open settings:", e)
-            categoryKeepOpen = {}
-        }
-
-        // Load sort order preference
-        try {
-            sortDescending = store.sortDescendingData === "true"
-        } catch (e) {
-            console.warn("Failed to load sort order:", e)
-            sortDescending = true
-        }
-
+        categoryCommands = _parseJson(store.categoryCommandsData, {}, "category commands")
+        categoryKeepOpen = _parseJson(store.categoryKeepOpenData, {}, "category keep-open settings")
+        sortDescending = store.sortDescendingData === "true"
         currentCategory = store.currentCategoryData || "notes"
 
         loaded = true
         mergeIpcCommands()
     }
 
+    function _normCmd(s) {
+        return s.trim().split(/\s+/).join(" ")
+    }
+
+    function _refreshSubtext(updated, idx, subtext) {
+        const note = updated[idx]
+        const old = note.subtext || ""
+        const base = subtext.split(" · ")[0]
+        if (old === subtext || (old !== "" && old !== base && old.indexOf(base + " · ") !== 0))
+            return false
+        updated[idx] = {
+            id: note.id,
+            text: note.text,
+            subtext: subtext,
+            time: note.time,
+            category: note.category
+        }
+        return true
+    }
+
+    function _ensureIpcCategory() {
+        if (categories.indexOf(ipcCategory) !== -1) return
+        categories = categories.concat([ipcCategory])
+        const newCommands = JSON.parse(JSON.stringify(categoryCommands))
+        newCommands[ipcCategory] = "$text"
+        categoryCommands = newCommands
+        const newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
+        newKeepOpen[ipcCategory] = false
+        categoryKeepOpen = newKeepOpen
+    }
+
+    function _indexPresentIpc() {
+        const present = {}
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].category === ipcCategory) present[_normCmd(notes[i].text)] = i
+        }
+        return present
+    }
+
     function mergeIpcCommands() {
         if (!loaded) return
-        var entries, seeded
-        try {
-            entries = JSON.parse(ipcFile.text())
-        } catch (e) {
-            return
-        }
-        try {
-            seeded = JSON.parse(store.seededIpcData)
-        } catch (e) {
-            seeded = []
-        }
+        let entries
+        try { entries = JSON.parse(ipcFile.text()) } catch (e) { return }
+        const seeded = _parseJson(store.seededIpcData, [], "seeded ipc")
+        const present = _indexPresentIpc()
+        const added = []
+        const updated = notes.slice()
+        const newSeeded = seeded.slice()
+        let changed = false
 
-        var norm = function(s) { return s.trim().split(/\s+/).join(" ") }
-        var present = {}
-        for (var i = 0; i < notes.length; i++) {
-            if (notes[i].category === ipcCategory) present[norm(notes[i].text)] = i
-        }
-
-        var added = []
-        var updated = notes.slice()
-        var changed = false
-        var newSeeded = seeded.slice()
-        for (var j = 0; j < entries.length; j++) {
-            var cmd = norm(entries[j].text)
-            var subtext = entries[j].subtext || ""
+        for (let j = 0; j < entries.length; j++) {
+            const cmd = _normCmd(entries[j].text)
+            const subtext = entries[j].subtext || ""
             if (seeded.indexOf(cmd) === -1) newSeeded.push(cmd)
-
-            // Refresh generated sub-notes ("Toggle X" or "Toggle X · KEY") when the
-            // keybind changes; hand-written ones are left alone
             if (present[cmd] !== undefined) {
-                var note = updated[present[cmd]]
-                var old = note.subtext || ""
-                var base = subtext.split(" · ")[0]
-                if (old !== subtext && (old === "" || old === base || old.indexOf(base + " · ") === 0)) {
-                    updated[present[cmd]] = {
-                        id: note.id,
-                        text: note.text,
-                        subtext: subtext,
-                        time: note.time,
-                        category: note.category
-                    }
-                    changed = true
-                }
+                if (_refreshSubtext(updated, present[cmd], subtext)) changed = true
                 continue
             }
             if (seeded.indexOf(cmd) !== -1) continue
@@ -158,15 +143,7 @@ QtObject {
         }
         if (added.length === 0 && !changed && newSeeded.length === seeded.length) return
 
-        if (categories.indexOf(ipcCategory) === -1) {
-            categories = categories.concat([ipcCategory])
-            var newCommands = JSON.parse(JSON.stringify(categoryCommands))
-            newCommands[ipcCategory] = "$text"
-            categoryCommands = newCommands
-            var newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
-            newKeepOpen[ipcCategory] = false
-            categoryKeepOpen = newKeepOpen
-        }
+        _ensureIpcCategory()
         notes = added.concat(updated)
         store.seededIpcData = JSON.stringify(newSeeded)
         save()
@@ -183,8 +160,8 @@ QtObject {
 
     function add(text, category, subtext) {
         if (text.trim() === "") return
-        var cat = category || currentCategory
-        var newNotes = notes.slice()
+        const cat = category || currentCategory
+        const newNotes = notes.slice()
         newNotes.unshift({
             id: Date.now() + Math.random(),
             text: text,
@@ -200,22 +177,20 @@ QtObject {
         if (index < 0 || index >= notes.length) return
         if (text.trim() === "") return
 
-        var newNotes = notes.slice()
-        // Manually copy properties instead of using spread operator
-        var updatedNote = {
+        const newNotes = notes.slice()
+        newNotes[index] = {
             id: newNotes[index].id,
             text: text,
             subtext: subtext || "",
             time: newNotes[index].time,
             category: category || newNotes[index].category
         }
-        newNotes[index] = updatedNote
         notes = newNotes
         save()
     }
 
     function remove(index) {
-        var newNotes = notes.slice()
+        const newNotes = notes.slice()
         newNotes.splice(index, 1)
         notes = newNotes
         save()
@@ -225,16 +200,15 @@ QtObject {
         if (categoryName.trim() === "") return
         if (categories.indexOf(categoryName) !== -1) return
 
-        var newCategories = categories.slice()
+        const newCategories = categories.slice()
         newCategories.push(categoryName)
         categories = newCategories
 
-        // Initialize with no command and keep-open false
-        var newCommands = JSON.parse(JSON.stringify(categoryCommands))
+        const newCommands = JSON.parse(JSON.stringify(categoryCommands))
         newCommands[categoryName] = ""
         categoryCommands = newCommands
 
-        var newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
+        const newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
         newKeepOpen[categoryName] = false
         categoryKeepOpen = newKeepOpen
 
@@ -245,87 +219,67 @@ QtObject {
         Quickshell.execDetached(["wl-copy", "--", text])
     }
 
+    function _execTokens(text, keepOpen) {
+        const argv = String(text || "").trim().split(/\s+/).filter(s => s.length > 0)
+        if (argv.length === 0) return
+        const cmd = keepOpen ? ["ghostty", "--wait-after-command=true", "-e"].concat(argv) : argv
+        Quickshell.execDetached(cmd)
+    }
+
+    function _execShell(command, text, keepOpen) {
+        // Pass note text as positional "$1" instead of splicing into sh -c.
+        const finalCommand = command.replace(/"\$(?:text|note)"|\$(?:text|note)/g, '"$1"')
+        const cmd = keepOpen
+            ? ["ghostty", "--wait-after-command=true", "-e", "sh", "-c", finalCommand, "sh", text]
+            : ["sh", "-c", finalCommand, "sh", text]
+        Quickshell.execDetached(cmd)
+    }
+
     function executeNote(note) {
         if (!note) return
+        const command = (categoryCommands[note.category] || "").trim()
+        const keepOpen = categoryKeepOpen[note.category] || false
 
-        var command = categoryCommands[note.category] || ""
-        var keepOpen = categoryKeepOpen[note.category] || false
-
-        if (command.trim() === "") {
-            var textToCopy = note.text
-            if (note.subtext && note.subtext.trim() !== "") {
-                textToCopy += "\n\n" + note.subtext
-            }
-            copy(textToCopy)
+        if (command === "") {
+            const extra = (note.subtext && note.subtext.trim() !== "") ? ("\n\n" + note.subtext) : ""
+            copy(note.text + extra)
             return
         }
-
         // IPC Toggle notes store a full command string with "$text" as the
         // template; execute its tokens directly without a shell.
-        if (command.trim() === "$text" || command.trim() === "$note") {
-            var argv = String(note.text || "").trim().split(/\s+/).filter(function(s) { return s.length > 0 })
-            if (argv.length === 0) return
-            if (keepOpen) {
-                Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e"].concat(argv))
-            } else {
-                Quickshell.execDetached(argv)
-            }
+        if (command === "$text" || command === "$note") {
+            _execTokens(note.text, keepOpen)
             return
         }
-
-        // Pass note text as positional "$1" instead of splicing into sh -c.
-        var finalCommand = command.replace(/"\$(?:text|note)"|\$(?:text|note)/g, '"$1"')
-
-        if (keepOpen) {
-            // Keep terminal open after command finishes
-            Quickshell.execDetached(["ghostty", "--wait-after-command=true", "-e", "sh", "-c", finalCommand, "sh", note.text])
-        } else {
-            // Run directly without a terminal — GUI apps won't get killed
-            Quickshell.execDetached(["sh", "-c", finalCommand, "sh", note.text])
-        }
+        _execShell(command, note.text, keepOpen)
     }
 
     function removeCategory(categoryName) {
-        if (categoryName === "notes") return // Cannot remove default category
+        if (categoryName === "notes") return
+        const newCategories = categories.slice()
+        const index = newCategories.indexOf(categoryName)
+        if (index === -1) return
 
-        var newCategories = categories.slice()
-        var index = newCategories.indexOf(categoryName)
-        if (index !== -1) {
-            newCategories.splice(index, 1)
-            categories = newCategories
+        newCategories.splice(index, 1)
+        categories = newCategories
 
-            // Remove category command
-            var newCommands = JSON.parse(JSON.stringify(categoryCommands))
-            delete newCommands[categoryName]
-            categoryCommands = newCommands
+        const newCommands = JSON.parse(JSON.stringify(categoryCommands))
+        delete newCommands[categoryName]
+        categoryCommands = newCommands
 
-            // Remove keep-open setting
-            var newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
-            delete newKeepOpen[categoryName]
-            categoryKeepOpen = newKeepOpen
+        const newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
+        delete newKeepOpen[categoryName]
+        categoryKeepOpen = newKeepOpen
 
-            // Remove all notes in this category
-            var newNotes = []
-            for (var i = 0; i < notes.length; i++) {
-                if (notes[i].category !== categoryName) {
-                    newNotes.push(notes[i])
-                }
-            }
-            notes = newNotes
-
-            // Switch to default if current category was removed
-            if (currentCategory === categoryName) {
-                currentCategory = "notes"
-            }
-
-            save()
-        }
+        notes = notes.filter(n => n.category !== categoryName)
+        if (currentCategory === categoryName)
+            currentCategory = "notes"
+        save()
     }
 
     function setCategoryCommand(categoryName, command) {
         if (!categoryName) return
-
-        var newCommands = JSON.parse(JSON.stringify(categoryCommands))
+        const newCommands = JSON.parse(JSON.stringify(categoryCommands))
         newCommands[categoryName] = command
         categoryCommands = newCommands
         save()
@@ -333,8 +287,7 @@ QtObject {
 
     function setCategoryKeepOpen(categoryName, keepOpen) {
         if (!categoryName) return
-
-        var newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
+        const newKeepOpen = JSON.parse(JSON.stringify(categoryKeepOpen))
         newKeepOpen[categoryName] = keepOpen
         categoryKeepOpen = newKeepOpen
         save()
@@ -351,31 +304,13 @@ QtObject {
     }
 
     function getNotesForCategory(categoryName) {
-        var filtered = []
-        for (var i = 0; i < notes.length; i++) {
-            if (notes[i].category === categoryName) {
-                filtered.push(notes[i])
-            }
-        }
-
-        // Return in current sort order (newest first by default)
-        if (sortDescending) {
-            return filtered
-        } else {
-            // Reverse the array to show oldest first
-            var reversed = []
-            for (var j = filtered.length - 1; j >= 0; j--) {
-                reversed.push(filtered[j])
-            }
-            return reversed
-        }
+        const filtered = notes.filter(n => n.category === categoryName)
+        return sortDescending ? filtered : filtered.slice().reverse()
     }
 
     function findNoteIndex(noteId) {
-        for (var i = 0; i < notes.length; i++) {
-            if (notes[i].id === noteId) {
-                return i
-            }
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].id === noteId) return i
         }
         return -1
     }

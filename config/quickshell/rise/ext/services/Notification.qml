@@ -12,9 +12,9 @@ import QtQuick
 Singleton {
     id: root
 
-    property var data: []
-    property var popups: []
-    property var history: data
+    property variant data: []
+    property variant popups: []
+    property variant history: data
 
     function removeById(id) {
         const i = data.findIndex(n => n && n.notification && n.notification.id === id);

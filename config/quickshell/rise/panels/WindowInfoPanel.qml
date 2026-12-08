@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,7 +16,7 @@ import "dash"
 // and runs on a second press within 4s. Grows out of the bar.
 PanelWindow {
     id: wi
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -23,13 +25,13 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "dots-windowinfo"
-    WlrLayershell.keyboardFocus: root.windowInfoVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.isPanelOpen("windowInfo") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     M3Palette { id: m3; root: wi.root }
 
     // ── the window, pinned on open ──
-    property var info: null                 // hyprctl activewindow -j
-    property var toplevel: null             // its Wayland toplevel, for the preview
+    property variant info: null                 // hyprctl activewindow -j
+    property variant toplevel: null             // its Wayland toplevel, for the preview
     readonly property string addr: info ? String(info.address || "") : ""
     readonly property string selector: "address:" + addr
     Process {
@@ -55,7 +57,7 @@ PanelWindow {
     function act(lua, close) {
         if (!info) return
         Quickshell.execDetached(["hyprctl", "dispatch", lua])
-        if (close) root.windowInfoVisible = false
+        if (close) root.closePanel("windowInfo")
         else refreshSoon.restart()
     }
     Timer { id: refreshSoon; interval: 150; onTriggered: wi.refresh() }
@@ -67,16 +69,16 @@ PanelWindow {
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
     Component.onCompleted: { loaded = true; refresh() }
-    property real reveal: loaded && root.windowInfoVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("windowInfo") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.windowInfoVisible ? "spatial" : "exit" }
+        Anim { kind: root.isPanelOpen("windowInfo") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
     onVisibleChanged: if (visible) { killArmed = false; refresh() }
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.windowInfoVisible = false
+        onClicked: root.closePanel("windowInfo")
     }
 
     FrameCard { root: wi.root; card: card; reveal: wi.reveal; edge: "bar" }
@@ -95,9 +97,9 @@ PanelWindow {
 
         opacity: wi.reveal
         transform: Translate { y: (root.barPosition === "bottom" ? 1 : -1) * (1 - wi.reveal) * 40 }
-        focus: root.windowInfoVisible
+        focus: root.isPanelOpen("windowInfo")
         Keys.onPressed: function (e) {
-            if (e.key === Qt.Key_Escape) { root.windowInfoVisible = false; e.accepted = true }
+            if (e.key === Qt.Key_Escape) { root.closePanel("windowInfo"); e.accepted = true }
             else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_9) { wi.act(wi.dsp("move", "workspace = " + (e.key - Qt.Key_0)), false); e.accepted = true }
             else if (e.key === Qt.Key_F) { wi.act(wi.dsp("float", "action = \"toggle\""), false); e.accepted = true }
             else if (e.key === Qt.Key_P) { wi.act(wi.dsp("pin", "action = \"toggle\""), false); e.accepted = true }
@@ -185,7 +187,7 @@ PanelWindow {
                                                                   .filter(function (x) { return x }).join(" · ") }
                             ]
                             delegate: Row {
-                                required property var modelData
+                                required property variant modelData
                                 width: parent.width
                                 spacing: 10
                                 height: 26

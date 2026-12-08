@@ -34,8 +34,8 @@ let
     # live: the checkout's themes; pure: the ones in the store
     text = ''
       export DOTS_DIR="''${DOTS_DIR:-${cfg.src}}"
-    ''
-    + builtins.readFile ../scripts/themectl.sh;
+      exec ${pkgs.dots-cli}/bin/dots-cli themectl "$@"
+    '';
   };
 in
 {

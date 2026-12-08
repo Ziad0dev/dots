@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
@@ -5,7 +7,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
     property string gid: "G17"
 
     visible: implicitWidth > 0.5
@@ -62,7 +64,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "storageVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "storage" }
 
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -77,7 +79,7 @@ Item {
                 Quickshell.execDetached(["ghostty", "--class=com.dots.float.lg", "-e", "yazi", "/"])
                 return
             }
-            root.popout.click("storageVisible")
+            root.popout.click("storage")
         }
     }
 }

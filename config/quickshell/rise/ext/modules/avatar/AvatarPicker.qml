@@ -60,12 +60,6 @@ Item {
 
     Rectangle {
         id: dockCard
-
-        PanelDecor {
-            visible: !dock.framed
-            radius: dockCard.radius
-            title: "avatar"
-        }
         x: dock.cardX
         y: dock.cardY
         opacity: dock.reveal
@@ -78,7 +72,7 @@ Item {
         width:  folderModel.count === 0 ? 300 : Math.min(folderModel.count, 5) * 88 + 24
         height: 104
 
-        radius: dock.framed ? dock.radius : Services.DesktopTheme.rad(24)
+        radius: dock.framed ? dock.radius : 24
         color:  dock.framed ? "transparent" : Colors.surface_container
 
         // bottom shadow strip
@@ -163,7 +157,7 @@ Item {
 
                     width:  68
                     height: 68
-                    radius: Services.DesktopTheme.rad(16)
+                    radius: 16
                     clip:   true
 
                     // scale: unselected tiles shrink slightly so the selected one pops
@@ -206,7 +200,7 @@ Item {
                     anchors.bottom: parent.bottom
                     width:  cell.sel ? 16 : 4
                     height: 3
-                    radius: Services.DesktopTheme.rad(2)
+                    radius: 2
                     color:  Colors.primary
                     opacity: cell.sel ? 1.0 : cell.hov ? 0.4 : 0.0
                     Behavior on width   { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }

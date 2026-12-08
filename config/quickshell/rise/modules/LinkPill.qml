@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
@@ -6,10 +8,10 @@ import Quickshell
 Rectangle {
     id: btn
 
-    required property var root
+    required property QtObject root
     property string label: ""
     property string url: ""
-    property var command: null
+    property variant command: null
     signal launched()
 
     implicitWidth: btnText.implicitWidth + 12

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Shapes
 import "Occult.js" as Occult
@@ -7,13 +9,13 @@ import "Occult.js" as Occult
 // small circle and ends on a bar, as sigils are drawn.
 Item {
     id: s
-    required property var dash
+    required property QtObject dash
     property string word: ""
     property string legend: ""
     property color ink: dash.bloodText
     property color ringInk: dash.outlineVariant
 
-    readonly property var cells: Occult.sigil(word)
+    readonly property variant cells: Occult.sigil(word)
     readonly property real r: Math.min(width, height) / 2
     readonly property real gridR: r * 0.46                   // half the square's span
     function pt(c) {

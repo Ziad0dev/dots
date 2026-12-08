@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../IconMap.js" as IconMap
 
@@ -5,7 +7,7 @@ import "../IconMap.js" as IconMap
 // styleIconLabels, its Material Symbols glyph. One recipe for both styles.
 Item {
     id: lbl
-    required property var root
+    required property QtObject root
     property string label: ""
     property string glyph: ""
     property color tint: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.6)

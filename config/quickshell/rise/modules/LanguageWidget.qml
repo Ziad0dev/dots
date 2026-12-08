@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -7,7 +9,7 @@ Item {
     id: rootMod
     // folded readings show while true (the bar sets it from hover)
     property bool detail: true
-    required property var root
+    required property QtObject root
 
     LanguageData { id: lang }
     readonly property string activeLabel: lang.activeLabel
@@ -59,7 +61,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "langVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "language" }
 
     MouseArea {
         anchors.fill: parent
@@ -70,7 +72,7 @@ Item {
         onWheel: (e) => lang.cycle(e.angleDelta.y > 0 ? 1 : -1)
         onClicked: {
             tip.hide()
-            root.popout.click("langVisible")
+            root.popout.click("language")
         }
     }
 }

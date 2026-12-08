@@ -10,61 +10,84 @@ Writes ~/.cache/claude-usage.json in the format the widget reads. The 5h/7d
 percentages come straight from the server; the token breakdown shown in the
 tooltip is a lightweight local count over the current 5h window.
 """
-import json, os, re, subprocess, sys, urllib.request, urllib.error
-from datetime import datetime, timezone
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
-CRED_FILE  = Path.home() / ".claude" / ".credentials.json"
-CACHE_FILE = Path.home() / ".cache"  / "claude-usage.json"
-PROJECTS   = Path.home() / ".claude" / "projects"
-ENDPOINT   = "https://api.anthropic.com/api/oauth/usage"
+CRED_FILE = Path.home() / ".claude" / ".credentials.json"
+CACHE_FILE = Path.home() / ".cache" / "claude-usage.json"
+PROJECTS = Path.home() / ".claude" / "projects"
+ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
 
 
-def write_cache(obj: dict) -> None:
+def write_cache(obj: dict[str, object]) -> None:
     """Write-then-rename: the widget polls this file, and a plain write_text()
     is visible half-written (truncated JSON) for a moment."""
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = CACHE_FILE.with_name(f"{CACHE_FILE.name}.{os.getpid()}.tmp")
     try:
-        tmp.write_text(json.dumps(obj))
+        tmp.write_text(json.dumps(obj), encoding="utf-8")
         os.replace(tmp, CACHE_FILE)
-    except Exception:
+    except BaseException:
         tmp.unlink(missing_ok=True)
         raise
 
 
 def claude_version() -> str:
     try:
-        out = subprocess.run(["claude", "--version"],
-                             capture_output=True, text=True, timeout=5).stdout
+        out = subprocess.run(
+            ["claude", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout
         m = re.search(r"\d+\.\d+\.\d+", out)
         if m:
             return m.group()
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         pass
     return "2.0.0"
 
 
 def access_token() -> str | None:
     try:
-        return json.loads(CRED_FILE.read_text())["claudeAiOauth"]["accessToken"]
-    except Exception:
-        return None
+        raw: object = json.loads(CRED_FILE.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            oauth = raw.get("claudeAiOauth")
+            if isinstance(oauth, dict) and isinstance(oauth.get("accessToken"), str):
+                return oauth["accessToken"]
+    except (OSError, ValueError):
+        pass
+    return None
 
 
-def fetch_usage(token: str) -> dict | None:
-    req = urllib.request.Request(ENDPOINT, headers={
-        "Authorization":  f"Bearer {token}",
-        "anthropic-beta": "oauth-2025-04-20",
-        "User-Agent":     f"claude-code/{claude_version()}",
-        "Content-Type":   "application/json",
-    })
+def fetch_usage(token: str) -> dict[str, object] | None:
+    req = urllib.request.Request(
+        ENDPOINT,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "anthropic-beta": "oauth-2025-04-20",
+            "User-Agent": f"claude-code/{claude_version()}",
+            "Content-Type": "application/json",
+        },
+    )
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read())
+            raw: object = json.loads(r.read())
+            return raw if isinstance(raw, dict) else None
     except urllib.error.HTTPError as e:
         sys.stderr.write(f"HTTP {e.code}: {e.reason}\n")
-    except Exception as e:
+    except (OSError, ValueError) as e:
         sys.stderr.write(f"fetch error: {e}\n")
     return None
 
@@ -72,95 +95,131 @@ def fetch_usage(token: str) -> dict | None:
 def iso_ts(s: str) -> int:
     try:
         return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
-    except Exception:
+    except ValueError:
         return 0
+
+
+def _int_val(d: dict[object, object], key: str) -> int:
+    v = d.get(key)
+    return int(v) if isinstance(v, int | float) and not isinstance(v, bool) else 0
+
+
+def _parse_json_dict(line: str) -> dict[object, object] | None:
+    if '"usage"' not in line:
+        return None
+    try:
+        e: object = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return e if isinstance(e, dict) else None
+
+
+def _line_tokens(line: str, since_ts: int) -> tuple[int, int, str] | None:
+    e = _parse_json_dict(line)
+    if e is None:
+        return None
+    msg = e.get("message")
+    if not isinstance(msg, dict) or msg.get("role") != "assistant":
+        return None
+    ts_str = str(e.get("timestamp") or "")
+    ts = iso_ts(ts_str)
+    u = msg.get("usage")
+    if ts < since_ts or not isinstance(u, dict):
+        return None
+    tok = (
+        _int_val(u, "input_tokens")
+        + _int_val(u, "output_tokens")
+        + _int_val(u, "cache_read_input_tokens")
+        + _int_val(u, "cache_creation_input_tokens")
+    )
+    return tok, ts, ts_str[:10]
 
 
 def count_tokens_since(since_ts: int) -> tuple[int, int, int]:
     """(tokens_in_window, tokens_in_last_hour, tokens_today) from local JSONL."""
-    now = datetime.now(timezone.utc).timestamp()
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    now_dt = datetime.now(UTC)
+    now = now_dt.timestamp()
+    today = now_dt.strftime("%Y-%m-%d")
     total = recent = today_total = 0
     for f in PROJECTS.glob("**/*.jsonl"):
         try:
-            if f.stat().st_mtime < since_ts:      # untouched before the window → skip fast
+            if f.stat().st_mtime < since_ts:
                 continue
             with f.open("r", encoding="utf-8", errors="replace") as fh:
                 for line in fh:
-                    if '"usage"' not in line:
+                    item = _line_tokens(line, since_ts)
+                    if item is None:
                         continue
-                    try:
-                        e = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if not isinstance(e, dict):
-                        continue
-                    msg = e.get("message")
-                    if not isinstance(msg, dict) or msg.get("role") != "assistant":
-                        continue
-                    ts = iso_ts(e.get("timestamp", ""))
-                    if ts < since_ts:
-                        continue
-                    u = msg.get("usage")
-                    if not isinstance(u, dict):
-                        continue
-                    tok = (u.get("input_tokens", 0) + u.get("output_tokens", 0)
-                           + u.get("cache_read_input_tokens", 0)
-                           + u.get("cache_creation_input_tokens", 0))
+                    tok, ts, day = item
                     total += tok
-                    if ts >= now - 3600:
-                        recent += tok
-                    if e.get("timestamp", "")[:10] == today:
-                        today_total += tok
+                    recent += tok if ts >= now - 3600 else 0
+                    today_total += tok if day == today else 0
         except OSError:
             continue
     return total, recent, today_total
 
 
-def main():
-    token = access_token()
-    data  = fetch_usage(token) if token else None
-
-    # Fall back to the last good cache if the fetch failed (e.g. token expired
-    # while Claude Code isn't running) — keeps the last numbers on screen.
-    if not data:
-        try:
-            cur = json.loads(CACHE_FILE.read_text())
+def _mark_stale() -> None:
+    try:
+        cur: object = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        if isinstance(cur, dict):
             cur["_source"] = "stale"
             write_cache(cur)
-        except (OSError, ValueError):
-            pass  # no cache yet, or a corrupt one: nothing to keep on screen
+    except (OSError, ValueError):
+        pass
+
+
+def _window_stats(data: dict[str, object], key: str) -> tuple[float, int]:
+    raw = data.get(key)
+    sec = raw if isinstance(raw, dict) else {}
+    util_raw = sec.get("utilization")
+    util = (
+        float(util_raw) / 100.0
+        if isinstance(util_raw, int | float) and not isinstance(util_raw, bool)
+        else 0.0
+    )
+    reset = iso_ts(str(sec.get("resets_at") or ""))
+    return util, reset
+
+
+def main() -> None:
+    token = access_token()
+    data = fetch_usage(token) if token else None
+    if not data:
+        _mark_stale()
         return
 
-    fh = data.get("five_hour") or {}
-    sd = data.get("seven_day") or {}
-    util5h  = (fh.get("utilization") or 0) / 100.0
-    util7d  = (sd.get("utilization") or 0) / 100.0
-    reset5h = iso_ts(fh.get("resets_at", ""))
-    reset7d = iso_ts(sd.get("resets_at", ""))
-
-    window_start = reset5h - 5 * 3600 if reset5h else int(datetime.now().timestamp()) - 5 * 3600
+    util5h, reset5h = _window_stats(data, "five_hour")
+    util7d, reset7d = _window_stats(data, "seven_day")
+    window_start = (
+        reset5h - 5 * 3600 if reset5h else int(datetime.now().timestamp()) - 5 * 3600
+    )
     tokens, recent, today_tokens = count_tokens_since(window_start)
     limit = int(tokens / util5h) if util5h > 0 and tokens else 0
-
-    out = {
-        "5h-utilization": f"{util5h:.4f}",
-        "5h-reset":       str(reset5h),
-        "7d-utilization": f"{util7d:.4f}",
-        "7d-reset":       str(reset7d),
-        "updated_at":     datetime.now().strftime("%H:%M:%S"),
-        "_written_at":    int(datetime.now().timestamp()),
-        "_source":        "oauth",
-        "_tokens_used":   tokens,
-        "_window_limit":  limit,
-        "_rate_per_hour": recent,
-        "_today_tokens":  today_tokens,
-        # either window running out blocks Claude Code, so judge by the worse one
-        "status": "rejected" if max(util5h, util7d) >= 1.0
-                  else "allowed_warning" if max(util5h, util7d) >= 0.9
-                  else "allowed",
-    }
-    write_cache(out)
+    worst = max(util5h, util7d)
+    status = (
+        "rejected"
+        if worst >= 1.0
+        else "allowed_warning"
+        if worst >= 0.9
+        else "allowed"
+    )
+    write_cache(
+        {
+            "5h-utilization": f"{util5h:.4f}",
+            "5h-reset": str(reset5h),
+            "7d-utilization": f"{util7d:.4f}",
+            "7d-reset": str(reset7d),
+            "updated_at": datetime.now().strftime("%H:%M:%S"),
+            "_written_at": int(datetime.now().timestamp()),
+            "_source": "oauth",
+            "_tokens_used": tokens,
+            "_window_limit": limit,
+            "_rate_per_hour": recent,
+            "_today_tokens": today_tokens,
+            "status": status,
+        }
+    )
 
 
 if __name__ == "__main__":

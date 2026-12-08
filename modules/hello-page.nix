@@ -134,6 +134,7 @@ in
       BACKUP_DIR = "${dir}/backups";
     };
     path = with pkgs; [
+      dots-cli
       python3
       sqlite
       coreutils

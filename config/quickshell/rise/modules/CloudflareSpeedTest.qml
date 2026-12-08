@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 Item {
@@ -9,8 +11,7 @@ Item {
     property bool online: true
     readonly property string phase: internalPhase
     readonly property bool running: internalPhase === "latency"
-                                    || internalPhase === "download"
-                                    || internalPhase === "upload"
+        || internalPhase === "download" || internalPhase === "upload"
     readonly property string edgeCode: internalEdgeCode
     readonly property string countryCode: internalCountryCode
     readonly property real pingMs: internalPingMs
@@ -30,21 +31,17 @@ Item {
     property string internalErrorText: ""
 
     property int runGeneration: 0
-    property var activeRequest: null
-    property var requestTimeoutHandler: null
+    property variant activeRequest: null
+    property variant requestTimeoutHandler: null
 
     property int latencyStep: 0
-    property var latencySamples: []
-    property var downloadSizes: [1000000, 5000000, 10000000, 25000000]
-    property int downloadIndex: 0
-    property int downloadRepeats: 0
-    property int selectedDownloadBytes: 0
-    property var downloadSamples: []
-    property var uploadSizes: [250000, 1000000, 5000000, 10000000]
-    property int uploadIndex: 0
-    property int uploadRepeats: 0
-    property int selectedUploadBytes: 0
-    property var uploadSamples: []
+    property variant latencySamples: []
+    property list<int> downloadSizes: [1000000, 5000000, 10000000, 25000000]
+    property int downloadIndex: 0; property int downloadRepeats: 0; property int selectedDownloadBytes: 0
+    property variant downloadSamples: []
+    property list<int> uploadSizes: [250000, 1000000, 5000000, 10000000]
+    property int uploadIndex: 0; property int uploadRepeats: 0; property int selectedUploadBytes: 0
+    property variant uploadSamples: []
 
     function median(values) {
         var sorted = values.slice()
@@ -67,14 +64,18 @@ Item {
         if (/^[A-Z]{2}$/.test(country)) internalCountryCode = country
     }
 
-    function finishFailure(nextPhase, message) {
-        ++runGeneration
+    function _stopTimersAndAbort() {
         requestTimer.stop()
         overallTimer.stop()
         requestTimeoutHandler = null
         var request = activeRequest
         activeRequest = null
         if (request) request.abort()
+    }
+
+    function finishFailure(nextPhase, message) {
+        ++runGeneration
+        _stopTimersAndAbort()
         internalErrorText = message
         internalPhase = nextPhase
         console.warn("Cloudflare speed test: " + message)
@@ -101,63 +102,62 @@ Item {
         }
     }
 
-    function sendRequest(method, url, body, binary, onSuccess, attempt) {
-        var generation = runGeneration
-        var xhr = new XMLHttpRequest()
-        var startedAt = 0
-        var headersAt = 0
-        var timedOut = false
-
-        xhr.onreadystatechange = function() {
-            if (generation !== runGeneration || timedOut) return
-            if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED && headersAt === 0)
-                headersAt = Date.now()
-            if (xhr.readyState !== XMLHttpRequest.DONE) return
-
-            requestTimer.stop()
-            requestTimeoutHandler = null
-            if (activeRequest === xhr) activeRequest = null
-            var finishedAt = Date.now()
-
-            if (xhr.status !== 200 || headersAt === 0) {
-                xhr.onreadystatechange = null
-                retryRequest(method, url, body, binary, onSuccess, attempt,
-                             xhr.status === 0 ? "Network request failed" : "Service unavailable")
-                return
-            }
-
-            var responseBytes = 0
-            if (binary && xhr.response) responseBytes = xhr.response.byteLength || 0
-            var result = {
-                startedAt: startedAt,
-                headersAt: headersAt,
-                finishedAt: finishedAt,
-                responseBytes: responseBytes,
-                edge: readHeader(xhr, ["cf-meta-colo", "colo"]),
-                country: readHeader(xhr, ["cf-meta-country", "country"])
-            }
+    function _completeXhr(xhr, ctx) {
+        requestTimer.stop()
+        requestTimeoutHandler = null
+        if (activeRequest === xhr) activeRequest = null
+        var finishedAt = Date.now()
+        if (xhr.status !== 200 || ctx.headersAt === 0) {
             xhr.onreadystatechange = null
-            onSuccess(result)
+            var msg = xhr.status === 0 ? "Network request failed" : "Service unavailable"
+            retryRequest(ctx.method, ctx.url, ctx.body, ctx.binary, ctx.onSuccess, ctx.attempt, msg)
+            return
         }
+        var responseBytes = (ctx.binary && xhr.response) ? (xhr.response.byteLength || 0) : 0
+        var result = {
+            startedAt: ctx.startedAt,
+            headersAt: ctx.headersAt,
+            finishedAt: finishedAt,
+            responseBytes: responseBytes,
+            edge: readHeader(xhr, ["cf-meta-colo", "colo"]),
+            country: readHeader(xhr, ["cf-meta-country", "country"])
+        }
+        xhr.onreadystatechange = null
+        ctx.onSuccess(result)
+    }
 
+    function _handleXhrTimeout(xhr, ctx) {
+        if (ctx.generation !== runGeneration) return
+        ctx.timedOut = true
+        requestTimer.stop()
+        if (activeRequest === xhr) activeRequest = null
+        xhr.abort()
+        if (ctx.attempt < 1)
+            sendRequest(ctx.method, ctx.url, ctx.body, ctx.binary, ctx.onSuccess, ctx.attempt + 1)
+        else
+            finishFailure("timeout", "Request timed out")
+    }
+
+    function sendRequest(method, url, body, binary, onSuccess, attempt) {
+        var xhr = new XMLHttpRequest()
+        var ctx = {
+            generation: runGeneration,
+            method: method, url: url, body: body, binary: binary,
+            onSuccess: onSuccess, attempt: attempt,
+            startedAt: 0, headersAt: 0, timedOut: false
+        }
+        xhr.onreadystatechange = function() {
+            if (ctx.generation !== runGeneration || ctx.timedOut) return
+            if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED && ctx.headersAt === 0)
+                ctx.headersAt = Date.now()
+            if (xhr.readyState === XMLHttpRequest.DONE) _completeXhr(xhr, ctx)
+        }
         xhr.open(method, url, true)
         if (binary) xhr.responseType = "arraybuffer"
         if (method === "POST") xhr.setRequestHeader("Content-Type", "application/octet-stream")
-
         activeRequest = xhr
-        requestTimeoutHandler = function() {
-            if (generation !== runGeneration) return
-            timedOut = true
-            requestTimer.stop()
-            if (activeRequest === xhr) activeRequest = null
-            xhr.abort()
-            if (attempt < 1)
-                sendRequest(method, url, body, binary, onSuccess, attempt + 1)
-            else
-                finishFailure("timeout", "Request timed out")
-        }
-
-        startedAt = Date.now()
+        requestTimeoutHandler = function() { _handleXhrTimeout(xhr, ctx) }
+        ctx.startedAt = Date.now()
         requestTimer.restart()
         if (body === null || body === undefined) xhr.send()
         else xhr.send(body)
@@ -165,20 +165,11 @@ Item {
 
     function start() {
         if (running) return
-        if (!online) {
-            internalPhase = "offline"
-            return
-        }
-
+        if (!online) { internalPhase = "offline"; return }
         ++runGeneration
-        internalEdgeCode = ""
-        internalCountryCode = ""
-        internalPingMs = 0
-        internalDownloadMbps = 0
-        internalUploadMbps = 0
-        internalErrorText = ""
-        latencyStep = 0
-        latencySamples = []
+        internalEdgeCode = ""; internalCountryCode = ""
+        internalPingMs = 0; internalDownloadMbps = 0; internalUploadMbps = 0
+        internalErrorText = ""; latencyStep = 0; latencySamples = []
         overallTimer.restart()
         internalPhase = "latency"
         runLatencyRequest()
@@ -187,51 +178,45 @@ Item {
     function cancel() {
         if (!running) return
         ++runGeneration
-        requestTimer.stop()
-        overallTimer.stop()
-        requestTimeoutHandler = null
-        var request = activeRequest
-        activeRequest = null
-        if (request) request.abort()
+        _stopTimersAndAbort()
         internalErrorText = ""
         internalPhase = "cancelled"
     }
 
-    function runLatencyRequest() {
-        sendRequest("GET", downloadEndpoint + "?bytes=0", null, false, function(result) {
-            captureLocation(result)
-            if (latencyStep > 0) {
-                var elapsed = result.headersAt - result.startedAt
-                if (!(elapsed > 0) || !isFinite(elapsed)) {
-                    finishFailure("error", "Invalid latency result")
-                    return
-                }
-                latencySamples.push(elapsed)
+    function _onLatencyResult(result) {
+        captureLocation(result)
+        if (latencyStep > 0) {
+            var elapsed = result.headersAt - result.startedAt
+            if (!(elapsed > 0) || !isFinite(elapsed)) {
+                finishFailure("error", "Invalid latency result")
+                return
             }
+            latencySamples.push(elapsed)
+        }
+        if (latencyStep < 7) {
+            ++latencyStep
+            runLatencyRequest()
+        } else {
+            internalPingMs = median(latencySamples)
+            startDownload()
+        }
+    }
 
-            if (latencyStep < 7) {
-                ++latencyStep
-                runLatencyRequest()
-            } else {
-                internalPingMs = median(latencySamples)
-                startDownload()
-            }
-        }, 0)
+    function runLatencyRequest() {
+        sendRequest("GET", downloadEndpoint + "?bytes=0", null, false, _onLatencyResult, 0)
     }
 
     function measureDownload(bytes, onSuccess, measurementAttempt) {
         sendRequest("GET", downloadEndpoint + "?bytes=" + bytes, null, true, function(result) {
             captureLocation(result)
             // Cloudflare reference: download duration = ping + payload time (calcDownloadDuration).
-            // payloadTime alone still drives calibration (>=500 ms of real transfer), so the
-            // selected payload size is byte-for-byte unchanged; only the reported value matches CF.
+            // payloadTime alone still drives calibration (>=500 ms of real transfer).
             var payloadTime = result.finishedAt - result.headersAt
             var value = result.responseBytes * 8 / (internalPingMs + payloadTime) / 1000
-            if (!(payloadTime > 0) || !(result.responseBytes > 0) || !(value > 0) || !isFinite(value)) {
-                if (measurementAttempt < 1)
-                    measureDownload(bytes, onSuccess, measurementAttempt + 1)
-                else
-                    finishFailure("error", "Invalid download result")
+            var invalid = !(payloadTime > 0) || !(result.responseBytes > 0) || !(value > 0) || !isFinite(value)
+            if (invalid) {
+                if (measurementAttempt < 1) measureDownload(bytes, onSuccess, measurementAttempt + 1)
+                else finishFailure("error", "Invalid download result")
                 return
             }
             onSuccess(value, payloadTime)
@@ -277,16 +262,14 @@ Item {
         var body = "0".repeat(bytes)
         sendRequest("POST", uploadEndpoint + "?bytes=" + bytes, body, false, function(result) {
             captureLocation(result)
-            // Cloudflare reference: upload duration = full TTFB (calcUploadDuration), no ping subtraction.
-            // Calibration still gates on transfer time (ttfb - ping) so the selected size is unchanged.
+            // Cloudflare reference: upload duration = full TTFB (calcUploadDuration).
             var ttfb = result.headersAt - result.startedAt
             var value = bytes * 8 / ttfb / 1000
             body = null
-            if (!(ttfb > 0) || !(value > 0) || !isFinite(value)) {
-                if (measurementAttempt < 1)
-                    measureUpload(bytes, onSuccess, measurementAttempt + 1)
-                else
-                    finishFailure("error", "Invalid upload result")
+            var invalid = !(ttfb > 0) || !(value > 0) || !isFinite(value)
+            if (invalid) {
+                if (measurementAttempt < 1) measureUpload(bytes, onSuccess, measurementAttempt + 1)
+                else finishFailure("error", "Invalid upload result")
                 return
             }
             onSuccess(value, ttfb - internalPingMs)
@@ -339,17 +322,11 @@ Item {
     }
 
     Timer {
-        id: requestTimer
-        interval: 15000
-        repeat: false
+        id: requestTimer; interval: 15000; repeat: false
         onTriggered: if (root.requestTimeoutHandler) root.requestTimeoutHandler()
     }
-
     Timer {
-        id: overallTimer
-        interval: 90000
-        repeat: false
+        id: overallTimer; interval: 90000; repeat: false
         onTriggered: root.finishFailure("timeout", "Test timed out")
     }
 }
-

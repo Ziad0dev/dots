@@ -1,245 +1,169 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import Quickshell
 import Quickshell.Io
+import qs.ext.services as Services
 
 Item {
     id: router
 
-    required property var variantHost
-
-    property var pendingThemePayload: undefined
-    property var pendingLauncherPayload: undefined
-    property bool pendingThemeReload: false
-    property string pendingPickerMode: ""
-    property bool pendingSystemRefresh: false
+    required property QtObject shell
+    required property QtObject theme
+    required property QtObject notifService
+    required property QtObject screensaver
+    required property QtObject cavaWidget
 
     width: 0
     height: 0
 
-    function canDispatch() {
-        return variantHost.ready && variantHost.activeItem !== null
-    }
-
-    function invoke(method, first, second) {
-        if (!canDispatch()) return false
-        var fn = variantHost.activeItem[method]
-        if (!fn) return false
-
-        if (second !== undefined) fn(first, second)
-        else if (first !== undefined) fn(first)
-        else fn()
-        return true
-    }
-
-    function applyTheme(payload) {
-        if (!invoke("applyTheme", payload)) pendingThemePayload = payload
-    }
-
-    function applyLauncher(payload) {
-        if (!invoke("applyLauncher", payload)) pendingLauncherPayload = payload
-    }
-
-    function reloadTheme() {
-        if (!invoke("reloadTheme")) pendingThemeReload = true
-    }
-
-    function openPicker(mode) {
-        if (!invoke("openPicker", mode)) pendingPickerMode = mode
-    }
-
-    function systemRefresh() {
-        if (!invoke("systemUpdateRefresh")) pendingSystemRefresh = true
-    }
-
-    function flush() {
-        if (!canDispatch()) return
-
-        if (pendingThemePayload !== undefined) {
-            invoke("applyTheme", pendingThemePayload)
-            pendingThemePayload = undefined
-        }
-        if (pendingLauncherPayload !== undefined) {
-            invoke("applyLauncher", pendingLauncherPayload)
-            pendingLauncherPayload = undefined
-        }
-        if (pendingThemeReload) {
-            invoke("reloadTheme")
-            pendingThemeReload = false
-        }
-        if (pendingSystemRefresh) {
-            invoke("systemUpdateRefresh")
-            pendingSystemRefresh = false
-        }
-        if (pendingPickerMode !== "") {
-            invoke("openPicker", pendingPickerMode)
-            pendingPickerMode = ""
-        }
-    }
-
-    IpcHandler {
-        target: "lifecycle"
-        function version(): string {
-            return router.variantHost.runningVariant === "v2" ? "V2" : "V1"
-        }
-        function ready(): bool { return router.variantHost.ready }
-    }
-
-    IpcHandler {
-        target: "variant"
-        function current(): string { return router.variantHost.runningVariant }
-        function state(): string { return router.variantHost.phase }
-        function error(): string { return router.variantHost.lastError }
-        function activate(version: string): void { router.variantHost.requestSwitch(version) }
-    }
-
-    // dots-screensaver (hypridle's 5-minute step, the launcher, dots-menu)
     IpcHandler {
         target: "screensaver"
-        function start(): bool { return router.invoke("screensaverStart") }
-        function stop(): bool { return router.invoke("screensaverStop") }
-        // black and still but still mapped (the lock step: closing it would reset the idle timers)
-        function pause(): bool { return router.invoke("screensaverPause") }
-        function active(): bool { return router.canDispatch() && router.variantHost.activeItem.screensaverActive() }
+        function start(): bool { router.screensaver.start(); return true }
+        function stop(): bool { router.screensaver.stop(); return true }
+        function pause(): bool { router.screensaver.pause(); return true }
+        function active(): bool { return router.screensaver.active }
     }
 
     IpcHandler {
         target: "layout"
-        function lock(): void { router.invoke("layoutLock") }
-        function unlock(): void { router.invoke("layoutUnlock") }
+        function lock(): void { router.theme.barUnlocked = false }
+        function unlock(): void { router.theme.barUnlocked = true }
     }
 
     IpcHandler {
         target: "dots.system-update"
-        function refresh(): void { router.systemRefresh() }
+        function refresh(): void { router.theme.dotsUpdateCheckTick++ }
     }
 
-    IpcHandler {
-        target: "reactor"
-        function test(kind: string, arg: string): void { router.invoke("runReactor", kind, arg) }
-        function monsweep(): void { router.invoke("runReactor", "monsweep", "") }
-        function clear(): void { router.invoke("runReactor", "clear", "") }
-    }
-
-    // the morphing bar popouts by name ("volume", "network", …; PopoutMorph):
-    // open = pinned, hover = as if the pointer were on the widget
     IpcHandler {
         target: "popout"
-        function open(name: string): void { router.invoke("popoutCommand", "open", name) }
-        function hover(name: string): void { router.invoke("popoutCommand", "hover", name) }
-        function close(): void { router.invoke("popoutCommand", "close", "") }
+        function open(name: string): void { router.theme.popout.command("open", name) }
+        function hover(name: string): void { router.theme.popout.command("hover", name) }
+        function close(): void { router.theme.popout.command("close", "") }
     }
 
     IpcHandler {
         target: "theme"
-        function apply(payload: string): void { router.applyTheme(payload) }
-        function applyLauncher(payload: string): void { router.applyLauncher(payload) }
-        function reload(): void { router.reloadTheme() }
+        function apply(payload: string): void { router.theme.ipcApplyTheme(payload) }
+        function applyLauncher(payload: string): void { router.theme.ipcApplyLauncher(payload) }
+        function reload(): void { router.theme.ipcReloadTheme() }
     }
 
     IpcHandler {
         target: "picker"
-        function theme(): void { router.openPicker("theme") }
-        function wallpaper(): void { router.openPicker("wallpaper") }
-        function screenshots(): void { router.openPicker("screenshots") }
-        function videos(): void { router.openPicker("videos") }
-    }
-
-    Connections {
-        target: router.variantHost
-        function onPhaseChanged() {
-            if (router.variantHost.ready) router.flush()
-        }
-    }
-    IpcHandler {
-        target: "overview"
-        function toggle(): void { router.invoke("toggleOverview") }
+        function theme(): void { router.theme.togglePanel("wallpaperPicker", "theme") }
+        function wallpaper(): void { router.theme.togglePanel("wallpaperPicker", "wallpaper") }
+        function screenshots(): void { router.theme.togglePanel("wallpaperPicker", "screenshots") }
+        function videos(): void { router.theme.togglePanel("wallpaperPicker", "videos") }
     }
 
     IpcHandler {
-        target: "clipboard"
-        function toggle(): void { router.invoke("toggleClipboard") }
+        target: "wallpaper"
+        function toggle(): void { router.theme.togglePanel("wallpaperPicker", "wallpaper") }
+        function wallhaven(): void { router.theme.togglePanel("wallpaperPicker", "wallhaven") }
+        function set(path: string): void { Services.WallpaperEngine.set(path) }
+        function display(path: string): bool { return Services.WallpaperEngine.show(path) }
+        function intro(video: string, still: string): bool { return Services.WallpaperEngine.intro(video, still) }
+        function current(): string { return Services.WallpaperEngine.current }
+        function assign(workspace: string, path: string): bool { return Services.WallpaperEngine.assign(workspace, path) }
+        function unassign(workspace: string): bool { return Services.WallpaperEngine.unassign(workspace) }
+        function assignments(): string { return JSON.stringify(Services.WallpaperEngine.workspaceWalls) }
     }
 
+    IpcHandler {
+        target: "depth"
+        function toggle(): bool { Services.Depth.setEnabled(!Services.Depth.enabled); return Services.Depth.enabled }
+        function on(): void { Services.Depth.setEnabled(true) }
+        function off(): void { Services.Depth.setEnabled(false) }
+        function status(): bool { return Services.Depth.enabled }
+    }
+
+    IpcHandler { target: "overview"; function toggle(): void { router.theme.togglePanel("overview", "") } }
+    IpcHandler { target: "clipboard"; function toggle(): void { router.theme.togglePanel("clipboard", "") } }
     IpcHandler {
         target: "notifications"
-        function toggle(): void { router.invoke("toggleNotifications") }
-        function clear(): void { router.invoke("clearNotifications") }
+        function toggle(): void { router.theme.togglePanel("notifications", "") }
+        function clear(): void { router.notifService.clearAll() }
     }
-
     IpcHandler {
         target: "launcher"
-        function toggle(): void { router.invoke("toggleAppLauncher") }
-        // the menu (dots-menu): the launcher in its menu mode
-        // true once handled; false while the bar is starting (dots-menu
-        // then falls back to fuzzel)
-        function menu(): bool { return router.invoke("openLauncherMenu") }
+        function toggle(): void { router.theme.togglePanel("launcher", "") }
+        function menu(): bool {
+            if (router.theme.isPanelOpen("launcher")) {
+                router.theme.closePopups()
+                return true
+            }
+            router.theme.appLauncherMenu = true
+            router.theme.openPanel("launcher", "")
+            return true
+        }
     }
 
-    IpcHandler {
-        target: "utilities"
-        function toggle(): void { router.invoke("toggleUtilities") }
-    }
-
-    IpcHandler {
-        target: "discover"
-        function toggle(): void { router.invoke("toggleDiscover") }
-    }
-
-    IpcHandler {
-        target: "session"
-        function toggle(): void { router.invoke("toggleSession") }
-    }
+    IpcHandler { target: "utilities"; function toggle(): void { router.theme.togglePanel("utilities", "") } }
+    IpcHandler { target: "discover"; function toggle(): void { router.theme.togglePanel("discover", "") } }
+    IpcHandler { target: "session"; function toggle(): void { router.theme.togglePanel("session", "") } }
+    IpcHandler { target: "windowinfo"; function toggle(): void { router.theme.togglePanel("windowInfo", "") } }
+    IpcHandler { target: "dashboard"; function toggle(): void { router.theme.togglePanel("dashboard", "") } }
+    IpcHandler { target: "drawer"; function toggle(): void { router.theme.togglePanel("drawer", "") } }
+    IpcHandler { target: "ai"; function toggle(): void { router.theme.togglePanel("aiDrawer", "") } }
+    IpcHandler { target: "processes"; function toggle(): void { router.theme.togglePanel("processes", "") } }
+    IpcHandler { target: "gamebar"; function toggle(): void { router.theme.togglePanel("gameBar", "") } }
 
     IpcHandler {
         target: "settings"
-        function toggle(): void { router.invoke("toggleSettings") }
+        function toggle(): void { router.theme.togglePanel("settings", "general") }
     }
-
     IpcHandler {
-        target: "windowinfo"
-        function toggle(): void { router.invoke("toggleWindowInfo") }
+        target: "nexus"
+        function toggle(): void { router.theme.togglePanel("settings", "general") }
+        function open(tab: string): void { router.theme.openPanel("settings", tab === "appearance" ? "appearance" : "general") }
+        function close(): void { router.theme.closePanel("settings") }
     }
-
     IpcHandler {
-        target: "dashboard"
-        function toggle(): void { router.invoke("toggleDashboard") }
+        target: "themes"
+        function look(): void { router.theme.togglePanel("settings", "appearance") }
+        function toggle(): void { router.theme.togglePanel("settings", "appearance") }
     }
 
+    IpcHandler { target: "notes"; function toggle(): void { router.theme.togglePanel("notes", "notes") } }
+    IpcHandler { target: "notepad"; function toggle(): void { router.theme.togglePanel("notes", "scratchpad") } }
     IpcHandler {
-        target: "drawer"
-        function toggle(): void { router.invoke("toggleDrawer") }
+        target: "keybinds"
+        function toggle(): void { router.theme.togglePanel("keybinds", "") }
+        function open(): void { router.theme.openPanel("keybinds", "") }
+        function close(): void { router.theme.closePanel("keybinds") }
     }
-
     IpcHandler {
-        target: "ai"
-        function toggle(): void { router.invoke("toggleAiDrawer") }
+        target: "networkMap"
+        function changeVisible(tab: string): void {
+            router.theme.togglePanel("network", tab === "bluetooth" ? "bluetooth" : "wifi")
+        }
     }
-
     IpcHandler {
         target: "look"
-        function anim(): bool { return router.invoke("openLookPicker", "anim") }
-        function shader(): bool { return router.invoke("openLookPicker", "shader") }
+        function anim(): bool {
+            router.theme.lookPickerKind = "anim"
+            router.theme.togglePanel("lookPicker", "anim")
+            return true
+        }
+        function shader(): bool {
+            router.theme.lookPickerKind = "shader"
+            router.theme.togglePanel("lookPicker", "shader")
+            return true
+        }
     }
-
     IpcHandler {
-        target: "processes"
-        function toggle(): void { router.invoke("toggleProcesses") }
+        target: "lockscreen"
+        function lock(): void { Quickshell.execDetached(["dots-lock"]) }
     }
-
     IpcHandler {
-        target: "bar"
-        function style(name: string): bool { return router.canDispatch() && router.variantHost.activeItem.setBarStyle(name) }
-        function cycle(): string { return router.canDispatch() ? router.variantHost.activeItem.cycleBarStyle() : "" }
-        function current(): string { return router.canDispatch() ? router.variantHost.activeItem.barStyleName() : "" }
+        target: "cavaWidget"
+        function toggle(): void { if (router.cavaWidget.item) router.cavaWidget.item.toggle() }
+        function edit(): void { if (router.cavaWidget.item) router.cavaWidget.item.edit() }
+        function reset(): void { Services.CavaWidget.reset() }
     }
-
-    IpcHandler {
-        target: "gamebar"
-        function toggle(): void { router.invoke("toggleGameBar") }
-    }
-
-    IpcHandler {
-        target: "island"
-        function toggle(): void { router.invoke("toggleDynamicIsland") }
-    }
-
+    IpcHandler { target: "timer"; function toggle(): void { router.theme.togglePanel("timer", "") } }
+    IpcHandler { target: "avatarPicker"; function toggle(): void { router.theme.togglePanel("avatar", "") } }
+    IpcHandler { target: "visualizer"; function toggle(): void { router.shell.visualizerOn = !router.shell.visualizerOn } }
 }

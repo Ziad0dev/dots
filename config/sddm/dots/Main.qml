@@ -1,5 +1,5 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Effects
 
 Item {
     id: root
@@ -34,31 +34,33 @@ Item {
                        a.b + (b.b - a.b) * w, 1)
     }
 
-    function alpha(c, a) {
-        return Qt.rgba(c.r, c.g, c.b, a)
+    function _hexOr(val, fallback) {
+        const hex = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/
+        return (typeof val === "string" && hex.test(val)) ? val : fallback
+    }
+
+    function _applyOverride(raw) {
+        try {
+            const j = JSON.parse(raw)
+            // the file is user-writable: hex colours only, and the one
+            // wallpaper dots-set-wallpaper renders (never a remote URL)
+            cBg = _hexOr(j.background, cBg)
+            cFg = _hexOr(j.foreground, cFg)
+            cAccent = _hexOr(j.accent, cAccent)
+            cError = _hexOr(j.error, cError)
+            cWarn = _hexOr(j.warn, cWarn)
+            if (j.wallpaper === "file:///var/lib/dots-theme/wallpaper.jpg")
+                wallpaper = j.wallpaper
+        } catch (e) {
+        }
     }
 
     function loadOverride() {
         try {
-            var x = new XMLHttpRequest()
+            const x = new XMLHttpRequest()
             x.onreadystatechange = function() {
-                if (x.readyState !== XMLHttpRequest.DONE)
-                    return
-                if (!x.responseText)
-                    return
-                try {
-                    var j = JSON.parse(x.responseText)
-                    // the file is user-writable: hex colours only, and the one
-                    // wallpaper dots-set-wallpaper renders (never a remote URL)
-                    var hex = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/
-                    if (hex.test(j.background)) cBg = j.background
-                    if (hex.test(j.foreground)) cFg = j.foreground
-                    if (hex.test(j.accent)) cAccent = j.accent
-                    if (hex.test(j.error)) cError = j.error
-                    if (hex.test(j.warn)) cWarn = j.warn
-                    if (j.wallpaper === "file:///var/lib/dots-theme/wallpaper.jpg") wallpaper = j.wallpaper
-                } catch (e) {
-                }
+                if (x.readyState === XMLHttpRequest.DONE && x.responseText)
+                    _applyOverride(x.responseText)
             }
             x.open("GET", "file:///var/lib/dots-theme/sddm.json", true)
             x.send()
@@ -67,9 +69,9 @@ Item {
     }
 
     function refresh() {
-        var s = sessions.itemAt(currentSession)
+        const s = sessions.itemAt(currentSession)
         sessionName = s ? s.sname : ""
-        var u = users.itemAt(currentUser)
+        const u = users.itemAt(currentUser)
         userName = u ? u.uname : ""
     }
 
@@ -85,36 +87,36 @@ Item {
             return
         currentUser = (currentUser + 1) % users.count
         refresh()
-        pw.text = ""
-        pw.forceActiveFocus()
+        card.clearAndFocus()
     }
 
     function doLogin() {
-        if (busy || pw.text.length === 0)
+        if (busy || card.passwordText.length === 0)
             return
         busy = true
         failed = false
         message = ""
-        sddm.login(userName, pw.text, currentSession)
+        sddm.login(userName, card.passwordText, currentSession)
     }
 
     Component.onCompleted: {
         loadOverride()
-        for (var i = 0; i < users.count; i++) {
+        for (let i = 0; i < users.count; i++) {
             if (users.itemAt(i).uname === userModel.lastUser) {
                 currentUser = i
                 break
             }
         }
         refresh()
-        pw.forceActiveFocus()
+        card.focusPassword()
     }
 
     Repeater {
         id: sessions
         model: sessionModel
         Item {
-            property string sname: model.name
+            required property string name
+            readonly property string sname: name
         }
     }
 
@@ -122,7 +124,8 @@ Item {
         id: users
         model: userModel
         Item {
-            property string uname: model.name
+            required property string name
+            readonly property string uname: name
         }
     }
 
@@ -142,8 +145,7 @@ Item {
             root.busy = false
             root.failed = true
             root.message = "authentication failed"
-            pw.text = ""
-            pw.forceActiveFocus()
+            card.clearAndFocus()
         }
         function onInformationMessage(msg) {
             root.message = msg
@@ -164,158 +166,26 @@ Item {
         smooth: true
     }
 
-    Rectangle {
+    LoginCard {
         id: card
         anchors.centerIn: parent
-        width: 520
-        height: 520
-        radius: 26
-        color: root.alpha(root.cBg, 0.85)
-        border.width: 2
-        border.color: root.alpha(root.cAccent, 0.35)
-    }
-
-    Column {
-        anchors.centerIn: card
-        width: card.width
-        spacing: 0
-
-        Image {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.logo !== ""
-            source: root.logo
-            sourceSize.height: 118
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            // the logo is baked white so it follows the live accent
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                colorization: 1.0
-                colorizationColor: root.cAccent
-            }
-        }
-
-        Item {
-            width: 1
-            height: root.logo !== "" ? 22 : 0
-        }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 0
-
-            Text {
-                text: Qt.formatDateTime(root.now, "HH")
-                color: root.cFg
-                font.family: root.uiFont
-                font.pixelSize: 84
-                font.weight: Font.Black
-            }
-
-            Text {
-                text: Qt.formatDateTime(root.now, ":mm")
-                color: root.cAccent
-                font.family: root.uiFont
-                font.pixelSize: 84
-                font.weight: Font.ExtraLight
-            }
-        }
-
-        Item {
-            width: 1
-            height: 12
-        }
-
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 300
-            height: 2
-            radius: 1
-            color: root.alpha(root.cAccent, 0.6)
-        }
-
-        Item {
-            width: 1
-            height: 14
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(root.now, "dddd, dd MMMM")
-            color: root.cDim
-            font.family: root.uiFont
-            font.pixelSize: 15
-        }
-
-        Item {
-            width: 1
-            height: 28
-        }
-
-        Rectangle {
-            id: field
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 300
-            height: 46
-            radius: 12
-            color: root.cSurface
-            border.width: 2
-            border.color: root.failed ? root.cError
-                                      : capsOn ? root.cWarn
-                                               : pw.activeFocus ? root.cAccent
-                                                                : root.alpha(root.cMuted, 0.6)
-
-            readonly property bool capsOn: typeof keyboard !== "undefined" && keyboard.capsLock
-
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: 120
-                }
-            }
-
-            TextInput {
-                id: pw
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                verticalAlignment: TextInput.AlignVCenter
-                horizontalAlignment: TextInput.AlignHCenter
-                echoMode: TextInput.Password
-                passwordCharacter: "\u2022"
-                passwordMaskDelay: 0
-                clip: true
-                enabled: !root.busy
-                color: root.cFg
-                font.family: root.uiFont
-                font.pixelSize: 15
-                selectByMouse: true
-                onAccepted: root.doLogin()
-                onTextChanged: root.failed = false
-                Keys.onEscapePressed: text = ""
-            }
-
-            Text {
-                anchors.centerIn: parent
-                visible: pw.text.length === 0
-                text: root.userName
-                color: root.cMuted
-                font.family: root.uiFont
-                font.pixelSize: 15
-            }
-        }
-
-        Item {
-            width: 1
-            height: 14
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.busy ? "…" : field.capsOn ? "caps lock" : root.message
-            color: root.failed ? root.cError : field.capsOn ? root.cWarn : root.cMuted
-            font.family: root.uiFont
-            font.pixelSize: 12
-        }
+        cBg: root.cBg
+        cFg: root.cFg
+        cAccent: root.cAccent
+        cError: root.cError
+        cWarn: root.cWarn
+        cDim: root.cDim
+        cMuted: root.cMuted
+        cSurface: root.cSurface
+        uiFont: root.uiFont
+        logo: root.logo
+        now: root.now
+        busy: root.busy
+        failed: root.failed
+        message: root.message
+        userName: root.userName
+        onLoginRequested: root.doLogin()
+        onPasswordEdited: root.failed = false
     }
 
     Row {
@@ -355,61 +225,52 @@ Item {
         }
     }
 
+    component PowerAction: Text {
+        id: actBtn
+        required property string glyph
+        signal triggered
+
+        text: glyph
+        color: hover.containsMouse ? root.cAccent : root.cMuted
+        font.family: root.uiFont
+        font.pixelSize: 17
+
+        Behavior on color {
+            ColorAnimation {
+                duration: 120
+            }
+        }
+
+        MouseArea {
+            id: hover
+            anchors.fill: parent
+            anchors.margins: -8
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: actBtn.triggered()
+        }
+    }
+
     Row {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 26
         spacing: 22
 
-        Repeater {
-            model: [
-                {
-                    "glyph": "\uf186",
-                    "show": sddm.canSuspend,
-                    "act": "suspend"
-                },
-                {
-                    "glyph": "\uf021",
-                    "show": sddm.canReboot,
-                    "act": "reboot"
-                },
-                {
-                    "glyph": "\uf011",
-                    "show": sddm.canPowerOff,
-                    "act": "poweroff"
-                }
-            ]
-
-            Text {
-                required property var modelData
-                visible: modelData.show
-                text: modelData.glyph
-                color: hover.containsMouse ? root.cAccent : root.cMuted
-                font.family: root.uiFont
-                font.pixelSize: 17
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: 120
-                    }
-                }
-
-                MouseArea {
-                    id: hover
-                    anchors.fill: parent
-                    anchors.margins: -8
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (parent.modelData.act === "suspend")
-                            sddm.suspend()
-                        else if (parent.modelData.act === "reboot")
-                            sddm.reboot()
-                        else
-                            sddm.powerOff()
-                    }
-                }
-            }
+        PowerAction {
+            visible: sddm.canSuspend
+            glyph: "\uf186"
+            onTriggered: sddm.suspend()
+        }
+        PowerAction {
+            visible: sddm.canReboot
+            glyph: "\uf021"
+            onTriggered: sddm.reboot()
+        }
+        PowerAction {
+            visible: sddm.canPowerOff
+            glyph: "\uf011"
+            onTriggered: sddm.powerOff()
         }
     }
 }

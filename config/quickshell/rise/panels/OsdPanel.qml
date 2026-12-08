@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import "../IconMap.js" as IconMap
@@ -13,10 +15,10 @@ import Quickshell.Wayland
 // never focused; it follows the focused monitor.
 PanelWindow {
     id: osd
-    required property var root
+    required property QtObject root
 
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property QtObject sink: Pipewire.defaultAudioSink
+    readonly property QtObject source: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [osd.sink, osd.source].filter(function(n) { return n }) }
 
     readonly property int sinkVolume: sink && sink.ready && sink.audio ? Math.round(sink.audio.volume * 100) : -1
@@ -47,7 +49,7 @@ PanelWindow {
 
     function showVolume() {
         // the volume panel already shows its own slider
-        if (sinkVolume < 0 || root.volVisible) return
+        if (sinkVolume < 0 || root.isPanelOpen("volume")) return
         var name = sinkMuted ? "volume_off" : sinkVolume === 0 ? "volume_mute" : sinkVolume < 50 ? "volume_down" : "volume_up"
         show(IconMap.icons[name], sinkMuted ? "Muted" : "Volume", sinkVolume + "%", sinkVolume / 100, sinkMuted)
     }
@@ -59,7 +61,7 @@ PanelWindow {
             show(IconMap.icons[sourceMuted ? "mic_off" : "mic"], "Microphone", sourceMuted ? "muted" : "live", -1, sourceMuted)
     }
     onSinkChanged: {
-        if (sink && !root.volVisible)
+        if (sink && !root.isPanelOpen("volume"))
             show(IconMap.icons["headphones"], "Output", sink.description || sink.nickname || sink.name, -1, false)
     }
 

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell
 // first), click one to copy its address. After Omarchy 4.5's tailscale panel.
 ToolPanel {
     id: tsPanel
-    flag: "tailscaleVisible"
+    flag: "tailscale"
     title: "Tailscale"
     namespace: "dots-tailscale"
     cardWidth: 340
@@ -20,7 +22,7 @@ ToolPanel {
     }
     Timer { id: copiedTimer; interval: 1500; onTriggered: tsPanel.copied = "" }
 
-    readonly property var self: root.tsSelf
+    readonly property variant self: root.tsSelfObj()
     readonly property string selfIp: (self.TailscaleIPs || [])[0] || ""
 
     // state line
@@ -39,7 +41,7 @@ ToolPanel {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             visible: root.tsUp
             textFormat: Text.PlainText
-            text: (root.tsStatus.CurrentTailnet && root.tsStatus.CurrentTailnet.Name) || ""
+            text: (root.tsStatus && root.tsStatus.CurrentTailnet && root.tsStatus.CurrentTailnet.Name) || ""
             color: root.sumiHi; font.family: root.mono; font.pixelSize: 10
             elide: Text.ElideLeft; width: parent.width * 0.55; horizontalAlignment: Text.AlignRight
         }
@@ -71,7 +73,7 @@ ToolPanel {
     }
 
     UiText {
-        visible: root.tsUp && root.tsPeers.length > 0
+        visible: root.tsUp && root.tsPeersList().length > 0
         text: "MACHINES · click to copy the address"
         color: root.sumiHi; font.family: root.mono; font.pixelSize: 10; font.letterSpacing: 1
     }
@@ -81,9 +83,9 @@ ToolPanel {
         spacing: 2
         visible: root.tsUp
         Repeater {
-            model: root.tsPeers
+            model: root.tsPeersList()
             delegate: Rectangle {
-                required property var modelData
+                required property variant modelData
                 readonly property string ip: (modelData.TailscaleIPs || [])[0] || ""
                 width: tsPanel.innerWidth
                 height: 24

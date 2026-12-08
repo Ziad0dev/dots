@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -6,7 +8,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: wxPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -25,8 +27,20 @@ PanelWindow {
     property string location: ""
     property string humidity: ""
     property string wind: ""
-    property var    forecastDays: []
-    property bool   refreshing: false
+    property variant forecastDays: []
+    property bool refreshing: false
+
+    readonly property variant codeGlyphs: ({
+        "113": 0xe30d, "116": 0xe302, "119": 0xe33d, "122": 0xe33d,
+        "143": 0xe313, "248": 0xe313, "260": 0xe313,
+        "176": 0xe308, "263": 0xe308, "266": 0xe308, "293": 0xe308, "296": 0xe308, "353": 0xe308,
+        "179": 0xe30a, "227": 0xe30a, "230": 0xe30a, "323": 0xe30a, "326": 0xe30a, "368": 0xe30a,
+        "182": 0xe3ad, "185": 0xe3ad, "281": 0xe3ad, "284": 0xe3ad, "311": 0xe3ad, "314": 0xe3ad,
+        "317": 0xe3ad, "320": 0xe3ad, "350": 0xe3ad, "362": 0xe3ad, "365": 0xe3ad, "374": 0xe3ad, "377": 0xe3ad,
+        "200": 0xe31d, "386": 0xe31d, "389": 0xe31d, "392": 0xe31d, "395": 0xe31d,
+        "299": 0xe318, "302": 0xe318, "305": 0xe318, "308": 0xe318, "356": 0xe318, "359": 0xe318,
+        "329": 0xe31a, "332": 0xe31a, "335": 0xe31a, "338": 0xe31a, "371": 0xe31a
+    })
 
     function refresh() {
         if (wxData.running) return
@@ -44,18 +58,8 @@ PanelWindow {
         return root.weatherImperial ? (Math.round(n * 0.621371) + " mph") : (kmh + " km/h")
     }
     function glyphForCode(code) {
-        var n = parseInt(code) || 0
-        if (n === 113) return String.fromCodePoint(0xe30d)
-        if (n === 116) return String.fromCodePoint(0xe302)
-        if (n === 119 || n === 122) return String.fromCodePoint(0xe33d)
-        if (n === 143 || n === 248 || n === 260) return String.fromCodePoint(0xe313)
-        if (n === 176 || n === 263 || n === 266 || n === 293 || n === 296 || n === 353) return String.fromCodePoint(0xe308)
-        if (n === 179 || n === 227 || n === 230 || n === 323 || n === 326 || n === 368) return String.fromCodePoint(0xe30a)
-        if (n === 182 || n === 185 || n === 281 || n === 284 || n === 311 || n === 314 || n === 317 || n === 320 || n === 350 || n === 362 || n === 365 || n === 374 || n === 377) return String.fromCodePoint(0xe3ad)
-        if (n === 200 || n === 386 || n === 389 || n === 392 || n === 395) return String.fromCodePoint(0xe31d)
-        if (n === 299 || n === 302 || n === 305 || n === 308 || n === 356 || n === 359) return String.fromCodePoint(0xe318)
-        if (n === 329 || n === 332 || n === 335 || n === 338 || n === 371) return String.fromCodePoint(0xe31a)
-        return String.fromCodePoint(0xe33d)
+        var cp = codeGlyphs[String(parseInt(code) || 0)]
+        return String.fromCodePoint(cp || 0xe33d)
     }
     function dayLabel(dateStr, index) {
         if (index === 0) return "Today"
@@ -69,7 +73,7 @@ PanelWindow {
         return tConv(day.min) + "°/" + tConv(day.max) + unit
     }
     function chanceOfRain(day) {
-        var hourly = day && day.hourly ? day.hourly : []
+        var hourly = (day && day.hourly) ? day.hourly : []
         var maxRain = 0
         for (var i = 0; i < hourly.length; i++) {
             var rain = parseFloat(hourly[i].chanceofrain)
@@ -78,47 +82,44 @@ PanelWindow {
         return maxRain
     }
     function forecastCode(day) {
-        var hourly = day && day.hourly ? day.hourly : []
+        var hourly = (day && day.hourly) ? day.hourly : []
         var noon = hourly.length > 4 ? hourly[4] : (hourly.length > 0 ? hourly[0] : null)
         return noon ? (noon.weatherCode || "") : ""
     }
-    function parseReport(raw) {
-        var d = JSON.parse(raw)
-        var current = d.current_condition && d.current_condition[0] ? d.current_condition[0] : null
-        var area = d.nearest_area && d.nearest_area[0] ? d.nearest_area[0] : null
-        if (!current) return false
-
-        wxPanel.temp = current.temp_C || ""
-        wxPanel.feels = current.FeelsLikeC || ""
-        wxPanel.desc = current.weatherDesc && current.weatherDesc[0] ? current.weatherDesc[0].value || "" : ""
-        wxPanel.humidity = current.humidity || ""
-        wxPanel.wind = current.windspeedKmph || ""
-        wxPanel.location = area && area.areaName && area.areaName[0] ? area.areaName[0].value || "" : ""
-
-        var days = []
-        var reportDays = d.weather || []
-        for (var i = 0; i < reportDays.length && i < 3; i++) {
+    function firstStr(arr) {
+        return (arr && arr[0] && arr[0].value) ? arr[0].value : ""
+    }
+    function strVal(v) { return v ? String(v) : "" }
+    function parseDays(reportDays) {
+        var days = [], count = Math.min(reportDays.length, 3)
+        for (var i = 0; i < count; i++) {
             var day = reportDays[i]
             days.push({
-                date: day.date || "",
-                min: day.mintempC || "",
-                max: day.maxtempC || "",
-                code: forecastCode(day),
-                desc: "",
-                rain: chanceOfRain(day)
+                date: strVal(day.date), min: strVal(day.mintempC), max: strVal(day.maxtempC),
+                code: forecastCode(day), desc: "", rain: chanceOfRain(day)
             })
         }
-        wxPanel.forecastDays = days
+        return days
+    }
+    function parseReport(raw) {
+        var d = JSON.parse(raw)
+        var current = d.current_condition ? d.current_condition[0] : null
+        if (!current) return false
+        var area = d.nearest_area ? d.nearest_area[0] : null
+        wxPanel.temp = strVal(current.temp_C)
+        wxPanel.feels = strVal(current.FeelsLikeC)
+        wxPanel.desc = firstStr(current.weatherDesc)
+        wxPanel.humidity = strVal(current.humidity)
+        wxPanel.wind = strVal(current.windspeedKmph)
+        wxPanel.location = area ? firstStr(area.areaName) : ""
+        wxPanel.forecastDays = parseDays(d.weather || [])
         return true
     }
 
-    property real reveal: root.weatherVisible ? 1 : 0
-    Behavior on reveal {
-        Anim { kind: "effects" }
-    }
-    visible: reveal > 0.001
-        || (root.popout.last === "weatherVisible" && root.popout.shown)
-    WlrLayershell.keyboardFocus: root.weatherVisible && !root.popout.hoverMode
+    property real reveal: root.isPanelOpen("weather") ? 1 : 0
+    Behavior on reveal { Anim { kind: "effects" } }
+    visible: reveal > 0.001 || (root.popout.last === "weather" && root.popout.shown)
+    WlrLayershell.keyboardFocus: root.isPanelOpen("weather") && !root.popout.hoverMode
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         readonly property bool hover: wxPanel.root.popout.hoverMode
@@ -129,29 +130,29 @@ PanelWindow {
         height: hover ? popClip.height + gap : wxPanel.height
     }
 
-    MouseArea { anchors.fill: parent; onClicked: root.weatherVisible = false }
+    MouseArea { anchors.fill: parent; onClicked: wxPanel.root.closePanel("weather") }
 
     PopoutClip {
         id: popClip
         root: wxPanel.root
-        flag: "weatherVisible"
+        flag: "weather"
         card: card
         Rectangle {
             id: card
             width: 300
             height: col.implicitHeight + 24
-            radius: reveal > 0.001 ? root.pillRadius : 0
+            radius: wxPanel.reveal > 0.001 ? wxPanel.root.pillRadius : 0
             color: "transparent"
-            border.color: root.pillBorder
+            border.color: wxPanel.root.pillBorder
             border.width: 0
 
             x: popClip.cardX
             y: popClip.cardY
             opacity: wxPanel.reveal
-            focus: root.weatherVisible
+            focus: wxPanel.root.isPanelOpen("weather")
 
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) { root.weatherVisible = false; event.accepted = true }
+                if (event.key === Qt.Key_Escape) { wxPanel.root.closePanel("weather"); event.accepted = true }
             }
 
             MouseArea { anchors.fill: parent; onClicked: {} }
@@ -163,19 +164,18 @@ PanelWindow {
                 spacing: 8
 
                 Item {
-                    width: parent.width
-                    height: 24
+                    width: parent.width; height: 24
                     UiText {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         text: "Weather"
-                        color: root.ink; font.family: root.gothic; font.pixelSize: 20
+                        color: wxPanel.root.ink; font.family: wxPanel.root.gothic; font.pixelSize: 20
                         font.letterSpacing: 0.5; font.weight: Font.Medium
                     }
                     UiText {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        text: "✕"; color: closeMa.containsMouse ? root.seal : root.sumi; font.pixelSize: 12
+                        text: "✕"; color: closeMa.containsMouse ? wxPanel.root.seal : wxPanel.root.sumi; font.pixelSize: 12
                         Behavior on color { CAnim { ms: 120 } }
-                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.weatherVisible = false }
+                        MouseArea { id: closeMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wxPanel.root.closePanel("weather") }
                     }
                 }
 
@@ -186,14 +186,14 @@ PanelWindow {
                     height: Math.max(36, descText.implicitHeight)
                     UiText {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                        text: wxPanel.temp !== "" ? wxPanel.tConv(wxPanel.temp) + "°" + (root.weatherImperial ? "F" : "C") : "—"
-                        color: root.seal; font.family: root.mono; font.pixelSize: 26; font.weight: Font.Medium
+                        text: wxPanel.temp !== "" ? wxPanel.tConv(wxPanel.temp) + "°" + (wxPanel.root.weatherImperial ? "F" : "C") : "—"
+                        color: wxPanel.root.seal; font.family: wxPanel.root.mono; font.pixelSize: 26; font.weight: Font.Medium
                     }
                     UiText {
                         id: descText
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         text: wxPanel.desc
-                        color: root.ink; font.family: root.mono; font.pixelSize: 11
+                        color: wxPanel.root.ink; font.family: wxPanel.root.mono; font.pixelSize: 11
                         horizontalAlignment: Text.AlignRight
                         width: parent.width * 0.55; wrapMode: Text.WordWrap
                         maximumLineCount: 2; elide: Text.ElideRight
@@ -201,116 +201,82 @@ PanelWindow {
                 }
 
                 Column {
-                    width: parent.width
-                    spacing: 4
-                    Row {
-                        width: parent.width
-                        visible: wxPanel.location !== ""
-                        UiText { text: "Location"; color: root.sumiHi; font.family: root.mono; font.pixelSize: 11; width: parent.width * 0.4 }
-                        UiText { text: wxPanel.location; color: root.ink; font.family: root.mono; font.pixelSize: 11; width: parent.width * 0.6; elide: Text.ElideRight }
-                    }
-                    Row {
-                        width: parent.width
-                        visible: wxPanel.feels !== ""
-                        UiText { text: "Feels like"; color: root.sumiHi; font.family: root.mono; font.pixelSize: 11; width: parent.width * 0.4 }
-                        UiText { text: wxPanel.tConv(wxPanel.feels) + "°" + (root.weatherImperial ? "F" : "C"); color: root.ink; font.family: root.mono; font.pixelSize: 11 }
-                    }
-                    Row {
-                        width: parent.width
-                        visible: wxPanel.humidity !== ""
-                        UiText { text: "Humidity"; color: root.sumiHi; font.family: root.mono; font.pixelSize: 11; width: parent.width * 0.4 }
-                        UiText { text: wxPanel.humidity + "%"; color: root.ink; font.family: root.mono; font.pixelSize: 11 }
-                    }
-                    Row {
-                        width: parent.width
-                        visible: wxPanel.wind !== ""
-                        UiText { text: "Wind"; color: root.sumiHi; font.family: root.mono; font.pixelSize: 11; width: parent.width * 0.4 }
-                        UiText { text: wxPanel.wConv(wxPanel.wind); color: root.ink; font.family: root.mono; font.pixelSize: 11 }
+                    width: parent.width; spacing: 4
+                    Repeater {
+                        model: [
+                            { label: "Location", val: wxPanel.location },
+                            { label: "Feels like", val: wxPanel.feels !== "" ? wxPanel.tConv(wxPanel.feels) + "°" + (wxPanel.root.weatherImperial ? "F" : "C") : "" },
+                            { label: "Humidity", val: wxPanel.humidity !== "" ? wxPanel.humidity + "%" : "" },
+                            { label: "Wind", val: wxPanel.wind !== "" ? wxPanel.wConv(wxPanel.wind) : "" }
+                        ]
+                        delegate: Row {
+                            id: detRow
+                            required property variant modelData
+                            width: col.width
+                            visible: modelData.val !== ""
+                            UiText { text: detRow.modelData.label; color: wxPanel.root.sumiHi; font.family: wxPanel.root.mono; font.pixelSize: 11; width: detRow.width * 0.4 }
+                            UiText { text: detRow.modelData.val; color: wxPanel.root.ink; font.family: wxPanel.root.mono; font.pixelSize: 11; width: detRow.width * 0.6; elide: Text.ElideRight }
+                        }
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: root.sep }
+                Rectangle { width: parent.width; height: 1; color: wxPanel.root.sep }
 
                 Column {
-                    width: parent.width
-                    spacing: 5
+                    width: parent.width; spacing: 5
                     visible: wxPanel.forecastDays.length > 0
 
                     UiText {
                         text: "3-DAY FORECAST"
-                        color: root.sumiHi
-                        font.family: root.mono
-                        font.pixelSize: 10
-                        font.letterSpacing: 1
+                        color: wxPanel.root.sumiHi; font.family: wxPanel.root.mono; font.pixelSize: 10; font.letterSpacing: 1
                     }
 
                     Repeater {
                         model: wxPanel.forecastDays
                         delegate: Item {
-                            width: col.width
-                            height: 24
-                            property var day: modelData
+                            id: fcRow
+                            required property variant modelData
+                            required property int index
+                            width: col.width; height: 24
 
                             UiText {
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 66
-                                text: wxPanel.dayLabel(day.date || "", index)
-                                color: root.ink
-                                font.family: root.mono
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
+                                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; width: 66
+                                text: wxPanel.dayLabel(fcRow.modelData.date || "", fcRow.index)
+                                color: wxPanel.root.ink; font.family: wxPanel.root.mono; font.pixelSize: 11; elide: Text.ElideRight
                             }
                             Text {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 76
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: wxPanel.glyphForCode(day.code)
-                                color: root.seal
-                                font.family: root.mono
-                                font.pixelSize: 14
+                                anchors.left: parent.left; anchors.leftMargin: 76; anchors.verticalCenter: parent.verticalCenter
+                                text: wxPanel.glyphForCode(fcRow.modelData.code)
+                                color: wxPanel.root.seal; font.family: wxPanel.root.mono; font.pixelSize: 14
                             }
                             UiText {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 106
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 76
-                                text: wxPanel.dayRange(day)
-                                color: root.ink
-                                font.family: root.mono
-                                font.pixelSize: 11
+                                anchors.left: parent.left; anchors.leftMargin: 106; anchors.verticalCenter: parent.verticalCenter; width: 76
+                                text: wxPanel.dayRange(fcRow.modelData)
+                                color: wxPanel.root.ink; font.family: wxPanel.root.mono; font.pixelSize: 11
                             }
                             UiText {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 76
-                                text: (day.rain !== undefined ? Math.round(day.rain) + "% rain" : "")
-                                color: root.sumiHi
-                                font.family: root.mono
-                                font.pixelSize: 10
-                                horizontalAlignment: Text.AlignRight
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 76
+                                text: fcRow.modelData.rain !== undefined ? Math.round(fcRow.modelData.rain) + "% rain" : ""
+                                color: wxPanel.root.sumiHi; font.family: wxPanel.root.mono; font.pixelSize: 10; horizontalAlignment: Text.AlignRight
                             }
                         }
                     }
                 }
 
-                Rectangle { width: parent.width; height: 1; color: root.sep; visible: wxPanel.forecastDays.length > 0 }
+                Rectangle { width: parent.width; height: 1; color: wxPanel.root.sep; visible: wxPanel.forecastDays.length > 0 }
 
                 Row {
-                    width: parent.width
-                    height: 28
-                    spacing: 6
-                    // Refresh (primary)
+                    width: parent.width; height: 28; spacing: 6
                     Rectangle {
-                        width: root.evenW((parent.width - parent.spacing) / 2)
-                        height: 28; radius: root.tileRadius
-                        color: wxPanel.refreshing ? Qt.rgba(root.seal.r, root.seal.g, root.seal.b, 0.45)
-                               : wxBtnMa.containsMouse ? root.fillPrimaryHover : root.seal
+                        width: wxPanel.root.evenW((parent.width - parent.spacing) / 2)
+                        height: 28; radius: wxPanel.root.tileRadius
+                        color: wxPanel.refreshing ? Qt.rgba(wxPanel.root.seal.r, wxPanel.root.seal.g, wxPanel.root.seal.b, 0.45)
+                               : wxBtnMa.containsMouse ? wxPanel.root.fillPrimaryHover : wxPanel.root.seal
                         Behavior on color { CAnim { ms: 120 } }
                         UiText {
                             anchors.centerIn: parent
                             text: wxPanel.refreshing ? "Refreshing…" : "Refresh"
-                            color: root.paper; font.family: root.mono; font.pixelSize: 11
+                            color: wxPanel.root.paper; font.family: wxPanel.root.mono; font.pixelSize: 11
                         }
                         MouseArea {
                             id: wxBtnMa
@@ -319,26 +285,25 @@ PanelWindow {
                             onClicked: wxPanel.refresh()
                         }
                     }
-                    // Unit toggle (secondary): shows the unit you'd switch TO
                     Rectangle {
-                        width: root.evenW((parent.width - parent.spacing) / 2)
-                        height: 28; radius: root.tileRadius
-                        color: unitMa.containsMouse ? root.fillHover : root.fillIdle
-                        border.color: unitMa.containsMouse ? root.seal : root.sep
+                        width: wxPanel.root.evenW((parent.width - parent.spacing) / 2)
+                        height: 28; radius: wxPanel.root.tileRadius
+                        color: unitMa.containsMouse ? wxPanel.root.fillHover : wxPanel.root.fillIdle
+                        border.color: unitMa.containsMouse ? wxPanel.root.seal : wxPanel.root.sep
                         border.width: 1
                         Behavior on color { CAnim { ms: 120 } }
                         Behavior on border.color { CAnim { ms: 120 } }
                         UiText {
                             anchors.centerIn: parent
-                            text: root.weatherImperial ? "metric" : "imperial"
-                            color: unitMa.containsMouse ? root.seal : root.ink
-                            font.family: root.mono; font.pixelSize: 11
+                            text: wxPanel.root.weatherImperial ? "metric" : "imperial"
+                            color: unitMa.containsMouse ? wxPanel.root.seal : wxPanel.root.ink
+                            font.family: wxPanel.root.mono; font.pixelSize: 11
                             Behavior on color { CAnim { ms: 120 } }
                         }
                         MouseArea {
                             id: unitMa
                             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: root.weatherImperial = !root.weatherImperial
+                            onClicked: wxPanel.root.weatherImperial = !wxPanel.root.weatherImperial
                         }
                     }
                 }
@@ -355,11 +320,7 @@ PanelWindow {
             onStreamFinished: {
                 var txt = String(this.text || "").trim()
                 if (txt === "") return
-                try {
-                    wxPanel.parseReport(txt)
-                } catch (e) {
-                    // Keep the last valid panel data on transient weather failures.
-                }
+                try { wxPanel.parseReport(txt) } catch (e) { }
             }
         }
         onExited: wxPanel.refreshing = false

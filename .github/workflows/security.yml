@@ -60,6 +60,7 @@ jobs:
       - run: bash scripts/audit.sh shell
       - run: bash scripts/audit.sh lua
       - run: bash scripts/audit.sh nixfmt
+      - run: bash scripts/audit.sh ai
 
   # Evaluates the NixOS config and asserts security/performance properties
   # (tests/policy.nix). Evaluation only: nothing is built.

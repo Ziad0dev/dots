@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // The dashboard's colour roles (Material 3 names, so every dash/ component and
@@ -6,7 +8,7 @@ import QtQuick
 // to smoked translucent glass, crisp neutral white ink, and frosted glass rims.
 QtObject {
     id: m3
-    required property var root
+    required property QtObject root
 
     function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     function mix(a, b, t) { return Qt.tint(a, Qt.rgba(b.r, b.g, b.b, t)) }

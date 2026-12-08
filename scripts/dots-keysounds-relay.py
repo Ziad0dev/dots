@@ -1,33 +1,58 @@
 #!/usr/bin/env python3
-"""Key sounds relay (modules/keysounds.nix): reads the keyboards and tells
-the user's player that *a* key went down, nothing more.
+"""Key sounds relay (modules/keysounds.nix): reads keyboards and ticks clients.
 
-Runs as a sandboxed system service (a dynamic user with read access to input
-devices only). For each key press it sends one byte, b"k", to every client of
-/run/dots-keysounds/tick (a stream socket only the dots-keysounds group can
-open). It never sends, logs or keeps which key it was: the player only needs
-to know when to click. Key repeats (held keys) and releases send nothing.
-
-Keyboards are found by having letter keys, and looked for again every few
-seconds, so a keyboard plugged in later is picked up.
+Runs as a sandboxed system service with read access to input devices only.
+Sends one byte, b"k", per key-down event to /run/dots-keysounds/tick.
 """
+
+from __future__ import annotations
+
 import asyncio
+import contextlib
+import importlib
 import os
 import stat
 import sys
-
-import evdev
-from evdev import ecodes
+from collections.abc import AsyncIterator
+from typing import Protocol, cast
 
 SOCK = os.environ.get("DOTS_KEYSOUNDS_SOCKET", "/run/dots-keysounds/tick")
 RESCAN_S = 5
 MAX_CLIENTS = 4
 
+
+class _InputEvent(Protocol):
+    type: int
+    value: int
+
+
+class _InputDevice(Protocol):
+    def capabilities(self) -> dict[int, list[int]]: ...
+    def async_read_loop(self) -> AsyncIterator[_InputEvent]: ...
+    def close(self) -> None: ...
+
+
+class _Ecodes(Protocol):
+    EV_KEY: int
+    KEY_A: int
+    KEY_Z: int
+    KEY_SPACE: int
+
+
+class _EvdevMod(Protocol):
+    ecodes: _Ecodes
+    def list_devices(self) -> list[str]: ...
+    def InputDevice(self, path: str) -> _InputDevice: ...
+
+
+evdev = cast(_EvdevMod, importlib.import_module("evdev"))
+ecodes = evdev.ecodes
+
 clients: set[asyncio.StreamWriter] = set()
-watched: dict[str, asyncio.Task] = {}
+watched: dict[str, asyncio.Task[None]] = {}
 
 
-def is_keyboard(dev: evdev.InputDevice) -> bool:
+def is_keyboard(dev: _InputDevice) -> bool:
     keys = dev.capabilities().get(ecodes.EV_KEY, [])
     return ecodes.KEY_A in keys and ecodes.KEY_Z in keys and ecodes.KEY_SPACE in keys
 
@@ -46,11 +71,10 @@ def tick() -> None:
 
 
 async def watch(path: str) -> None:
-    dev = None
+    dev: _InputDevice | None = None
     try:
         dev = evdev.InputDevice(path)
         async for ev in dev.async_read_loop():
-            # value 1: down; 2 is auto-repeat, 0 release
             if ev.type == ecodes.EV_KEY and ev.value == 1:
                 tick()
     except (OSError, asyncio.CancelledError):
@@ -61,21 +85,22 @@ async def watch(path: str) -> None:
         watched.pop(path, None)
 
 
+def _probe_keyboard(path: str) -> bool:
+    dev: _InputDevice | None = None
+    try:
+        dev = evdev.InputDevice(path)
+        return is_keyboard(dev)
+    except OSError:
+        return False
+    finally:
+        if dev is not None:
+            dev.close()
+
+
 async def rescan() -> None:
     while True:
         for path in evdev.list_devices():
-            if path in watched:
-                continue
-            dev = None
-            try:
-                dev = evdev.InputDevice(path)
-                kb = is_keyboard(dev)
-            except OSError:
-                continue
-            finally:
-                if dev is not None:
-                    dev.close()
-            if kb:
+            if path not in watched and _probe_keyboard(path):
                 watched[path] = asyncio.create_task(watch(path))
         await asyncio.sleep(RESCAN_S)
 
@@ -86,7 +111,6 @@ async def on_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) 
         return
     clients.add(writer)
     try:
-        # clients never speak; disconnect immediately if one sends data or hangs up
         await reader.read(1)
     finally:
         clients.discard(writer)
@@ -94,12 +118,9 @@ async def on_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) 
 
 
 async def main() -> int:
-    try:
+    with contextlib.suppress(FileNotFoundError):
         if stat.S_ISSOCK(os.lstat(SOCK).st_mode):
             os.unlink(SOCK)
-    except FileNotFoundError:
-        pass
-    # group read/write, so the dots-keysounds group can connect
     old = os.umask(0o117)
     try:
         server = await asyncio.start_unix_server(on_client, path=SOCK)

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -12,14 +14,14 @@ import Quickshell.Wayland
 // right frame edge (FrameCard "right", offset to the window's screen position).
 PanelWindow {
     id: popups
-    required property var root
-    readonly property var service: root.notifService
+    required property QtObject root
+    readonly property variant service: root.notifService
 
     readonly property int barBottom: 35
     readonly property int gap: 8
     readonly property int maxShown: 4
 
-    readonly property var shownKeys: service ? service.popups.slice(0, maxShown) : []
+    readonly property variant shownKeys: service ? service.popups.slice(0, maxShown) : []
 
     function focusedScreen() {
         var monitor = Hyprland.focusedMonitor
@@ -84,11 +86,11 @@ PanelWindow {
 
             delegate: Rectangle {
                 id: card
-                required property var modelData
-                readonly property var entry: popups.service.find(modelData)
-                readonly property var notif: entry ? entry.notif : null
+                required property variant modelData
+                readonly property variant entry: popups.service.find(modelData)
+                readonly property QtObject notif: entry ? entry.notif : null
                 readonly property bool critical: entry && (notif ? notif.urgency : entry.urgency) === NotificationUrgency.Critical
-                readonly property var actions: notif ? notif.actions.filter(function(a) { return a.identifier !== "default" && a.text !== "" }) : []
+                readonly property variant actions: notif ? notif.actions.filter(function(a) { return a.identifier !== "default" && a.text !== "" }) : []
                 readonly property bool hasDefault: notif ? notif.actions.some(function(a) { return a.identifier === "default" }) : false
 
                 width: stack.width
@@ -251,8 +253,8 @@ PanelWindow {
                             Repeater {
                                 model: card.actions
                                 delegate: Rectangle {
-                                    required property var modelData
-                                    width: Math.min(actionLabel.implicitWidth + 20, parent.width)
+                                    required property variant modelData
+                                    width: Math.min(actionLabel.implicitWidth + 20, parent ? parent.width : 200)
                                     height: 24
                                     radius: root.tileRadius
                                     color: actMa.containsMouse ? root.fillHover : root.fillIdle

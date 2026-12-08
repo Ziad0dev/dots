@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 
@@ -6,7 +8,7 @@ import "../modules"
 // globe). Zones live in ~/.local/state/dots/worldclock (Theme: wc*).
 ToolPanel {
     id: wcPanel
-    flag: "worldClockVisible"
+    flag: "worldClock"
     title: "World clock"
     namespace: "dots-worldclock"
     cardWidth: 320
@@ -47,8 +49,9 @@ ToolPanel {
         model: root.wcZones
         delegate: Rectangle {
             required property string modelData
-            readonly property var offset: root.wcOffsets[modelData]
-            readonly property var date: offset === undefined ? null : wcPanel.zoneDate(offset)
+            readonly property int _off: root.wcOffsetFor(modelData)
+            readonly property variant offset: _off === 99999 ? undefined : _off
+            readonly property variant date: offset === undefined ? null : wcPanel.zoneDate(offset)
             readonly property int hour: date ? date.getUTCHours() : 12
             width: wcPanel.innerWidth
             height: 36

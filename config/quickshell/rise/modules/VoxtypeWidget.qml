@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     readonly property string state: root.voxState   // idle | recording | transcribing
     readonly property string hint:  root.voxHint

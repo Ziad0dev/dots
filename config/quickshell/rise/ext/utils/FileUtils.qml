@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/utils/FileUtils.qml), GPL-3.0-or-later.
 import Quickshell
 import Quickshell.Io

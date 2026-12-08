@@ -24,7 +24,7 @@ in
   # The keyslot itself is enrolled by hand (systemd-cryptenroll, see the docs);
   # this only makes the initrd try the TPM before asking for the passphrase.
   options.dots.secureBoot.tpmUnlock = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
+    type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9._-]+");
     default = [ ];
     example = [ "luks-<verified-root-uuid>" ];
     description = "Names under boot.initrd.luks.devices that the initrd unlocks with the TPM.";

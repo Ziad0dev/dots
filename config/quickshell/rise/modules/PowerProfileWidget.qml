@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     property string gid: "G14"
 
     readonly property string profile: root.powerProfileCurrent
@@ -89,7 +91,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "powerProfileVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "powerProfile" }
 
     MouseArea {
         anchors.fill: parent
@@ -115,7 +117,7 @@ Item {
                 var idx = profiles.indexOf(root.powerProfileCurrent)
                 root.setPowerProfile(profiles[(Math.max(0, idx) + 1) % profiles.length])
             } else {
-                root.popout.click("powerProfileVisible")
+                root.popout.click("powerProfile")
             }
         }
     }

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // A panel button in the Weather panel's style: `primary` is the solid seal
@@ -5,7 +7,7 @@ import QtQuick
 // panels (Tailscale, world clock, reminders, disk speed test).
 Rectangle {
     id: btn
-    required property var root
+    required property QtObject root
     property string text: ""
     property bool primary: false
     property bool busy: false

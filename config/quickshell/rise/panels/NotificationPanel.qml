@@ -1,8 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
+import "notifications"
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 
 // Notification centre, a right-hand sidebar. With the frame on it docks against
 // the right frame edge between the bar and the bottom band, so its background
@@ -11,7 +13,7 @@ import Quickshell.Io
 // and dismissable; entries keep click-to-open, per-item dismiss and actions.
 PanelWindow {
     id: notifPanel
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -29,11 +31,11 @@ PanelWindow {
     readonly property int bottomBand: root.barPosition === "bottom" ? barBottom : (framed ? root.frameThickness : 0)
 
     // history lives in NotificationService (theme.notifService); this panel only shows it
-    readonly property var service: root.notifService
-    readonly property var pending: service ? service.history : []
+    readonly property QtObject service: root.notifService
+    readonly property variant pending: service ? service.history : []
     readonly property int unreadCount: pending.length
 
-    Binding { target: root; property: "notifCount"; value: notifPanel.unreadCount }
+    Binding { target: notifPanel.root; property: "notifCount"; value: notifPanel.unreadCount }
 
     function dismissOne(entry) { service.dismiss(entry.key) }
     function dismissAll() { service.clearAll() }
@@ -42,7 +44,7 @@ PanelWindow {
     }
     function openNotification(entry) {
         service.invokeDefault(entry.key)
-        root.notifVisible = false
+        root.closePanel("notifications")
     }
     function field(entry, name) { return entry.notif ? entry.notif[name] : entry[name] }
     function ago(t) {
@@ -63,7 +65,7 @@ PanelWindow {
     }
 
     // history is newest-first, so first sight of an app orders the groups
-    readonly property var groups: {
+    readonly property variant groups: {
         var order = [], byApp = {}
         for (var i = 0; i < pending.length; i++) {
             var app = field(pending[i], "appName") || "App"
@@ -72,7 +74,7 @@ PanelWindow {
         }
         return order
     }
-    property var collapsed: ({})
+    property variant collapsed: ({})
     function toggleGroup(app) {
         var next = {}
         for (var k in collapsed) next[k] = collapsed[k]
@@ -80,13 +82,13 @@ PanelWindow {
         collapsed = next
     }
 
-    property real reveal: root.notifVisible ? 1 : 0
+    property real reveal: root.isPanelOpen("notifications") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.notifVisible ? "spatial" : "exit" }
+        Anim { kind: notifPanel.root.isPanelOpen("notifications") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
     // a hover-opened panel must not steal the keyboard (games, editors…)
-    WlrLayershell.keyboardFocus: root.notifVisible && !root.notifHoverOpened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.isPanelOpen("notifications") && !root.notifHoverOpened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // hover-opened: close once the pointer has left both the card and the frame
     // band beside it (where it came in from)
@@ -99,43 +101,42 @@ PanelWindow {
     }
     Timer {
         interval: 350
-        running: root.notifHoverOpened && root.notifVisible && !cardHover.hovered && !stripHover.hovered
-        onTriggered: root.notifVisible = false
+        running: notifPanel.root.notifHoverOpened && notifPanel.root.isPanelOpen("notifications") && !cardHover.hovered && !stripHover.hovered
+        onTriggered: notifPanel.root.closePanel("notifications")
     }
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.notifVisible = false
+        onClicked: notifPanel.root.closePanel("notifications")
     }
 
     FrameCard { root: notifPanel.root; card: card; reveal: notifPanel.reveal; edge: "right" }
     Rectangle {
         id: card
         width: 380
-        x: parent.width - width - (notifPanel.framed ? root.frameThickness : notifPanel.gap)
+        x: parent.width - width - (notifPanel.framed ? notifPanel.root.frameThickness : notifPanel.gap)
         y: notifPanel.topBand + (notifPanel.framed ? 0 : notifPanel.gap)
         height: parent.height - notifPanel.topBand - notifPanel.bottomBand
                 - (notifPanel.framed ? 0 : 2 * notifPanel.gap)
-        radius: reveal > 0.001 ? root.panelRadius : 0
-        color: root.frameCardBg
-        border.color: root.pillBorder
-        border.width: root.frameCardBorderW
-        PillShadow { theme: root ; visible: root.styleShadow && !root.frameOn }
+        radius: notifPanel.reveal > 0.001 ? notifPanel.root.panelRadius : 0
+        color: notifPanel.root.frameCardBg
+        border.color: notifPanel.root.pillBorder
+        border.width: notifPanel.root.frameCardBorderW
+        PillShadow { theme: notifPanel.root; visible: notifPanel.root.styleShadow && !notifPanel.root.frameOn }
 
         // content slides in from the frame edge as the blob grows out of it
         opacity: notifPanel.reveal
         transform: Translate { x: (1 - notifPanel.reveal) * 56 }
-        focus: root.notifVisible
+        focus: notifPanel.root.isPanelOpen("notifications")
 
         Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) {
-                root.notifVisible = false
+                notifPanel.root.closePanel("notifications")
                 event.accepted = true
             }
         }
 
         MouseArea { anchors.fill: parent; onClicked: {} }
-        // on the card itself (a parent of its content), so hover over buttons counts
         HoverHandler { id: cardHover }
 
         Item {
@@ -152,8 +153,8 @@ PanelWindow {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: notifPanel.unreadCount > 0 ? "Notifications · " + notifPanel.unreadCount : "Notifications"
-                    color: root.ink
-                    font.family: root.mono
+                    color: notifPanel.root.ink
+                    font.family: notifPanel.root.mono
                     font.pixelSize: 13
                     font.letterSpacing: 2
                     font.weight: Font.Medium
@@ -162,7 +163,7 @@ PanelWindow {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: "✕"
-                    color: closeMa.containsMouse ? root.seal : root.sumi
+                    color: closeMa.containsMouse ? notifPanel.root.seal : notifPanel.root.sumi
                     font.pixelSize: 12
                     Behavior on color { CAnim { ms: 120 } }
                     MouseArea {
@@ -170,12 +171,12 @@ PanelWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.notifVisible = false
+                        onClicked: notifPanel.root.closePanel("notifications")
                     }
                 }
             }
 
-            Rectangle { id: headerSep; anchors.top: header.bottom; anchors.topMargin: 8; width: parent.width; height: 1; color: root.sep }
+            Rectangle { id: headerSep; anchors.top: header.bottom; anchors.topMargin: 8; width: parent.width; height: 1; color: notifPanel.root.sep }
 
             // ── grouped list ──
             Flickable {
@@ -197,7 +198,7 @@ PanelWindow {
 
                         delegate: Column {
                             id: groupCol
-                            required property var modelData
+                            required property variant modelData
                             readonly property bool folded: notifPanel.collapsed[modelData.app] === true
                             width: groupsCol.width
                             spacing: 6
@@ -213,8 +214,8 @@ PanelWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     elide: Text.ElideRight
                                     text: groupCol.modelData.app + "  ·  " + groupCol.modelData.entries.length
-                                    color: groupMa.containsMouse ? root.seal : root.sumiHi
-                                    font.family: root.mono
+                                    color: groupMa.containsMouse ? notifPanel.root.seal : notifPanel.root.sumiHi
+                                    font.family: notifPanel.root.mono
                                     font.pixelSize: 11
                                     font.letterSpacing: 1
                                     Behavior on color { CAnim { ms: 120 } }
@@ -225,7 +226,7 @@ PanelWindow {
                                     anchors.rightMargin: 10
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: groupCol.folded ? "▸" : "▾"
-                                    color: root.sumi
+                                    color: notifPanel.root.sumi
                                     font.pixelSize: 11
                                 }
                                 MouseArea {
@@ -240,7 +241,7 @@ PanelWindow {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "✕"
-                                    color: groupXMa.containsMouse ? root.seal : root.sumi
+                                    color: groupXMa.containsMouse ? notifPanel.root.seal : notifPanel.root.sumi
                                     font.pixelSize: 10
                                     MouseArea {
                                         id: groupXMa
@@ -256,122 +257,12 @@ PanelWindow {
                             Repeater {
                                 model: groupCol.folded ? [] : groupCol.modelData.entries
 
-                                delegate: Rectangle {
-                                    id: entry
-                                    required property var modelData
-                                    readonly property var actions: notifPanel.extraActions(modelData)
+                                delegate: NotifEntryCard {
+                                    required property variant modelData
                                     width: groupCol.width
-                                    height: entryCol.implicitHeight + 18
-                                    radius: root.tileRadius
-                                    color: entryMa.containsMouse ? root.fillHover : root.fillIdle
-                                    border.color: entryMa.containsMouse ? root.seal : root.sep
-                                    border.width: 1
-                                    Behavior on color { CAnim { ms: 120 } }
-
-                                    // click body → run the notification's default action
-                                    MouseArea {
-                                        id: entryMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: notifPanel.openNotification(entry.modelData)
-                                    }
-
-                                    Column {
-                                        id: entryCol
-                                        anchors { left: parent.left; right: parent.right; top: parent.top }
-                                        anchors.margins: 9
-                                        anchors.rightMargin: 28   // leave room for the ✕
-                                        spacing: 4
-
-                                        UiText {
-                                            text: notifPanel.field(entry.modelData, "summary") || ""
-                                            color: root.ink
-                                            font.family: root.mono
-                                            font.pixelSize: 11
-                                            width: parent.width
-                                            elide: Text.ElideRight
-                                            visible: text !== ""
-                                        }
-                                        UiText {
-                                            text: notifPanel.service.safeBody(notifPanel.field(entry.modelData, "body"))
-                                            textFormat: Text.StyledText
-                                            color: Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.8)
-                                            font.family: root.mono
-                                            font.pixelSize: 10
-                                            width: parent.width
-                                            wrapMode: Text.WordWrap
-                                            maximumLineCount: 3
-                                            elide: Text.ElideRight
-                                            visible: text !== ""
-                                        }
-                                        // action buttons (above the body MouseArea so they get the click)
-                                        Flow {
-                                            width: parent.width
-                                            spacing: 6
-                                            visible: entry.actions.length > 0
-                                            z: 1
-                                            Repeater {
-                                                model: entry.actions
-                                                delegate: Rectangle {
-                                                    required property var modelData
-                                                    width: Math.min(actLabel.implicitWidth + 16, parent.width)
-                                                    height: 22
-                                                    radius: 11
-                                                    color: actMa.containsMouse ? root.fillActive : root.fillHover
-                                                    Behavior on color { CAnim { ms: 120 } }
-                                                    UiText {
-                                                        id: actLabel
-                                                        anchors.centerIn: parent
-                                                        width: Math.min(implicitWidth, Math.max(0, parent.width - 12))
-                                                        elide: Text.ElideRight
-                                                        text: parent.modelData.text
-                                                        color: root.ink
-                                                        font.family: root.mono
-                                                        font.pixelSize: 10
-                                                    }
-                                                    MouseArea {
-                                                        id: actMa
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: notifPanel.service.invoke(entry.modelData.key, parent.modelData.identifier)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    UiText {
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        anchors.margins: 8
-                                        text: notifPanel.ago(entry.modelData.time)
-                                        color: root.sumi
-                                        font.family: root.mono
-                                        font.pixelSize: 9
-                                    }
-
-                                    // per-item dismiss ✕ (on top, top-right corner)
-                                    Rectangle {
-                                        anchors.top: parent.top; anchors.right: parent.right
-                                        anchors.topMargin: 4; anchors.rightMargin: 4
-                                        width: 18; height: 18; radius: 9
-                                        color: "transparent"
-                                        UiText {
-                                            anchors.centerIn: parent
-                                            text: "✕"
-                                            color: xMa.containsMouse ? root.seal : root.sumi
-                                            font.pixelSize: 10
-                                        }
-                                        MouseArea {
-                                            id: xMa
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: notifPanel.dismissOne(entry.modelData)
-                                        }
-                                    }
+                                    root: notifPanel.root
+                                    panel: notifPanel
+                                    entryData: modelData
                                 }
                             }
                         }
@@ -383,8 +274,8 @@ PanelWindow {
                         topPadding: 24
                         horizontalAlignment: Text.AlignHCenter
                         text: "No notifications"
-                        color: root.sumi
-                        font.family: root.mono
+                        color: notifPanel.root.sumi
+                        font.family: notifPanel.root.mono
                         font.pixelSize: 11
                     }
                 }
@@ -397,17 +288,17 @@ PanelWindow {
                 width: parent.width
                 height: notifPanel.pending.length > 0 ? 30 : 0
                 visible: height > 0
-                radius: root.tileRadius
+                radius: notifPanel.root.tileRadius
                 readonly property bool hovered: clearMa.containsMouse
-                color: hovered ? root.fillHover : root.fillIdle
-                border.color: hovered ? root.seal : root.sep
+                color: hovered ? notifPanel.root.fillHover : notifPanel.root.fillIdle
+                border.color: hovered ? notifPanel.root.seal : notifPanel.root.sep
                 border.width: 1
                 Behavior on color { CAnim { ms: 120 } }
                 UiText {
                     anchors.centerIn: parent
                     text: "Clear all"
-                    color: clearMa.containsMouse ? root.seal : root.sumi
-                    font.family: root.mono; font.pixelSize: 11
+                    color: clearMa.containsMouse ? notifPanel.root.seal : notifPanel.root.sumi
+                    font.family: notifPanel.root.mono; font.pixelSize: 11
                 }
                 MouseArea {
                     id: clearMa

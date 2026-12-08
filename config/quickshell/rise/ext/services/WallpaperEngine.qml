@@ -159,6 +159,18 @@ Singleton {
         return !external;
     }
 
+    function _quotedArg(quote) {
+        if (quote === "'")
+            return "'\"$1\"'";
+        return quote === "\"" ? "$1" : "\"$1\"";
+    }
+
+    function _nextQuote(quote, c) {
+        if (quote === "" && (c === "'" || c === "\""))
+            return c;
+        return c === quote ? "" : quote;
+    }
+
     // The command as a script taking the file as $1: each `{}` becomes it,
     // quoted for wherever the `{}` stands (bare, in "…" or in '…'), and with
     // no `{}` the file goes last.
@@ -171,18 +183,15 @@ Singleton {
             if (c === "{" && cmd[i + 1] === "}") {
                 found = true;
                 i++;
-                out += quote === "'" ? "'\"$1\"'" : quote === "\"" ? "$1" : "\"$1\"";
+                out += _quotedArg(quote);
                 continue;
             }
             if (c === "\\" && quote !== "'") {
-                out += c + (cmd[i + 1] ?? "");
+                out += c + (cmd[i + 1] || "");
                 i++;
                 continue;
             }
-            if (quote === "" && (c === "'" || c === "\""))
-                quote = c;
-            else if (c === quote)
-                quote = "";
+            quote = _nextQuote(quote, c);
             out += c;
         }
         return found ? out : out + ' "$1"';
@@ -226,7 +235,7 @@ Singleton {
     // wallpaper, the auto theme and the lock screens follow `current`. Keyed
     // by workspace name, which Hyprland keeps across restarts (its ids for
     // named workspaces don't). Kept in ~/.local/state/dots/workspace-wallpapers.json.
-    property var workspaceWalls: ({})
+    property variant workspaceWalls: ({})
     readonly property string workspaceWallsPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/dots/workspace-wallpapers.json"
 
     function wallFor(workspace) {

@@ -1,8 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Area graph of `values`, newest on the right; maxValue 0 = auto-scale.
 Canvas {
-    property var values: []
+    property variant values: []
     property real maxValue: 100
     property int slots: 60
     property color lineColor: "white"

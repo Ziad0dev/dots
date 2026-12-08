@@ -1,8 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
     property string gid: "G18"
 
     readonly property int workCount: root.ghWorkCount
@@ -23,9 +25,9 @@ Item {
         if (broken) return "GitHub: " + root.ghError
         var lines = []
         if (root.ghUser) lines.push("@" + root.ghUser)
-        lines.push("pull requests: " + root.ghPrs.length)
-        lines.push("review requests: " + root.ghReviews.length)
-        lines.push("assigned issues: " + root.ghIssues.length)
+        lines.push("pull requests: " + root.ghPrsList().length)
+        lines.push("review requests: " + root.ghReviewsList().length)
+        lines.push("assigned issues: " + root.ghIssuesList().length)
         if (unreadMentions > 0) lines.push("unread mentions: " + unreadMentions)
         if (notifCount > 0) lines.push("notifications: " + notifCount)
         var age = root.ghFetchedAgo()
@@ -92,7 +94,7 @@ Item {
         }
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "githubVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "github" }
 
     MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
@@ -104,7 +106,7 @@ Item {
         onClicked: function (e) {
             tip.hide()
             if (e.button === Qt.MiddleButton) { root.refreshGithub(true); return }
-            root.popout.click("githubVisible")
+            root.popout.click("github")
         }
     }
 }

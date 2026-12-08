@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Shared hover-tooltip controller. Encapsulates the 320ms hover delay plus the
@@ -6,8 +8,8 @@ import QtQuick
 // tip.show() / tip.hide(); show() is a no-op while `text` is empty.
 Item {
     id: mixin
-    required property var root      // Theme — provides showTooltip()/hideTooltip()
-    required property var owner     // the widget Item: anchor + tooltip owner key
+    required property QtObject root      // Theme — provides showTooltip()/hideTooltip()
+    required property QtObject owner     // the widget Item: anchor + tooltip owner key
     property string text: ""
     property int    delay: 320
     // the Theme flag of the popout this widget opens on hover (PopoutMorph);

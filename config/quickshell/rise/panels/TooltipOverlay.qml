@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -5,7 +7,7 @@ import "../modules"
 
 PanelWindow {
     id: overlay
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 

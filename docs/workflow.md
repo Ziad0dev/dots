@@ -45,7 +45,6 @@ The boot menu keeps three generations (`configurationLimit = 3`, sized for the 2
 | `upall` | `nh os switch -u ` — bump every input, then switch |
 | `nh os switch -U chaotic` | Bump nixpkgs and the CachyOS bits together |
 | `flakeup` | `nix flake update --flake ~/dots`, no switch |
-| `tack update` | Bump `.tack/pins.lock.json` for non-flake `default.nix` builds (`tack look` previews drift) |
 
 `nixpkgs` follows `chaotic/nixpkgs`. `nix flake update nixpkgs` is therefore always a no-op — nixpkgs moves when chaotic moves.
 
@@ -58,11 +57,12 @@ The bar's update indicator comes from two shims: `dots-updates` compares the loc
 1. Every `./….nix` path referenced from `flake.nix` exists **and is tracked**.
 2. No legacy `hyprctl dispatch …` strings under `config/` — they exit 0 and silently do nothing under the Lua config.
 3. `nix eval` of every output that produces an activation package. It also refuses any tracked `secrets/*` file that is not SOPS ciphertext.
-4. `statix check .` (config in `statix.toml`: `repeated_keys` and `empty_pattern` disabled, `templates/` ignored) and `deadnix --fail -L --exclude templates .`.
+4. `statix check .` (config in `statix.toml`) and `deadnix --fail -L .`.
 5. `scripts/privacy-check.sh`: no tracked file names the machines' hardware (GPU/CPU/drive models, memory sizes, serial numbers, monitor modes). A line that has to can end in `privacy: allow`.
 6. `scripts/command-check.py`: every program the bar's QML and the Hyprland binds run is installed by the configuration being committed (it builds the desktop's system and user profiles; skipped in CI and on machines without the bar). A deliberately optional one goes in its `OPTIONAL` list or behind `command -v`.
 7. `scripts/docs-check.py`: every repo path in backticks in `docs/` and `README.md` exists, and every bare file name ending in .nix or .qml is a file somewhere in the repo.
 8. `nixfmt --check` on every tracked `.nix` file (as the security audit does), and the evals above run with `abort-on-warn`, so a renamed option fails the commit.
+9. `scripts/ai-lint.py --strict` (via `scripts/audit.sh ai`, configured in `pyproject.toml`): enforces **0 violations** across strict Pyright typing, Ruff complexity/branch ceilings (`max-complexity = 6`, `max-branches = 6`), bans `Any` / `# type: ignore` / `# noqa` / QML `property var` / Nix `tryEval`, enforces thin-wrapper Bash budgets (`<= 80` LOC), QML `pragma ComponentBehavior: Bound`, and `<350`-LOC file limits.
 
 The commit-msg hook runs the same privacy check on the commit message.
 
@@ -80,7 +80,7 @@ The commit-msg hook runs the same privacy check on the commit message.
 | Coredumps capped at 1 GiB | `modules/cleanup.nix` |
 | Thumbnails 60 d, Trash / mpv / nvidia / cpptools caches 30 d | `home/cleanup.nix` (user tmpfiles) |
 | Unused flatpak runtimes, weekly | `home/cleanup.nix` |
-| Quickshell picker thumbnails unused for 30 d, weekly | `home/quickshell-rise.nix` |
+| Quickshell picker thumbnails unused for 30 d, weekly | `home/quickshell-rise/services.nix` |
 
 `nix.gc.automatic` is deliberately absent on NixOS — two collectors racing is worse than one, and nh's understands boot and home-manager generations. (The Mac has no nh, so it uses `nix.gc`.)
 

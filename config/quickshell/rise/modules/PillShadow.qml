@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 
@@ -7,7 +9,7 @@ import QtQuick.Effects
 // parent bounds. RectangularShadow is analytic — no offscreen FBO per pill,
 // which is why it's safe at high refresh rates on NVIDIA/Wayland (see P0).
 RectangularShadow {
-    required property var theme
+    required property QtObject theme
     anchors.fill: parent
     radius: parent.radius
     visible: theme.styleShadow && !theme.frameOn   // frame mode: widgets sit flat on the frame

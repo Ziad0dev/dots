@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import Quickshell
@@ -10,11 +12,11 @@ import Quickshell.Wayland
 // being authenticated and a password field.
 PanelWindow {
     id: win
-    required property var root
+    required property QtObject root
 
     PolkitAgent { id: agent }
 
-    readonly property var flow: agent.flow
+    readonly property variant flow: agent.flow
     readonly property bool active: agent.isActive && flow !== null && !flow.isCompleted
 
     property bool failed: false

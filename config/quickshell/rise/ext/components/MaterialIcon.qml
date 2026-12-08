@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 // Ported from dhrruvsharma/shell (quickshell/components/MaterialIcon.qml), GPL-3.0-or-later.
 import QtQuick
 

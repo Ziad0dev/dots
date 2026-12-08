@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Shapes
 
@@ -5,7 +7,7 @@ import QtQuick.Shapes
 // dark side a faint disc. Northern-hemisphere view: waxing lit on the right.
 Item {
     id: m
-    required property var dash
+    required property QtObject dash
     property real frac: 0
     readonly property real r: Math.min(width, height) / 2
     readonly property real cx: width / 2

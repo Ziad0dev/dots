@@ -4,7 +4,6 @@
   pkgs,
   inputs,
   username,
-  system,
   standalone,
   hmConfigName,
   dotsLink,
@@ -12,8 +11,7 @@
 }:
 
 let
-  isDarwin = lib.hasSuffix "-darwin" system;
-  homeDir = if isDarwin then "/Users/${username}" else "/home/${username}";
+  homeDir = "/home/${username}";
   cfg = config.dots;
 
   # just config/ (same layout as the repo), so pure mode rebuilds only when a
@@ -23,15 +21,7 @@ let
     fileset = ../../config;
   };
 
-  # A home-manager riding on NixOS or nix-darwin is rebuilt by the system;
-  # a standalone one by `nh home switch` against its own output name.
-  rebuild =
-    if standalone then
-      "nh home switch -c ${hmConfigName}"
-    else if isDarwin then
-      "nh darwin switch"
-    else
-      "nh os switch";
+  rebuild = if standalone then "nh home switch -c ${hmConfigName}" else "nh os switch";
 in
 {
   imports = [
@@ -43,12 +33,10 @@ in
     ../git-hooks.nix
     ../themectl.nix
     ../yazi.nix
-    (import ../../flakes/infosec/module.nix { target = "home"; })
-    (import ../../flakes/maths/module.nix { target = "home"; })
   ];
 
   options.dots.repoPath = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.strMatching "/.*";
     default = "${homeDir}/dots";
     description = "Absolute path of the checked-out dots repo on this machine.";
   };
@@ -64,7 +52,7 @@ in
   };
 
   options.dots.src = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.strMatching "/.*";
     readOnly = true;
     default = if cfg.liveConfig then cfg.repoPath else "${configSrc}";
     defaultText = lib.literalExpression "if liveConfig then repoPath else <config/ in the store>";
@@ -72,7 +60,7 @@ in
   };
 
   options.dots.theme = lib.mkOption {
-    type = lib.types.str;
+    type = lib.types.enum (import ../../lib/themes.nix lib);
     default = "oxocarbon";
     description = "Theme under config/themes rendered on a fresh home's first activation, and baked into anything that cannot follow themectl at runtime.";
   };
@@ -92,20 +80,9 @@ in
 
     programs.home-manager.enable = true;
 
-    # the NixOS host installs nh itself; everywhere else it comes from here
-    programs.nh = lib.mkIf (standalone || isDarwin) {
+    programs.nh = lib.mkIf standalone {
       enable = true;
       flake = cfg.repoPath;
-    };
-
-    zi.infosec = {
-      enable = true;
-      sets = [ "core" ];
-    };
-
-    zi.maths = {
-      enable = true;
-      sets = [ "core" ];
     };
 
     home.sessionVariables = {
@@ -214,20 +191,6 @@ in
             end
           '';
         };
-        tack = {
-          wraps = "tack";
-          description = "Run tack with gh's GitHub token when available (avoids 60 req/hr unauth rate limit)";
-          body = ''
-            if not set -q GH_TOKEN; and not set -q GITHUB_TOKEN; and command -q gh
-              set -l tok (gh auth token 2>/dev/null)
-              if test -n "$tok"
-                GH_TOKEN=$tok command tack $argv
-                return $status
-              end
-            end
-            command tack $argv
-          '';
-        };
       };
 
       interactiveShellInit = ''
@@ -247,9 +210,7 @@ in
       ".config/broot".source = dotsLink "broot";
       ".config/ranger".source = dotsLink "ranger";
       ".config/fetch".source = dotsLink "fetch";
-      ".gnupg/gpg-agent.conf".text =
-        "allow-preset-passphrase\n"
-        + lib.optionalString isDarwin "pinentry-program ${pkgs.pinentry_mac}/bin/pinentry-mac\n";
+      ".gnupg/gpg-agent.conf".text = "allow-preset-passphrase\n";
 
       ".config/btop/btop.conf".source = dotsLink "btop/btop.conf";
       ".config/btop/themes/dots.theme".source =
@@ -259,6 +220,7 @@ in
     programs.gpg.enable = true;
 
     home.packages = with pkgs; [
+      dots-cli
       neovim
       btop
       fetch
@@ -285,6 +247,22 @@ in
       yt-dlp
       imagemagick
       claude-code
+      nmap
+      tcpdump
+      wireshark
+      socat
+      netcat-gnu
+      openssl
+      jq
+      hexyl
+      proxychains-ng
+      python3
+      uv
+      dig
+      z3
+      graphviz
+      gnuplot
+      pandoc
     ];
   };
 }

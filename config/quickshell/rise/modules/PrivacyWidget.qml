@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
@@ -8,9 +10,9 @@ import Quickshell.Services.Pipewire
 // Quickshell's own peak meters are ignored.
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
-    readonly property var streams: Pipewire.nodes.values.filter(function(n) { return n.isStream })
+    readonly property variant streams: Pipewire.nodes.values.filter(function(n) { return n.isStream })
     PwObjectTracker { objects: rootMod.streams }
 
     function appName(n) {
@@ -33,8 +35,8 @@ Item {
         return names
     }
 
-    readonly property var micApps: users("Stream/Input/Audio")
-    readonly property var videoApps: users("Stream/Input/Video")
+    readonly property variant micApps: users("Stream/Input/Audio")
+    readonly property variant videoApps: users("Stream/Input/Video")
     // xdg-desktop-portal-hyprland creates its node only while a share is live
     readonly property bool sharing: Pipewire.nodes.values.some(function(n) { return /^xdph/i.test(n.name || "") })
 

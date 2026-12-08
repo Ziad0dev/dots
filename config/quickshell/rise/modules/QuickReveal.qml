@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // One quick-group tool that folds away while it's inactive, unless the group

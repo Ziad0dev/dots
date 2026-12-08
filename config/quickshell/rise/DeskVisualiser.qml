@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,10 +16,10 @@ import "modules"
 // frame, for bars nobody can see).
 PanelWindow {
     id: vis
-    required property var root
+    required property QtObject root
 
-    readonly property var monitor: Hyprland.monitorFor(vis.screen)
-    readonly property var workspace: monitor ? monitor.activeWorkspace : null
+    readonly property QtObject monitor: Hyprland.monitorFor(vis.screen)
+    readonly property QtObject workspace: monitor ? monitor.activeWorkspace : null
     readonly property bool desktopEmpty: !!workspace && (!workspace.toplevels || workspace.toplevels.values.length === 0)
     MprisSelect { id: sel }
     readonly property bool running: root.styleDeskVisualiser && sel.playing && desktopEmpty
@@ -37,7 +39,7 @@ PanelWindow {
     mask: Region {}
 
     readonly property int bands: 48
-    property var levels: []
+    property variant levels: []
     Process {
         running: vis.running
         // Keeps the NVIDIA GL driver out of cava (see ext/services/Cava.qml).

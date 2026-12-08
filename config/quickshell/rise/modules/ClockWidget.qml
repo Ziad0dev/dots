@@ -1,9 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     property date now: new Date()
 
@@ -17,9 +19,9 @@ Item {
         return pad(now.getHours()) + ":" + pad(now.getMinutes())
     }
 
-    readonly property var months: ["January","February","March","April","May","June",
+    readonly property variant months: ["January","February","March","April","May","June",
                                     "July","August","September","October","November","December"]
-    readonly property var days: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+    readonly property variant days: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
 
     readonly property string tooltipText: days[now.getDay()] + ", " + now.getDate() + " " + months[now.getMonth()] + " " + now.getFullYear()
 
@@ -43,7 +45,7 @@ Item {
         font.letterSpacing: 1
     }
 
-    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "calendarVisible" }
+    TooltipMixin { id: tip; root: rootMod.root; owner: rootMod; text: rootMod.tooltipText; popout: "calendar" }
 
     MouseArea {
         id: mouse

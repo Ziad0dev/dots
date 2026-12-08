@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 // Ported from dhrruvsharma/shell (quickshell/components/ThemeShapes.qml), GPL-3.0-or-later.
 import QtQuick
 import Quickshell

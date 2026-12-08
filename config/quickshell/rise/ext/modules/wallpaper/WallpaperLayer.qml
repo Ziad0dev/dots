@@ -6,7 +6,6 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.ext.colors
-import qs.ext.modules.desktoptheme
 import qs.ext.services as Services
 
 // The desktop background, one window per screen on the Background layer: the
@@ -26,16 +25,14 @@ Scope {
         // None while another program draws the wallpaper (a wallpaper
         // command is set). Only on the primary/bar screen so secondary
         // monitors don't allocate a second fullscreen surface + video decoder.
-        model: Services.WallpaperEngine.external ? [] : (Services.DesktopWidgets.screen ? [Services.DesktopWidgets.screen] : [])
+        model: Services.WallpaperEngine.external ? [] : Quickshell.screens
 
         PanelWindow {
             id: win
 
             required property ShellScreen modelData
 
-            // Transition per desktop theme (see the shader).
-            readonly property var modes: ({ "": 0, acrylic: 4, braun: 0, swiss: 10, noir: 4, atelier: 4, hud: 1, terminal: 2, cosmos: 3, zen: 4, xianxia: 5, cyberpunk: 6, wabisabi: 7, artdeco: 8, gothic: 9, newspaper: 10, wasteland: 11, observatory: 12, abyss: 13, devaloka: 14, siege: 15 })
-            readonly property int mode: modes[Services.DesktopTheme.enabled ? Services.DesktopTheme.theme : ""] ?? 0
+            readonly property int mode: 4
 
             property Wall front: imgA
             readonly property Wall back: front === imgA ? imgB : imgA
@@ -47,7 +44,7 @@ Scope {
             // surface the compositor stops drawing). Floating windows don't
             // count.
             readonly property HyprlandWorkspace workspace: Hyprland.monitorFor(modelData)?.activeWorkspace ?? null
-            readonly property bool covered: !!workspace && (workspace.hasFullscreen || Services.Hyprland.windowList.some(w => w.workspace?.id === workspace.id && !w.floating))
+            readonly property bool covered: !!workspace && (workspace.hasFullscreen || Services.Hyprland.windowList.some(w => w && w.workspace?.id === workspace.id && !w.floating))
             readonly property bool playing: !covered
 
             function show(path) {
@@ -277,26 +274,17 @@ Scope {
                     z: 2
                     visible: anim.running
 
-                    property var fromTex: fromSource
-                    property var toTex: toSource
+                    property ShaderEffectSource fromTex: fromSource
+                    property ShaderEffectSource toTex: toSource
                     property real progress: win.progress
                     property real mode: win.mode
                     property real aspect: width / Math.max(1, height)
-                    property color edgeColor: Services.DesktopTheme.accent
+                    property color edgeColor: Colors.primary
                     property vector4d fromRect: Qt.vector4d(0, 0, 1, 1)
                     property vector4d toRect: Qt.vector4d(0, 0, 1, 1)
 
                     fragmentShader: Qt.resolvedUrl("../../shaders/wallpaper_transition.frag.qsb")
                 }
-            }
-
-            // Only when the theme layer reworks the wallpaper.
-            ShaderEffectSource {
-                id: stackTexture
-                width: win.width
-                height: win.height
-                visible: false
-                sourceItem: (themeLoader.item as ThemeLayer)?.usesWallpaper ? stack : null
             }
 
             NumberAnimation {
@@ -307,16 +295,6 @@ Scope {
                 to: 1
                 easing.type: Easing.InOutCubic
                 onFinished: win.finish()
-            }
-
-            Loader {
-                id: themeLoader
-                anchors.fill: parent
-                z: 3
-                active: Services.DesktopTheme.enabled
-                sourceComponent: ThemeLayer {
-                    wallpaper: stackTexture
-                }
             }
         }
     }

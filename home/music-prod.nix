@@ -36,7 +36,7 @@ let
     runtimeEnv = {
       DOTS_DAW_WINEASIO_DIR = "${wineasioFixed}/lib/wine";
     };
-    text = builtins.readFile ../scripts/dots-daw.sh;
+    text = ''exec ${pkgs.dots-cli}/bin/dots-cli dots-daw "$@"'';
   };
 in
 {

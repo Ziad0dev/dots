@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../modules"
 import "dash"
@@ -12,7 +14,7 @@ import Quickshell.Io
 // bottom-left corner (FrameCard "bottom"). The tabs live in panels/dash/.
 PanelWindow {
     id: dash
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
 
@@ -66,7 +68,7 @@ PanelWindow {
         var m = Math.floor(uptimeS / 60), h = Math.floor(m / 60), d = Math.floor(h / 24)
         return d > 0 ? d + "d " + (h % 24) + "h" : h > 0 ? h + "h " + (m % 60) + "m" : m + "m"
     }
-    property var quote: ({ text: "", author: "" })
+    property variant quote: ({ text: "", author: "" })
     Process {
         id: sessionProc
         command: ["bash", "-c", "cat /proc/sys/kernel/hostname; cut -d' ' -f1 /proc/uptime; shuf -n1 \"$1\" 2>/dev/null || echo",
@@ -83,9 +85,18 @@ PanelWindow {
     }
 
     // ── weather (wttr.in, fetched while open, at most every 10 min) ──
-    property var wx: null
+    property variant wx: null
     property double wxFetched: 0
     readonly property bool wxLoading: wxProc.running
+    readonly property variant wxIcons: ({
+        "119": "cloud", "122": "cloud",
+        "143": "foggy", "248": "foggy", "260": "foggy",
+        "200": "thunderstorm", "386": "thunderstorm", "389": "thunderstorm", "392": "thunderstorm", "395": "thunderstorm",
+        "179": "weather_snowy", "182": "weather_snowy", "185": "weather_snowy", "227": "weather_snowy", "230": "weather_snowy",
+        "317": "weather_snowy", "320": "weather_snowy", "323": "weather_snowy", "326": "weather_snowy", "329": "weather_snowy",
+        "332": "weather_snowy", "335": "weather_snowy", "338": "weather_snowy", "350": "weather_snowy", "362": "weather_snowy",
+        "365": "weather_snowy", "368": "weather_snowy", "371": "weather_snowy", "374": "weather_snowy", "377": "weather_snowy"
+    })
     Process {
         id: wxProc
         command: ["curl", "-fs", "--max-time", "5", "https://wttr.in?format=j1"]
@@ -123,15 +134,11 @@ PanelWindow {
     }
     // wttr.in condition code → Material Symbols name (day forms for forecasts)
     function wxIcon(code, day) {
-        var h = now.getHours(), night = !day && (h < 6 || h >= 19)
-        if (code === 113) return night ? "clear_night" : "clear_day"
-        if (code === 116) return night ? "partly_cloudy_night" : "partly_cloudy_day"
-        if ([119, 122].indexOf(code) >= 0) return "cloud"
-        if ([143, 248, 260].indexOf(code) >= 0) return "foggy"
-        if ([200, 386, 389, 392, 395].indexOf(code) >= 0) return "thunderstorm"
-        if ([179, 182, 185, 227, 230, 317, 320, 323, 326, 329, 332, 335, 338, 350,
-             362, 365, 368, 371, 374, 377].indexOf(code) >= 0) return "weather_snowy"
-        return "rainy"
+        var h = now.getHours()
+        var suffix = (!day && (h < 6 || h >= 19)) ? "night" : "day"
+        if (code === 113) return "clear_" + suffix
+        if (code === 116) return "partly_cloudy_" + suffix
+        return wxIcons[String(code)] || "rainy"
     }
     function deg(c, f) { return (root.weatherImperial ? f : c) + "°" }
 
@@ -142,7 +149,7 @@ PanelWindow {
 
     // ── now playing ──
     MprisSelect { id: sel }
-    readonly property var player: sel.player
+    readonly property QtObject player: sel.player
     readonly property bool playing: sel.playing
     property real pos: 0
     Timer {
@@ -159,20 +166,20 @@ PanelWindow {
     // ── shortcuts ──
     // detached: the dashboard unloads after closing, which would kill a child
     function run(cmd) {
-        root.dashboardVisible = false
+        root.closePanel("dashboard")
         Quickshell.execDetached(["bash", "-c", cmd])
     }
     function action(a) {
         if (a === "lock") run("dots-lock")
         else if (a === "shot") run("sleep 0.4; dots-shot region")
-        else if (a === "themes") { root.dashboardVisible = false; root.drawerVisible = true }
-        else if (a === "power") { root.dashboardVisible = false; root.sessionVisible = true }
-        else { root.dashboardVisible = false; root.controlVisible = true }
+        else if (a === "themes") { root.closePanel("dashboard"); root.openPanel("drawer", "") }
+        else if (a === "power") { root.closePanel("dashboard"); root.openPanel("session", "") }
+        else { root.closePanel("dashboard"); root.openPanel("control", "") }
     }
 
     // ── tabs ──
     property string tab: "dashboard"
-    readonly property var tabs: [
+    readonly property variant tabs: [
         { id: "dashboard", label: "Almanac", sign: "☉" },
         { id: "media", label: "Hymns", sign: "♀" },
         { id: "performance", label: "Engine", sign: "☿" },
@@ -185,9 +192,9 @@ PanelWindow {
     function push(arr, v) { var a = arr.slice(); a.push(v); if (a.length > root.histLen) a.shift(); return a }
     property real rxRate: 0
     property real txRate: 0
-    property var rxHist: []
-    property var txHist: []
-    property var _net: null
+    property variant rxHist: []
+    property variant txHist: []
+    property variant _net: null
     Timer {
         interval: 2000; repeat: true; triggeredOnStart: true
         running: dash.visible && dash.tab === "performance"
@@ -218,17 +225,17 @@ PanelWindow {
     // loaded on open (VariantRoot): start closed so the reveal animates
     property bool loaded: false
     Component.onCompleted: loaded = true
-    property real reveal: loaded && root.dashboardVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("dashboard") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.dashboardVisible ? "spatial" : "exit" }
+        Anim { kind: dash.root.isPanelOpen("dashboard") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
-    WlrLayershell.keyboardFocus: root.dashboardVisible && !root.dashboardHoverOpened
+    WlrLayershell.keyboardFocus: root.isPanelOpen("dashboard") && !root.dashboardHoverOpened
         ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea {
         anchors.fill: parent
-        onClicked: root.dashboardVisible = false
+        onClicked: dash.root.closePanel("dashboard")
     }
 
     // hover-opened: close once the pointer has left the card and the frame bands
@@ -245,9 +252,9 @@ PanelWindow {
     }
     Timer {
         interval: 350
-        running: root.dashboardHoverOpened && root.dashboardVisible && !cardHover.hovered
+        running: dash.root.dashboardHoverOpened && dash.root.isPanelOpen("dashboard") && !cardHover.hovered
             && !leftStripHover.hovered && !bottomStripHover.hovered
-        onTriggered: root.dashboardVisible = false
+        onTriggered: dash.root.closePanel("dashboard")
     }
 
     FrameCard { root: dash.root; card: card; reveal: dash.reveal; edge: "bottom" }
@@ -255,7 +262,7 @@ PanelWindow {
         id: card
         // the tabs take the panel as `dash`; `dash: dash` there would bind the
         // tab's own property to itself, so they get it through this
-        readonly property var panel: dash
+        readonly property QtObject panel: dash
         readonly property int pad: 16
         // one size for every tab (the largest), so switching tabs never moves the
         // tab bar out from under the pointer; smaller tabs stretch to fill it
@@ -265,34 +272,29 @@ PanelWindow {
         height: tabBar.height + 12 + contentH + 2 * pad
         Behavior on width { Anim { kind: "size"; ms: 280 } }
         Behavior on height { Anim { kind: "size"; ms: 280 } }
-        x: dash.framed ? root.frameThickness : dash.gap
+        x: dash.framed ? dash.root.frameThickness : dash.gap
         y: parent.height - dash.bottomBand - (dash.framed ? 0 : dash.gap) - height
-        radius: reveal > 0.001 ? root.panelRadius : 0
+        radius: dash.reveal > 0.001 ? dash.root.panelRadius : 0
         color: m3.sheet   // readable over any wallpaper (FrameCard still melts it into the frame)
-        border.color: root.liquidGlass ? Qt.rgba(1, 1, 1, 0.14) : root.pillBorder
-        border.width: root.liquidGlass ? 1 : root.frameCardBorderW
+        border.color: dash.root.liquidGlass ? Qt.rgba(1, 1, 1, 0.14) : dash.root.pillBorder
+        border.width: dash.root.liquidGlass ? 1 : dash.root.frameCardBorderW
         clip: true
-        PillShadow { theme: root ; visible: root.styleShadow && !root.frameOn }
+        PillShadow { theme: dash.root; visible: dash.root.styleShadow && !dash.root.frameOn }
 
         // Specular top-edge highlight when Liquid Glass is active
         Rectangle {
-            visible: root.liquidGlass
+            visible: dash.root.liquidGlass
             z: 10
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 18
-            anchors.rightMargin: 18
-            anchors.topMargin: 1
+            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 18; rightMargin: 18; topMargin: 1 }
             height: 1
             color: Qt.rgba(1, 1, 1, 0.22)
         }
 
         opacity: dash.reveal
         transform: Translate { y: (1 - dash.reveal) * 56 }
-        focus: root.dashboardVisible
+        focus: dash.root.isPanelOpen("dashboard")
         Keys.onPressed: function(event) {
-            if (event.key === Qt.Key_Escape) { root.dashboardVisible = false; event.accepted = true }
+            if (event.key === Qt.Key_Escape) { dash.root.closePanel("dashboard"); event.accepted = true }
             else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_4) { dash.tab = dash.tabs[event.key - Qt.Key_1].id; event.accepted = true }
             else if (event.key === Qt.Key_Tab) { dash.stepTab(1); event.accepted = true }
             else if (event.key === Qt.Key_Backtab) { dash.stepTab(-1); event.accepted = true }
@@ -301,98 +303,11 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: {} }
         HoverHandler { id: cardHover }
 
-        // ── tab bar: icon over label, a sliding indicator, a hairline ──
-        Item {
+        DashTabBar {
             id: tabBar
+            dash: card.panel
             x: card.pad; y: card.pad - 6
             width: card.width - 2 * card.pad
-            height: 5 + tabRow.height + 5 + 3 + 1
-            readonly property real tabW: width / dash.tabs.length
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.NoButton
-                onWheel: function (w) { dash.stepTab(w.angleDelta.y < 0 ? 1 : -1) }
-            }
-            Row {
-                id: tabRow
-                y: 5
-                Repeater {
-                    id: tabRepeater
-                    model: dash.tabs
-                    delegate: Item {
-                        id: tabItem
-                        required property var modelData
-                        required property int index
-                        readonly property bool current: dash.tab === modelData.id
-                        readonly property real contentW: tabSign.implicitWidth + 8 + tabLabel.implicitWidth
-                        width: tabBar.tabW
-                        height: tabLabel.implicitHeight
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width; height: parent.height + 10
-                            radius: 2
-                            color: tabItem.current ? dash.blood : dash.onSurface
-                            opacity: tabMa.pressed ? 0.14 : tabMa.containsMouse ? 0.08 : 0
-                            Behavior on opacity { Anim { ms: 120 } }
-                        }
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Glyph {
-                                id: tabSign
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: tabItem.modelData.sign
-                                color: tabItem.current ? dash.blood : dash.onSurfaceVariant
-                                Behavior on color { CAnim {} }
-                                font.pointSize: 14
-                            }
-                            GText {
-                                id: tabLabel
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: tabItem.modelData.label
-                                color: tabItem.current ? dash.bone : dash.onSurfaceVariant
-                                Behavior on color { CAnim {} }
-                                font.pointSize: 16
-                            }
-                        }
-                        MouseArea {
-                            id: tabMa
-                            anchors.fill: parent
-                            anchors.margins: -5
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: dash.tab = tabItem.modelData.id
-                        }
-                    }
-                }
-            }
-            Item {
-                id: indicator
-                readonly property Item cur: tabRepeater.itemAt(dash.tabIndex)
-                width: cur ? cur.contentW : tabBar.tabW
-                x: dash.tabIndex * tabBar.tabW + (tabBar.tabW - width) / 2
-                y: tabRow.y + tabRow.height + 5
-                height: 3
-                Behavior on x { Anim { kind: "spatial" } }
-                Behavior on width { Anim { kind: "spatial" } }
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 1
-                    color: dash.blood
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 6; height: 6
-                    rotation: 45
-                    color: dash.blood
-                }
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width; height: 1
-                color: dash.outlineVariant
-            }
         }
 
         // ── the current tab ──

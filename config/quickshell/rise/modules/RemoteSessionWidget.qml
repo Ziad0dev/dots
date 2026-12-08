@@ -1,12 +1,14 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Status-row warning while someone is logged in remotely (a remote logind
 // session: SSH, Tailscale SSH). After Omarchy 4.5's remote-session indicator.
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
-    readonly property bool on: root.remoteSessions.length > 0
+    readonly property bool on: root.remoteSessionsCount > 0
 
     visible: on || width > 0.5
     implicitWidth: on ? 20 : 0
@@ -24,7 +26,7 @@ Item {
 
     TooltipMixin {
         id: tip; root: rootMod.root; owner: rootMod
-        text: "Remote login: " + root.remoteSessions.map(function (s) {
+        text: "Remote login: " + root.remoteSessionsList().map(function (s) {
             return s.user + (s.host !== "-" ? " from " + s.host : "") + " (" + s.service + ")"
         }).join(", ")
     }

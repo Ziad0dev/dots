@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -14,8 +16,8 @@ import Quickshell.Wayland
 // It also carries the frame-edge hover triggers, which live on the frame bands.
 PanelWindow {
     id: fw
-    required property var root
-    required property var bar                // the BarSlot of this screen
+    required property QtObject root
+    required property QtObject bar                // the BarSlot of this screen
 
     readonly property bool barOnTop: root.barPosition !== "bottom"
     readonly property int edge: root.frameThickness
@@ -45,7 +47,7 @@ PanelWindow {
     function restackBar() {
         if (!fw.visible) return
         fw.bar.visible = false
-        fw.bar.visible = Qt.binding(function () { return fw.root.barStyle === "rise" })
+        fw.bar.visible = true
     }
 
     // recovery: if the compositor drops this window (output reset), bring it back
@@ -92,14 +94,14 @@ PanelWindow {
     readonly property bool armed: root.frameOn && !root.barUnlocked
     function openByHover(which) {
         var r = fw.root
-        if (which === "notif" && !r.notifVisible) {
-            r.activatePopupScreen(fw.screen); r.notifHoverOpened = true; r.notifVisible = true
-        } else if (which === "utilities" && !r.utilitiesVisible) {
-            r.activatePopupScreen(fw.screen); r.utilitiesHoverOpened = true; r.utilitiesVisible = true
-        } else if (which === "dashboard" && !r.dashboardVisible) {
-            r.activatePopupScreen(fw.screen); r.dashboardHoverOpened = true; r.dashboardVisible = true
-        } else if (which === "drawer" && !r.drawerVisible) {
-            r.activatePopupScreen(fw.screen); r.drawerHoverOpened = true; r.drawerVisible = true
+        if (which === "notif" && !r.isPanelOpen("notifications")) {
+            r.activatePopupScreen(fw.screen); r.notifHoverOpened = true; r.openPanel("notifications", "")
+        } else if (which === "utilities" && !r.isPanelOpen("utilities")) {
+            r.activatePopupScreen(fw.screen); r.utilitiesHoverOpened = true; r.openPanel("utilities", "")
+        } else if (which === "dashboard" && !r.isPanelOpen("dashboard")) {
+            r.activatePopupScreen(fw.screen); r.dashboardHoverOpened = true; r.openPanel("dashboard", "")
+        } else if (which === "drawer" && !r.isPanelOpen("drawer")) {
+            r.activatePopupScreen(fw.screen); r.drawerHoverOpened = true; r.openPanel("drawer", "")
         }
     }
     component EdgeZone: Item {

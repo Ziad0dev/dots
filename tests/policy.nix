@@ -18,7 +18,6 @@ let
     filter
     foldl'
     isAttrs
-    isList
     isString
     length
     match
@@ -49,6 +48,26 @@ let
   anyOf = pred: list: length (filter pred list) > 0;
   names = set: if isAttrs set then attrNames set else [ ];
 
+  unitScale = {
+    "" = 1.0;
+    us = 1.0e-6;
+    usec = 1.0e-6;
+    ms = 1.0e-3;
+    msec = 1.0e-3;
+    s = 1.0;
+    sec = 1.0;
+    second = 1.0;
+    seconds = 1.0;
+    m = 60.0;
+    min = 60.0;
+    minute = 60.0;
+    minutes = 60.0;
+    h = 3600.0;
+    hr = 3600.0;
+    hour = 3600.0;
+    hours = 3600.0;
+  };
+
   # "30s", "5min", "1h", "100ms", "0.5s", "05s", "2" -> seconds (null if unparseable)
   seconds =
     v:
@@ -62,19 +81,10 @@ let
       let
         whole = builtins.elemAt m 0;
         frac = builtins.elemAt m 1;
-        n = builtins.fromJSON (whole + (if frac == null then "" else frac));
+        n = builtins.fromJSON (whole + toString frac);
         u = builtins.elemAt m 2;
       in
-      if u == "us" || u == "usec" then
-        n / 1000000.0
-      else if u == "ms" || u == "msec" then
-        n / 1000.0
-      else if u == null || u == "s" || u == "sec" || u == "second" || u == "seconds" then
-        n * 1.0
-      else if u == "m" || u == "min" || u == "minute" || u == "minutes" then
-        n * 60.0
-      else
-        n * 3600.0;
+      n * unitScale.${toString u};
 
   wantedBy = u: u.wantedBy or [ ];
   bootTargets = [
@@ -119,7 +129,7 @@ let
     n:
     let
       tc = timers.${n}.timerConfig;
-      secs = map (k: if tc ? ${k} then seconds tc.${k} else null) [
+      secs = map (k: seconds (tc.${k} or "")) [
         "OnUnitActiveSec"
         "OnUnitInactiveSec"
         "OnActiveSec"
@@ -133,7 +143,7 @@ let
     let
       sc = services.${n}.serviceConfig or { };
       r = sc.Restart or "no";
-      rs = if sc ? RestartSec then seconds sc.RestartSec else null;
+      rs = seconds (sc.RestartSec or "");
     in
     (services.${n}.enable or true)
     && !elem n crashLoopAllow

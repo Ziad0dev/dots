@@ -1,7 +1,23 @@
 [
   {
+    "text": "qs -c rise ipc call ai toggle",
+    "subtext": "Toggle Ai · SUPER+SHIFT+A"
+  },
+  {
+    "text": "qs -c rise ipc call areapicker close",
+    "subtext": "Close Areapicker"
+  },
+  {
+    "text": "qs -c rise ipc call areapicker open",
+    "subtext": "Open Areapicker"
+  },
+  {
     "text": "qs -c rise ipc call avatarPicker toggle",
     "subtext": "Toggle Avatar Picker"
+  },
+  {
+    "text": "qs -c rise ipc call bar cycle",
+    "subtext": "Cycle Bar · SUPER+CTRL+ALT+B"
   },
   {
     "text": "qs -c rise ipc call cavaWidget edit",
@@ -24,20 +40,20 @@
     "subtext": "Toggle Dashboard · SUPER+I"
   },
   {
-    "text": "qs -c rise ipc call desktopTheme current",
-    "subtext": "Current Desktop Theme"
+    "text": "qs -c rise ipc call depth off",
+    "subtext": "Off Depth"
   },
   {
-    "text": "qs -c rise ipc call desktopTheme disable",
-    "subtext": "Disable Desktop Theme"
+    "text": "qs -c rise ipc call depth on",
+    "subtext": "On Depth"
   },
   {
-    "text": "qs -c rise ipc call desktopTheme enable",
-    "subtext": "Enable Desktop Theme"
+    "text": "qs -c rise ipc call depth status",
+    "subtext": "Status Depth"
   },
   {
-    "text": "qs -c rise ipc call desktopTheme toggle",
-    "subtext": "Toggle Desktop Theme"
+    "text": "qs -c rise ipc call depth toggle",
+    "subtext": "Toggle Depth · SUPER+CTRL+ALT+D"
   },
   {
     "text": "qs -c rise ipc call discover toggle",
@@ -64,6 +80,14 @@
     "subtext": "Toggle Expose · SUPER+ALT+TAB"
   },
   {
+    "text": "qs -c rise ipc call gamebar toggle",
+    "subtext": "Toggle Gamebar · SUPER+CTRL+SHIFT+G"
+  },
+  {
+    "text": "qs -c rise ipc call island toggle",
+    "subtext": "Toggle Island · SUPER+ALT+P"
+  },
+  {
     "text": "qs -c rise ipc call keybinds close",
     "subtext": "Close Keybinds"
   },
@@ -74,6 +98,10 @@
   {
     "text": "qs -c rise ipc call keybinds toggle",
     "subtext": "Toggle Keybinds · SUPER+slash"
+  },
+  {
+    "text": "qs -c rise ipc call launcher menu",
+    "subtext": "Menu Launcher"
   },
   {
     "text": "qs -c rise ipc call launcher toggle",
@@ -88,28 +116,28 @@
     "subtext": "Unlock Layout"
   },
   {
-    "text": "qs -c rise ipc call lifecycle ready",
-    "subtext": "Ready Lifecycle"
-  },
-  {
-    "text": "qs -c rise ipc call lifecycle version",
-    "subtext": "Version Lifecycle"
-  },
-  {
-    "text": "qs -c rise ipc call lockscreen currentEngine",
-    "subtext": "Current Engine Lockscreen"
-  },
-  {
     "text": "qs -c rise ipc call lockscreen lock",
     "subtext": "Lock Lockscreen"
   },
   {
-    "text": "qs -c rise ipc call lockscreen toggle",
-    "subtext": "Toggle Lockscreen"
+    "text": "qs -c rise ipc call look anim",
+    "subtext": "Anim Look"
+  },
+  {
+    "text": "qs -c rise ipc call look shader",
+    "subtext": "Shader Look"
   },
   {
     "text": "qs -c rise ipc call networkMap changeVisible wifi",
     "subtext": "qs -c rise ipc call networkMap changeVisible wifi · SUPER+ALT+N"
+  },
+  {
+    "text": "qs -c rise ipc call nexus close",
+    "subtext": "Close Nexus"
+  },
+  {
+    "text": "qs -c rise ipc call nexus toggle",
+    "subtext": "Toggle Nexus · SUPER+CTRL+I"
   },
   {
     "text": "qs -c rise ipc call notepad toggle",
@@ -128,18 +156,6 @@
     "subtext": "Toggle Notifications"
   },
   {
-    "text": "qs -c rise ipc call oracle last",
-    "subtext": "Last Oracle"
-  },
-  {
-    "text": "qs -c rise ipc call oracle sleep",
-    "subtext": "Sleep Oracle"
-  },
-  {
-    "text": "qs -c rise ipc call oracle state",
-    "subtext": "State Oracle"
-  },
-  {
     "text": "qs -c rise ipc call oracle toggle",
     "subtext": "Toggle Oracle · SUPER+ALT+O"
   },
@@ -148,44 +164,8 @@
     "subtext": "Toggle Overview · SUPER+A"
   },
   {
-    "text": "qs -c rise ipc call pet appear",
-    "subtext": "Appear Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet close",
-    "subtext": "Close Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet feed",
-    "subtext": "Feed Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet hide",
-    "subtext": "Hide Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet nap",
-    "subtext": "Nap Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet open",
-    "subtext": "Open Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet pat",
-    "subtext": "Pat Pet"
-  },
-  {
-    "text": "qs -c rise ipc call pet play",
-    "subtext": "Play Pet"
-  },
-  {
     "text": "qs -c rise ipc call pet toggle",
     "subtext": "Toggle Pet · SUPER+SHIFT+P"
-  },
-  {
-    "text": "qs -c rise ipc call pet wake",
-    "subtext": "Wake Pet"
   },
   {
     "text": "qs -c rise ipc call picker screenshots",
@@ -208,12 +188,24 @@
     "subtext": "Close Popout"
   },
   {
-    "text": "qs -c rise ipc call reactor clear",
-    "subtext": "Clear Reactor"
+    "text": "qs -c rise ipc call processes toggle",
+    "subtext": "Toggle Processes · SUPER+ALT+K"
   },
   {
-    "text": "qs -c rise ipc call reactor monsweep",
-    "subtext": "Monsweep Reactor"
+    "text": "qs -c rise ipc call screensaver active",
+    "subtext": "Active Screensaver"
+  },
+  {
+    "text": "qs -c rise ipc call screensaver pause",
+    "subtext": "Pause Screensaver"
+  },
+  {
+    "text": "qs -c rise ipc call screensaver start",
+    "subtext": "Start Screensaver"
+  },
+  {
+    "text": "qs -c rise ipc call screensaver stop",
+    "subtext": "Stop Screensaver"
   },
   {
     "text": "qs -c rise ipc call session toggle",
@@ -236,20 +228,12 @@
     "subtext": "Desktop Themes · SUPER+ALT+W"
   },
   {
-    "text": "qs -c rise ipc call themes lockscreen",
-    "subtext": "Lockscreen Themes"
-  },
-  {
     "text": "qs -c rise ipc call themes look",
     "subtext": "Look Themes"
   },
   {
     "text": "qs -c rise ipc call themes toggle",
     "subtext": "Toggle Themes"
-  },
-  {
-    "text": "qs -c rise ipc call themes widgets",
-    "subtext": "Widgets Themes"
   },
   {
     "text": "qs -c rise ipc call timer toggle",
@@ -260,20 +244,12 @@
     "subtext": "Toggle Utilities · SUPER+U"
   },
   {
-    "text": "qs -c rise ipc call variant current",
-    "subtext": "Current Variant"
-  },
-  {
-    "text": "qs -c rise ipc call variant error",
-    "subtext": "Error Variant"
-  },
-  {
-    "text": "qs -c rise ipc call variant state",
-    "subtext": "State Variant"
-  },
-  {
     "text": "qs -c rise ipc call visualizer toggle",
     "subtext": "Toggle Visualizer"
+  },
+  {
+    "text": "qs -c rise ipc call wallpaper assignments",
+    "subtext": "Assignments Wallpaper"
   },
   {
     "text": "qs -c rise ipc call wallpaper current",
@@ -288,19 +264,7 @@
     "subtext": "Wallhaven Wallpaper"
   },
   {
-    "text": "qs -c rise ipc call widgets reset",
-    "subtext": "Reset Widgets"
-  },
-  {
-    "text": "qs -c rise ipc call widgets toggle",
-    "subtext": "Toggle Widgets"
-  },
-  {
     "text": "qs -c rise ipc call windowinfo toggle",
     "subtext": "Toggle Windowinfo · SUPER+SHIFT+I"
-  },
-  {
-    "text": "qs -c rise ipc call workspaceDisc toggle",
-    "subtext": "Toggle Workspace Disc"
   }
 ]

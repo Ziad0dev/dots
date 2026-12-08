@@ -37,34 +37,12 @@ hl.layer_rule({
     no_anim      = true,
 })
 
--- Desktop widgets sit on the Bottom layer directly over the wallpaper (outside
--- ^dots-.*$ so rise-panels never applies live blur to them). xray reuses
--- Hyprland's cached wallpaper blur, avoiding live multi-pass blur in glass mode.
-hl.layer_rule({
-    name         = "rise-desktop-widgets",
-    match        = { namespace = "^quickshell-deskwidget$" },
-    blur         = true,
-    ignore_alpha = 0.12,
-    xray         = true,
-    no_anim      = true,
-})
-
--- Animated 20-30 fps Bottom-layer audio visualizers, ornament, and desktop clock:
+-- Animated 20-30 fps Bottom-layer audio visualizers and desktop clock:
 -- never run compositor blur, only suppress open/close animations.
 hl.layer_rule({
     name    = "rise-cava",
     match   = { namespace = "^quickshell-desk(cava|visuali[sz]er|ornament|clock)$" },
     no_anim = true,
-})
-
--- Corner workspace disc: reuse cached wallpaper blur instead of live blur on rotation.
-hl.layer_rule({
-    name         = "rise-disc",
-    match        = { namespace = "^quickshell-deskdisc$" },
-    blur         = true,
-    ignore_alpha = 0.12,
-    xray         = true,
-    no_anim      = true,
 })
 
 -- The click-away catcher is an invisible fullscreen layer: never blur or animate it.

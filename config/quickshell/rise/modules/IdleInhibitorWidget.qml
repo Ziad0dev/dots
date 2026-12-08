@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // True idle inhibitor (Waybar-style). Toggles root.idleInhibited, which drives
@@ -6,7 +8,7 @@ import QtQuick
 // protocol — the hypridle daemon keeps running, it just isn't told to idle.
 Item {
     id: rootMod
-    required property var root
+    required property QtObject root
 
     implicitWidth: 22
     implicitHeight: 28

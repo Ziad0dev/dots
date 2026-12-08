@@ -49,7 +49,7 @@ Not from this repo or any input's own `.nix` files. They're emitted once when ch
 
 ### A `writeShellApplication` build fails on shellcheck
 
-It runs shellcheck with warnings as errors. Sourcing a file by variable trips SC1090 — put the `source` in its own function with `# shellcheck source=/dev/null` above it (see `scripts/themectl.sh`). It also runs with `set -euo pipefail`: using a variable before it's assigned is fatal at runtime.
+It runs shellcheck with warnings as errors. Sourcing a file by variable trips SC1090 — put the `source` in its own function with `# shellcheck source=/dev/null` above it. It also runs with `set -euo pipefail`: using a variable before it's assigned is fatal at runtime.
 
 ### Option renamed or removed on update
 
@@ -193,7 +193,7 @@ They live in the `wg` namespace and are exposed only to Tailscale clients: use `
 
 nh's GC runs with `--keep-since 4d` and reaps direnv GC roots older than that. nh ≥ 4.4 has `--keep-one` to keep one root per direnv project regardless of age — add it to `programs.nh.clean.extraArgs` in `modules/dev.nix`.
 
-### Changes to `scripts/themectl.sh` (or any `scripts/*.sh`) don't apply
+### Changes to `pkgs/dots-cli/` (or any `scripts/*.sh`) don't apply
 
 Packaged script — `git add -A && update`.
 

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -9,7 +11,7 @@ import "../modules"
 // Invoked via `qs -c rise ipc call look anim|shader` (and by `dots-look`).
 PanelWindow {
     id: picker
-    required property var root
+    required property QtObject root
 
     screen: root.activePopupScreen
     color: "transparent"
@@ -17,13 +19,13 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "dots-look-picker"
-    WlrLayershell.keyboardFocus: root.lookPickerVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.isPanelOpen("lookPicker") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     property bool loaded: false
     Component.onCompleted: loaded = true
-    property real reveal: loaded && root.lookPickerVisible ? 1 : 0
+    property real reveal: loaded && root.isPanelOpen("lookPicker") ? 1 : 0
     Behavior on reveal {
-        Anim { kind: root.lookPickerVisible ? "spatial" : "exit" }
+        Anim { kind: root.isPanelOpen("lookPicker") ? "spatial" : "exit" }
     }
     visible: reveal > 0.001
 
@@ -31,12 +33,12 @@ PanelWindow {
     readonly property string titleText: kind === "shader" ? "Shaders" : "Animations"
     readonly property string subtitleText: kind === "shader" ? "Post-processing screen shaders" : "Window & workspace motion presets"
 
-    property var allItems: []
+    property variant allItems: []
     property string currentItem: ""
     property string query: ""
     property int sel: 0
 
-    readonly property var filtered: {
+    readonly property variant filtered: {
         var q = query.trim().toLowerCase()
         if (q === "") return allItems
         return allItems.filter(function (name) {
@@ -68,7 +70,7 @@ PanelWindow {
         if (!name) return
         currentItem = name
         Quickshell.execDetached(["dots-look", kind, name])
-        root.lookPickerVisible = false
+        root.closePanel("lookPicker")
     }
 
     Process {
@@ -106,7 +108,7 @@ PanelWindow {
         color: Qt.rgba(root.paper.r, root.paper.g, root.paper.b, 0.45 * picker.reveal)
         MouseArea {
             anchors.fill: parent
-            onClicked: root.lookPickerVisible = false
+            onClicked: root.closePanel("lookPicker")
         }
     }
 
@@ -236,7 +238,7 @@ PanelWindow {
                     font.pixelSize: 12
                     clip: true
                     onTextChanged: picker.query = text
-                    Keys.onEscapePressed: root.lookPickerVisible = false
+                    Keys.onEscapePressed: root.closePanel("lookPicker")
                     Keys.onDownPressed: {
                         if (picker.filtered.length > 0)
                             picker.sel = (picker.sel + 1) % picker.filtered.length
@@ -278,7 +280,7 @@ PanelWindow {
 
                 delegate: Rectangle {
                     id: row
-                    required property var modelData
+                    required property variant modelData
                     required property int index
                     readonly property bool isSel: index === picker.sel
                     readonly property bool isCur: modelData === picker.currentItem

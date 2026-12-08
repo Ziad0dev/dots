@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,7 +10,7 @@ Item {
 
     readonly property string scriptDir: Quickshell.env("HOME") + "/.config/quickshell/rise/scripts"
 
-    readonly property var layouts: [
+    readonly property variant layouts: [
         { code: "us",  label: "US", full: "English (US)",
           aliases: ["english (us)", "english(us)", "us english", "en-us", "usa"] },
         { code: "se",  label: "SE", full: "Swedish",
