@@ -12,7 +12,7 @@ import "bar"
 
 PanelWindow {
     id: barSlot
-    visible: true
+    visible: barSlot.root.barStyle === "rise"
     required property QtObject root
     readonly property string screenName: barSlot.screen ? barSlot.screen.name : ""
     readonly property bool compactShell: barSlot.root.barShellStyle !== "full"
@@ -65,7 +65,7 @@ PanelWindow {
     readonly property bool autoHide: barSlot.root.styleAutoHide
     readonly property bool barOnTop: barSlot.root.barPosition !== "bottom"
     property bool pointerOnBar: false
-    readonly property bool barShown: !autoHide || pointerOnBar
+    readonly property bool barShown: !autoHide || (pointerOnBar && !barSlot.root.styleDynamicIsland)
         || barSlot.root.anyPopupVisible || barSlot.root.anchoredPanelVisible
         || barSlot.root.barUnlocked
     readonly property QtObject hyprMonitor: Hyprland.monitorFor(barSlot.screen)

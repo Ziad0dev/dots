@@ -34,7 +34,7 @@ The desktop output is built for one box. On anything else, go through this list 
 | `hosts/nixos/disk.nix` | system disk by `/dev/disk/by-id`, LUKS/swap layout | See [Reinstalling the desktop](#reinstalling-the-desktop) |
 | `hosts/nixos/configuration.nix` | `hardware.nvidia` block (`nvidia_cachyos-bore`) | NVIDIA + CachyOS kernel only; drop on other GPUs |
 | `hosts/nixos/configuration.nix` | timezone, locale, `dots.sddm.theme` | |
-| `modules/gaming.nix` | `boot.kernelPackages = linuxPackages_cachyos-bore` | Kernel choice lives here, not in the host |
+| `modules/kernel.nix` | `boot.kernelPackages = linuxPackages_cachyos-bore` | Kernel choice lives here, not in the host |
 | `modules/storage.nix`, `modules/media.nix` | Independent exFAT backup and media drives by UUID | `nofail`, so missing drives don't block boot; confirm each UUID still belongs to the intended drive |
 | `hosts/nixos/configuration.nix` | `dots.lanInterface = "enp5s0"` | Jellyfin, Soulseek, and mDNS ports are opened on this interface only |
 | `hosts/nixos/configuration.nix` | `dots.recording.monitor = "DP-1"` | Replay buffer captures nothing if the output doesn't exist (manual recordings take the focused output) |
@@ -59,7 +59,6 @@ Plaintext secret values stay out of Git and the Nix store. The desktop's encrypt
 | `/var/lib/ollama/` | `modules/ollama.nix` | Created and populated by Ollama when used |
 | `~/.local/share/voxtype/models/ggml-*.bin` | `voxtype` | Create the directory and install a whisper.cpp model for dictation |
 | `/var/lib/libvirt/images/` and `/var/lib/libvirt/isos/` | `modules/virt.nix` | Directories are created by the system; restore VM disks and ISOs manually |
-| `~/Games/` | Steam library, if configured in Steam storage settings | Created by Home Manager; Steam also supports its home-directory default |
 | `~/Pictures/wallpapers/` | `themectl bg`, wallpaper picker | Created by Home Manager; restore your wallpaper files manually |
 
 Also: `sudo tailscale up` once — Jellyfin's remote access, the qBittorrent/Prowlarr port mappings and `hello-page-serve` all ride the tailnet.

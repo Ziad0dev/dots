@@ -8,7 +8,7 @@
 let
   inklingModelfile = pkgs.writeText "inkling-2-mini.Modelfile" ''
     FROM hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL
-    # inkling2_loop's Vulkan compute buffer exceeds VRAM at 128k/32k;
+    # inkling2_loop's compute buffer exceeds VRAM at 128k/32k;
     # 16k + num_batch 256 fits comfortably alongside the desktop.
     PARAMETER num_ctx 16384
     PARAMETER num_batch 256
@@ -18,7 +18,9 @@ in
   services.ollama = {
     enable = true;
 
-    package = pkgs.ollama-vulkan;
+    # Prebuilt from cache.nixos-cuda.org (configured in modules/llm.nix);
+    # native CUDA is faster and uses smaller compute buffers than Vulkan.
+    package = pkgs.ollama-cuda;
 
     user = "ollama";
     group = "ollama";

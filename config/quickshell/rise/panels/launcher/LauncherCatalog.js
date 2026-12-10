@@ -133,13 +133,52 @@ function scoreApp(d, q) {
     return -1;
 }
 
+function parseAppsJsonl(raw) {
+    var out = [];
+    if (!raw) return out;
+    var lines = String(raw).split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line) continue;
+        try {
+            var o = JSON.parse(line);
+            if (o && o.name) out.push(o);
+        } catch (e) {}
+    }
+    return out;
+}
+
+function splitExec(execStr) {
+    var argv = [];
+    var cur = "";
+    var quote = "";
+    var s = String(execStr || "");
+    for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        if (quote) {
+            if (ch === quote) quote = "";
+            else cur += ch;
+        } else if (ch === "\"" || ch === "'") {
+            quote = ch;
+        } else if (ch === " " || ch === "\t") {
+            if (cur) { argv.push(cur); cur = ""; }
+        } else {
+            cur += ch;
+        }
+    }
+    if (cur) argv.push(cur);
+    return argv.filter(function (tok) {
+        return !/^%[fFuUdDnNickvm]$/.test(tok) && tok !== "@@" && tok !== "@@u";
+    });
+}
+
 function searchApps(vals, q) {
     var scored = [];
     for (var i = 0; i < vals.length; i++) {
         var d = vals[i];
         if (!d.name || d.noDisplay)
             continue;
-        var s = scoreApp(d, q);
+        var s = q === "" ? 0 : scoreApp(d, q);
         if (s >= 0)
             scored.push({ e: d, s: s });
     }

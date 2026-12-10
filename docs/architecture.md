@@ -44,7 +44,7 @@ When home-manager rides on NixOS (`mk.nixos`) it runs with `useGlobalPkgs`, `use
 
 | Input | Role | Notes |
 |---|---|---|
-| `chaotic` | chaotic-nyx: CachyOS kernel, `nvidia_cachyos`, `proton-cachyos-bin_edge`, ananicy rules, binary cache, registry entry | **Source of nixpkgs** |
+| `chaotic` | chaotic-nyx: CachyOS kernel, `nvidia_cachyos`, ananicy rules, binary cache, registry entry | **Source of nixpkgs** |
 | `nixpkgs` | — | `follows = "chaotic/nixpkgs"` |
 | `home-manager` | | chaotic's HM follows this one |
 | `ghostty` | terminal emulator | Upstream flake package through `lib/overlays.nix`; keeps its own nixpkgs pin to match upstream binary-cache builds |

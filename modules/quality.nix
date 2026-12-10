@@ -65,13 +65,6 @@
       ];
     };
 
-    programs.gamemode.settings = {
-      general = {
-        renice = 10;
-        inhibit_screensaver = 1;
-      };
-    };
-
     services.smartd = {
       enable = true;
       autodetect = true;

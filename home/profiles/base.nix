@@ -4,6 +4,7 @@
   pkgs,
   inputs,
   username,
+  system ? "x86_64-linux",
   standalone,
   hmConfigName,
   dotsLink,
@@ -11,7 +12,8 @@
 }:
 
 let
-  homeDir = "/home/${username}";
+  isDarwin = lib.hasSuffix "-darwin" system;
+  homeDir = if isDarwin then "/Users/${username}" else "/home/${username}";
   cfg = config.dots;
 
   # just config/ (same layout as the repo), so pure mode rebuilds only when a
@@ -21,7 +23,13 @@ let
     fileset = ../../config;
   };
 
-  rebuild = if standalone then "nh home switch -c ${hmConfigName}" else "nh os switch";
+  rebuild =
+    if standalone then
+      "nh home switch -c ${hmConfigName}"
+    else if isDarwin then
+      "nh darwin switch"
+    else
+      "nh os switch";
 in
 {
   imports = [
@@ -80,7 +88,7 @@ in
 
     programs.home-manager.enable = true;
 
-    programs.nh = lib.mkIf standalone {
+    programs.nh = lib.mkIf (standalone || isDarwin) {
       enable = true;
       flake = cfg.repoPath;
     };
@@ -210,7 +218,9 @@ in
       ".config/broot".source = dotsLink "broot";
       ".config/ranger".source = dotsLink "ranger";
       ".config/fetch".source = dotsLink "fetch";
-      ".gnupg/gpg-agent.conf".text = "allow-preset-passphrase\n";
+      ".gnupg/gpg-agent.conf".text =
+        "allow-preset-passphrase\n"
+        + lib.optionalString isDarwin "pinentry-program ${pkgs.pinentry_mac}/bin/pinentry-mac\n";
 
       ".config/btop/btop.conf".source = dotsLink "btop/btop.conf";
       ".config/btop/themes/dots.theme".source =

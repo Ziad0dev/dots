@@ -44,11 +44,19 @@ Item {
         if (targetMode === "theme") {
             localProc.command = [
                 "bash", "-c",
-                "set -euo pipefail; themes=\"$1/config/themes\"; "
+                "set -euo pipefail; shopt -s nullglob nocaseglob; themes=\"$1/config/themes\"; "
+                + "wdir=\"${XDG_DATA_HOME:-$HOME/.local/share}/dots/wallpapers\"; "
+                + "D=\"$HOME/.cache/quickshell-img-thumbs\"; HC=\"$HOME/.cache/quickshell-img-thumb-hashes.tsv\"; "
                 + "names=$(themectl list 2>/dev/null || ls -1 -- \"$themes\" 2>/dev/null || true); "
-                + "while IFS= read -r n; do [ -n \"$n\" ] || continue; "
-                + "img=$(find \"$themes/$n/backgrounds\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) 2>/dev/null | head -n 1 || true); "
-                + "printf '%s\\t%s\\t%s\\n' \"$n\" \"$n\" \"$img\"; done <<< \"$names\"",
+                + "while IFS= read -r n; do [ -n \"$n\" ] || continue; d=\"$themes/$n\"; img=\"\"; "
+                + "for c in \"$wdir/$n\".jpg \"$wdir/$n\".jpeg \"$wdir/$n\".png \"$wdir/$n\".webp "
+                + "\"$d\"/wallpaper.jpg \"$d\"/wallpaper.jpeg \"$d\"/wallpaper.png \"$d\"/wallpaper.webp "
+                + "\"$d\"/preview.png \"$d\"/preview.jpg \"$d\"/preview.jpeg \"$d\"/preview.webp "
+                + "\"$d\"/backgrounds/*.jpg \"$d\"/backgrounds/*.jpeg \"$d\"/backgrounds/*.png \"$d\"/backgrounds/*.webp; "
+                + "do [ -f \"$c\" ] && { img=\"$c\"; break; }; done; "
+                + "printf '%s\\t%s\\t%s\\n' \"$n\" \"$n\" \"$img\"; done <<< \"$names\" "
+                + "| awk -F'\\t' -v D=\"$D\" -v HC=\"$HC\" 'BEGIN { while ((getline l < HC) > 0) { i = index(l, \"\\t\"); if (i) h[substr(l, 1, i-1)] = substr(l, i+1) } close(HC) } "
+                + "{ p = $3; if (p != \"\") { cmd = \"stat -Lc %s:%Y:%Z -- \\\"\" p \"\\\" 2>/dev/null\"; cmd | getline st; close(cmd); k = p \"|\" st; if (k in h) { t = D \"/\" h[k] \"-512.jpg\"; if ((getline _ < t) >= 0) { close(t); p = t } } } print $1 \"\\t\" $2 \"\\t\" p }'",
                 "_", dotsDir
             ]
         } else {
@@ -65,9 +73,14 @@ Item {
         if (targetMode === "wallpaper") {
             localProc.command = [
                 "bash", "-c",
-                "set -euo pipefail; for d in \"$1\" \"$2\" \"$3\"; do [ -n \"$d\" ] && [ -d \"$d\" ] || continue; "
-                + "find -L \"$d\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \\) -printf '%T@\\t%p\\n' 2>/dev/null; done "
-                + "| sort -rn | awk -F'\\t' '!seen[$2]++ { print $2 }' | head -n 240",
+                "set -euo pipefail; D=\"$HOME/.cache/quickshell-img-thumbs\"; HC=\"$HOME/.cache/quickshell-img-thumb-hashes.tsv\"; "
+                + "declare -A seen_roots=(); "
+                + "for d in \"$1\" \"$2\" \"$3\"; do [ -n \"$d\" ] && [ -d \"$d\" ] || continue; "
+                + "rd=$(readlink -f -- \"$d\" 2>/dev/null || printf '%s' \"$d\"); "
+                + "[ -n \"${seen_roots[$rd]:-}\" ] && continue; seen_roots[$rd]=1; "
+                + "find -L \"$rd\" -maxdepth 3 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.gif' \\) -printf '%T@\\t%D:%i\\t%p\\t%s:%Y:%Z\\n' 2>/dev/null; done "
+                + "| sort -rn | awk -F'\\t' -v D=\"$D\" -v HC=\"$HC\" 'BEGIN { while ((getline l < HC) > 0) { i = index(l, \"\\t\"); if (i) h[substr(l, 1, i-1)] = substr(l, i+1) } close(HC) } "
+                + "!seen[$2]++ && !seenp[$3]++ { if (++n <= 240) { k = $3 \"|\" $4; t = $3; if (k in h) { c = D \"/\" h[k] \"-512.jpg\"; if ((getline _ < c) >= 0) { close(c); t = c } } print $3 \"\\t\" t } }'",
                 "_", home + "/Pictures/wallpapers", bgDir, themeBg
             ]
             return
@@ -80,7 +93,7 @@ Item {
             "bash", "-c",
             "set -euo pipefail; [ -d \"$1\" ] || exit 0; "
             + "find \"$1\" -maxdepth 2 -type f \\( " + exts + " \\) -printf '%T@\\t%p\\n' 2>/dev/null "
-            + "| sort -rn | cut -f2- | head -n 160",
+            + "| sort -rn | awk -F'\\t' '{ if (++n <= 160) print $2 }'",
             "_", dir
         ]
     }
@@ -135,14 +148,17 @@ Item {
             })
             return
         }
-        const slash = line.lastIndexOf("/")
-        const name = slash >= 0 ? line.substring(slash + 1) : line
+        const cols = line.split("\t")
+        const filePath = cols[0] || ""
+        const thumbPath = cols.length > 1 && cols[1] !== "" ? cols[1] : filePath
+        const slash = filePath.lastIndexOf("/")
+        const name = slash >= 0 ? filePath.substring(slash + 1) : filePath
         const isVideo = src.mode === "videos"
         allModel.append({
-            itemId: line,
+            itemId: filePath,
             title: name,
-            path: line,
-            thumb: isVideo ? "" : ("file://" + line),
+            path: filePath,
+            thumb: isVideo ? "" : ("file://" + thumbPath),
             meta: isVideo ? "video" : src.mode,
             fullUrl: ""
         })

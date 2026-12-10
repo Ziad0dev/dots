@@ -62,7 +62,7 @@ Already absorbed on the current pin — useful when reading older configs or ups
 | `programs.git.extraConfig` | `programs.git.settings` |
 | `home.pointerCursor` | needs `enable = true` |
 | `poppler_utils` | `poppler-utils` |
-| `services.ollama.acceleration` / `models` | `package = pkgs.ollama-vulkan` / `modelsDir` |
+| `services.ollama.acceleration` / `models` | `package = pkgs.ollama-cuda` / `modelsDir` |
 | `services.llama-cpp.extraFlags` | `settings` (keys are `llama-server` long flags) |
 
 ### The closure suddenly got huge
@@ -108,7 +108,7 @@ Check in this order:
 
 ### Periodic 30–45 s freezes in video, browsers, Discord
 
-Was sched_ext: `scx_lavd` stalled media and browser threads (`sched_ext: BPF scheduler "lavd_…" disabled (runnable task stall)` in the journal) after a kernel bump outpaced scx-scheds. That's why `services.scx.enable = false` in `modules/gaming.nix`. If you re-enable it, keep `sudo systemctl stop scx` as the escape hatch — stopping the unit hands scheduling back to the kernel immediately, no reboot.
+Was sched_ext: `scx_lavd` stalled media and browser threads (`sched_ext: BPF scheduler "lavd_…" disabled (runnable task stall)` in the journal) after a kernel bump outpaced scx-scheds. That's why `services.scx-loader.enable = false` in `modules/kernel.nix`. If you re-enable it, keep `sudo systemctl stop scx` as the escape hatch — stopping the unit hands scheduling back to the kernel immediately, no reboot.
 
 ### `pkill -x foo` / `pgrep -x foo` matches nothing
 

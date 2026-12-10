@@ -21,7 +21,6 @@
     inputs.rex.homeManagerModules.default
     ../emacs.nix
     ../virt-home.nix
-    ../gaming-home.nix
     ../documents.nix
     ../quickshell-rise
     ../easyeffects.nix
@@ -39,6 +38,7 @@
     ../reversing.nix
     ../upstream-watch.nix
     ../desktop-tools
+    ../sway.nix
     ../phone.nix
     ../flatpak.nix
     ../superwhisper.nix

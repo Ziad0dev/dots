@@ -15,6 +15,11 @@ in
         settings before starting it. Opened on the LAN interface only.
       '';
     };
+    webcam = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Load v4l2loopback so a phone camera can stream as a virtual webcam.";
+    };
     webcamDevice = lib.mkOption {
       type = lib.types.ints.between 0 255;
       default = 42;
@@ -25,37 +30,40 @@ in
     };
   };
 
-  config = {
-    # phone as a webcam: scrcpy streams the Android camera into this loopback device.
-    # exclusive_caps: browsers and call apps only list a v4l2 device as a camera when it
-    # advertises capture alone
-    boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
-    boot.kernelModules = [ "v4l2loopback" ];
-    boot.extraModprobeConfig = ''
-      options v4l2loopback devices=1 video_nr=${toString cfg.webcamDevice} card_label="Phone camera" exclusive_caps=1
-    '';
+  config = lib.mkMerge [
+    (lib.mkIf cfg.webcam {
+      # phone as a webcam: scrcpy streams the Android camera into this loopback device.
+      # exclusive_caps: browsers and call apps only list a v4l2 device as a camera when it
+      # advertises capture alone
+      boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
+      boot.kernelModules = [ "v4l2loopback" ];
+      boot.extraModprobeConfig = ''
+        options v4l2loopback devices=1 video_nr=${toString cfg.webcamDevice} card_label="Phone camera" exclusive_caps=1
+      '';
+    })
+    {
+      networking.firewall.interfaces.${config.dots.lanInterface} = {
+        # KDE Connect: discovery (UDP 1716) and connections, the protocol's whole range
+        allowedTCPPortRanges = [
+          {
+            from = 1714;
+            to = 1764;
+          }
+        ];
+        allowedUDPPortRanges = [
+          {
+            from = 1714;
+            to = 1764;
+          }
+        ];
+        # RQuickShare transfers; discovery is mDNS (5353, modules/lan.nix) and Bluetooth
+        allowedTCPPorts = [ cfg.quickSharePort ];
+      };
 
-    networking.firewall.interfaces.${config.dots.lanInterface} = {
-      # KDE Connect: discovery (UDP 1716) and connections, the protocol's whole range
-      allowedTCPPortRanges = [
-        {
-          from = 1714;
-          to = 1764;
-        }
-      ];
-      allowedUDPPortRanges = [
-        {
-          from = 1714;
-          to = 1764;
-        }
-      ];
-      # RQuickShare transfers; discovery is mDNS (5353, modules/lan.nix) and Bluetooth
-      allowedTCPPorts = [ cfg.quickSharePort ];
-    };
-
-    environment.sessionVariables = {
-      DOTS_QUICKSHARE_PORT = toString cfg.quickSharePort;
-      DOTS_PHONE_WEBCAM = "/dev/video${toString cfg.webcamDevice}";
-    };
-  };
+      environment.sessionVariables = {
+        DOTS_QUICKSHARE_PORT = toString cfg.quickSharePort;
+        DOTS_PHONE_WEBCAM = "/dev/video${toString cfg.webcamDevice}";
+      };
+    }
+  ];
 }

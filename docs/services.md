@@ -89,12 +89,16 @@ Mullvad for the host itself is separate (`modules/mullvad.nix`, the GUI and `dot
 | Unit | Model | Port | For |
 |---|---|---|---|
 | `llama-cpp` | Qwen3.5-9B Q6_K | 8080 | general / coding / maths |
+| `llama-qwen4` | Qwen4 35B-A3B Cloudroom 2bit (abliterated) | 8080 | uncensored coding / reasoning — lazy-mmap PLE, q8_0 KV cache, 32k ctx |
 | `llama-uncensored` | Huihui Qwen3.5-9B abliterated Q6_K | 8080 | uncensored general |
 | `llama-hermes` | Hermes 4 14B IQ4_XS | 8080 | steerable general, 8k context |
 | `llama-sec` | WhiteRabbitNeo V3 7B Q5_K_M | 8080 | security |
 | `llama-agent` | Qwen2.5-Coder-14B-Instruct Q4_K_M | 8080 | tool calling |
 | `llama-gemma` | Gemma 4 12B Q4_K_M | 8080 | general, vision, audio |
-| `llama-coder` | Gemma 4 26B-A4B MoE Q4_K_M | 8080 | coding / agentic — 10 expert layers on CPU, q8_0 KV cache |
+| `llama-coder` | Gemma 4 26B-A4B MoE UD-IQ4_XS | 8080 | coding / agentic — q8_0 KV cache, 32k ctx |
+| `llama-inkling` | Inkling 2 Mini 26B-A3B looped MoE UD-IQ3_XXS | 8080 | agentic coding (CUDA), 16k ctx — looped layers make it ~3x slower to decode than the other MoEs |
+| `llama-bonsai` | Ternary-Bonsai 2.5 27B Q2_0-mtp | 8080 | fast ternary 27B + MTP, 32k ctx |
+| `llama-minicpm` | MiniCPM5 15B-A2.5B MoE Q4_K_M | 8080 | fast daily-driver MoE, 32k ctx |
 | `llama-fim` | Qwen2.5-Coder-3B Q8_0 | 8012 | llama.vim fill-in-the-middle |
 | `ollama` | Qwen3.6 35B-A3B (OMP default), Qwen3.5 9B, Qwen2.5-Coder 14B + 7B, Devstral Small 2 24B, Inkling 2 Mini IQ4_NL (`hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`); other models on demand | 11434 | local coding agents and trying models quickly |
 
@@ -108,8 +112,9 @@ How they behave:
 - llama.cpp's model directory is created for your user. Download or copy GGUF files there; the services do not download them. Ollama creates and manages its own model files. It serves a 128k default context (`OLLAMA_CONTEXT_LENGTH`) with a q8 KV cache, spilling what does not fit in VRAM to the CPU.
 
 OMP is the local coding agent; Claude stays in Claude Code. OMP discovers
-every Ollama model by itself, so `config/omp/models.yml` declares no
-providers. `config/omp/config.yml` (linked live to `~/.omp/agent/`) gives
+every Ollama model by itself, and `config/omp/models.yml` also declares the
+`llama` provider (`127.0.0.1:8080/v1`) so any active `llama-*` unit works with
+`omp --model llama/local`. `config/omp/config.yml` (linked live to `~/.omp/agent/`) gives
 every role the Qwen3.6 35B-A3B MoE, falling back to Qwen3.5 9B: Ollama holds
 one model at a time, and a second role model would reload on every commit
 message or subagent. OMP compacts at 48k tokens, well under Ollama's 128k
@@ -124,12 +129,14 @@ heavier coding model, run `omp --model ollama/devstral-small-2:24b` or
 Inkling 2 Mini is loaded via `hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL` in
 `modules/ollama.nix` (using Ollama 0.40.18's bundled `llama.cpp` `b12651`
 runner for `inkling2_loop` on Linux, while Ollama's official `inkling-2-mini`
-library tag remains Apple silicon MLX-only). Because `inkling2_loop`'s Vulkan
+library tag remains Apple silicon MLX-only). Because `inkling2_loop`'s
 compute buffer exceeds VRAM at Ollama's 128k global context, `ollama-inkling-alias`
 registers a zero-copy `inkling-2-mini` model capped to `num_ctx 16384` and
 `num_batch 256` so the other models keep 128k while Inkling fits alongside the
 desktop. Launch OMP on it with `omp-inkling` or `omp --model ollama/inkling-2-mini`
 (or `ollama run inkling-2-mini`). It is ~17 GB, so expect a CPU/GPU split.
+For an Inkling that fits fully in VRAM, use the `llama-inkling` unit (Unsloth
+`UD-IQ3_XXS`, ~10.9 GB, CUDA llama.cpp) with `omp --model llama/local`.
 
 ```fish
 systemctl start llama-coder      # swap models

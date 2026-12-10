@@ -143,8 +143,9 @@ ShellState {
     property bool motionDigits: true
     signal barPulse(string kind)
     property string barPosition: "top"
+    property string barStyle: "rise"
+    property bool styleDynamicIsland: true
     property string dockMode: "autohide"
-    property string pickerStyle: "tanzaku"
     property string launcherLogoMode: "text"
     property string launcherLogoText: "nixos"
     property string launcherLogoIcon: "nix"
@@ -174,7 +175,7 @@ ShellState {
         "trayBackground", "trayCompact", "trayRecolour", "barFoldDetails",
         "styleBorder", "styleShadow", "styleFrost", "styleRadiusSmall",
         "styleIconLabels", "styleDepth", "styleFrame", "popoutHover",
-        "styleFrameEdge", "styleAutoHide", "styleDeskClock", "styleDeskVisualiser",
+        "styleFrameEdge", "styleAutoHide", "styleDynamicIsland", "styleDeskClock", "styleDeskVisualiser",
         "motionHover", "motionSweep", "motionDigits", "weatherImperial", "clock12h",
         "splitArch", "splitMon", "splitMprisL", "splitNet"
     ]
@@ -184,7 +185,7 @@ ShellState {
             workspaceMode: ["10", "5", "active"],
             dockMode: ["autohide", "floating", "always", "off"],
             workspaceStyle: ["default", "numbers", "magic", "comet", "segments", "occupancy", "icons", "kanji", "runes", "planets", "roman", "lunar"],
-            pickerStyle: ["hearthstone", "carousel", "tanzaku"],
+            barStyle: ["rise", "island"],
             barPosition: ["top", "bottom"],
             launcherLogoMode: ["text", "icon"]
         }
@@ -206,7 +207,7 @@ ShellState {
             const k = _boolKeys[i]
             if (typeof obj[k] === "boolean") theme[k] = obj[k]
         }
-        const extras = ["workspaceMode", "dockMode", "workspaceStyle", "pickerStyle", "barPosition",
+        const extras = ["workspaceMode", "dockMode", "workspaceStyle", "barStyle", "barPosition",
             "barMonitor", "launcherLogoMode", "launcherLogoText", "launcherLogoIcon", "barAnim", "barColor"]
         for (let j = 0; j < extras.length; j++) {
             if (extras[j] in obj) _applyExtraSetting(extras[j], obj[extras[j]])
@@ -219,7 +220,7 @@ ShellState {
     function settingsSnapshot(): var {
         const out = { version: 1 }
         for (let i = 0; i < _boolKeys.length; i++) out[_boolKeys[i]] = theme[_boolKeys[i]]
-        const extras = ["workspaceMode", "dockMode", "workspaceStyle", "pickerStyle", "barPosition",
+        const extras = ["workspaceMode", "dockMode", "workspaceStyle", "barStyle", "barPosition",
             "barMonitor", "launcherLogoMode", "launcherLogoText", "launcherLogoIcon", "barAnim", "barColor"]
         for (let j = 0; j < extras.length; j++) out[extras[j]] = theme[extras[j]]
         out.trayHiddenIcons = Array.from(trayHiddenIcons)
@@ -251,7 +252,7 @@ ShellState {
     }
 
     Component.onCompleted: {
-        const all = Array.from(_boolKeys).concat(["workspaceMode", "dockMode", "workspaceStyle", "pickerStyle",
+        const all = Array.from(_boolKeys).concat(["workspaceMode", "dockMode", "workspaceStyle", "barStyle",
             "barPosition", "barMonitor", "launcherLogoMode", "launcherLogoText", "launcherLogoIcon",
             "barAnim", "barColor", "trayHiddenIcons", "trayIconSubsJson"])
         for (let i = 0; i < all.length; i++) {

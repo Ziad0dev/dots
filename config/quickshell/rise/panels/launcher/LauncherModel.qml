@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../.."
 import "../../modules/Calc.js" as Calc
 import "LauncherCatalog.js" as Catalog
@@ -12,6 +13,7 @@ Item {
     property string query: ""
     property bool menuMode: false
     property list<string> menuPath
+    property string appsJsonl: ""
 
     readonly property alias entriesModel: entriesModel
     readonly property string dotsDir: Quickshell.env("DOTS_REPO") || (Quickshell.env("HOME") + "/dots")
@@ -32,6 +34,20 @@ Item {
 
     ListModel { id: entriesModel }
 
+    Process {
+        id: appsProc
+        command: ["dots-cli", "find-apps"]
+        stdinEnabled: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                model.appsJsonl = this.text
+                model.rebuild()
+            }
+        }
+    }
+
+    Component.onCompleted: appsProc.running = true
+
     onQueryChanged: rebuild()
     onMenuModeChanged: rebuild()
     onMenuPathChanged: rebuild()
@@ -39,7 +55,7 @@ Item {
     function resetForOpen(openMenu: bool): void {
         menuMode = openMenu
         menuPath = []
-        query = ""
+        if (appsJsonl === "" && !appsProc.running) appsProc.running = true
         rebuild()
     }
 
@@ -143,10 +159,23 @@ Item {
             entriesModel.append({ kind: "url", name: directUrl, comment: "Open URL in browser", icon: "", glyph: "public", op: "", arg: directUrl, cmdJson: "" })
         if (calcResult !== "")
             entriesModel.append({ kind: "calc", name: "= " + calcResult, comment: raw + "  ·  Enter to copy", icon: "", glyph: "\uEA5F", op: "", arg: calcResult, cmdJson: "" })
-        const matched = Catalog.searchApps(DesktopEntries.applications.values, raw.toLowerCase())
+        const vals = DesktopEntries.applications.values.length > 0
+            ? DesktopEntries.applications.values
+            : Catalog.parseAppsJsonl(appsJsonl)
+        const matched = Catalog.searchApps(vals, raw.toLowerCase())
         for (let i = 0; i < matched.length; i++) {
             const d = matched[i]
-            entriesModel.append({ kind: "app", name: d.name || "", comment: d.comment || d.genericName || "", icon: d.icon || "", glyph: "", op: "", arg: d.id || "", cmdJson: "" })
+            const execStr = d.exec || ""
+            entriesModel.append({
+                kind: "app",
+                name: d.name || "",
+                comment: d.comment || d.genericName || "",
+                icon: d.icon || "",
+                glyph: "",
+                op: execStr,
+                arg: d.id || d.desktopId || "",
+                cmdJson: ""
+            })
         }
         if (entriesModel.count === 0)
             entriesModel.append({ kind: "web", name: "Search web for \"" + raw + "\"", comment: "Open in default browser", icon: "", glyph: "travel_explore", op: "", arg: raw, cmdJson: "" })
@@ -193,6 +222,18 @@ Item {
         closeRequested()
     }
 
+    function launchExec(execStr: string, appId: string): void {
+        const argv = Catalog.splitExec(execStr)
+        if (argv.length === 0) return
+        if (/(^|\/)flatpak$/.test(argv[0])) {
+            Quickshell.execDetached(argv)
+        } else {
+            const unit = "app-dots-" + String(appId || "app").replace(/[^A-Za-z0-9:_.-]/g, "_") + "-" + Date.now().toString(36)
+            Quickshell.execDetached(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "--unit=" + unit, "--"].concat(argv))
+        }
+        closeRequested()
+    }
+
     function launchAt(idx: int): void {
         if (idx < 0 || idx >= entriesModel.count)
             return
@@ -202,6 +243,8 @@ Item {
         if (e.kind === "web") { sh(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(e.arg)]); return }
         if (e.kind === "menu") { menuPath = Array.from(menuPath).concat([e.arg]); clearInputRequested(); return }
         if (e.kind === "action" || e.kind === "menuitem") { runOp(e.op, e.arg, e.cmdJson); return }
-        launchDesktopEntry(findDesktopEntry(e.arg))
+        const entry = findDesktopEntry(e.arg)
+        if (entry) launchDesktopEntry(entry)
+        else launchExec(e.op, e.arg)
     }
 }

@@ -135,13 +135,14 @@ PanelWindow {
         }
     }
 
-    onVisibleChanged: {
-        if (visible) {
-            const wantMenu = root.appLauncherMenu
-            root.appLauncherMenu = false
-            searchBar.resetFocus()
-            dataModel.resetForOpen(wantMenu)
-            sel = 0
-        }
+    function initOpen(): void {
+        const wantMenu = root.appLauncherMenu
+        root.appLauncherMenu = false
+        searchBar.resetFocus()
+        dataModel.resetForOpen(wantMenu)
+        sel = 0
     }
+
+    Component.onCompleted: if (visible) initOpen()
+    onVisibleChanged: if (visible) initOpen()
 }

@@ -166,4 +166,21 @@ Item {
     IpcHandler { target: "timer"; function toggle(): void { router.theme.togglePanel("timer", "") } }
     IpcHandler { target: "avatarPicker"; function toggle(): void { router.theme.togglePanel("avatar", "") } }
     IpcHandler { target: "visualizer"; function toggle(): void { router.shell.visualizerOn = !router.shell.visualizerOn } }
+    IpcHandler {
+        target: "barstyle"
+        function current(): string { return router.theme.barStyle }
+        function set(s: string): bool {
+            if (s !== "rise" && s !== "island") return false
+            router.theme.barStyle = s
+            return true
+        }
+        function cycle(): string {
+            router.theme.barStyle = router.theme.barStyle === "rise" ? "island" : "rise"
+            return router.theme.barStyle
+        }
+    }
+    IpcHandler {
+        target: "island"
+        function toggle(): void { router.theme.styleDynamicIsland = !router.theme.styleDynamicIsland }
+    }
 }

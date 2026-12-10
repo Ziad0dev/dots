@@ -42,9 +42,47 @@ let
     inputs.home-manager.nixosModules.home-manager
     (hmShared args)
   ];
+
+  hmDarwin = args: [
+    inputs.home-manager.darwinModules.home-manager
+    (hmShared args)
+  ];
 in
 {
-  inherit hmNixos;
+  inherit hmNixos hmDarwin;
+
+  darwin =
+    {
+      hostname,
+      username,
+      system ? "aarch64-darwin",
+      profile ? "darwin",
+      modules ? [ ],
+      homeModule ? ../home/home.nix,
+      home ? true,
+    }:
+    inputs.nix-darwin.lib.darwinSystem {
+      inherit system;
+      specialArgs = {
+        inherit
+          inputs
+          username
+          hostname
+          system
+          profile
+          ;
+      };
+      modules =
+        modules
+        ++ lib.optionals home (hmDarwin {
+          inherit
+            username
+            system
+            profile
+            homeModule
+            ;
+        });
+    };
 
   nixos =
     {

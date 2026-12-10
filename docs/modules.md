@@ -29,7 +29,8 @@ The package test for the system list: root needs it, a system service needs it, 
 
 | Module | Owns |
 |---|---|
-| `quality.nix` | The NixOS `dots.repoPath` option; nix-daemon at idle CPU/IO priority; `sudo` exec restricted to wheel; `allowed-users = @wheel` (no extra `trusted-users`); `keep-outputs` / `keep-derivations`; nix-community cache; `/tmp` wiped on boot; `vm.max_map_count` (games), `split_lock_mitigate = 0`; weekly fstrim; plocate (pruned of `/nix/store`, `/mnt`, …); gamemode settings; smartd; fwupd; Avahi mDNS |
+| `quality.nix` | The NixOS `dots.repoPath` option; nix-daemon at idle CPU/IO priority; `sudo` exec restricted to wheel; `allowed-users = @wheel` (no extra `trusted-users`); `keep-outputs` / `keep-derivations`; nix-community cache; `/tmp` wiped on boot; `vm.max_map_count`, `split_lock_mitigate = 0`; weekly fstrim; plocate (pruned of `/nix/store`, `/mnt`, …); smartd; fwupd; Avahi mDNS |
+| `kernel.nix` | **The kernel** (`linuxPackages_cachyos-bore`); sched_ext (`scx_lavd`, currently **disabled**); ananicy-cpp with CachyOS rules, minus the ones for shells (they gave every shell-script job nice −4, defeating `Nice=19`; terminals keep theirs) |
 | `performance.nix` | 8 GiB swapfile + zram at priority 100, `swappiness 180` / `page-cluster 0` (zram tuning), dirty-bytes caps, inotify limits, TCP BBR + `fq` pacing + network sysctls, NVMe `none` I/O scheduler udev rule, systemd-oomd on user slices, nix-daemon `MemoryMax 75%` + OOM score 500, `max-jobs auto` / `cores 0` + 256 MiB `download-buffer-size`, journald caps, CPU profile (below), RAPL limits, cpupower + turbostat |
 | `dev.nix` | `programs.nh` (flake = `dots.repoPath`), nh's GC timer `--keep 3 --keep-since 4d`, `warn-dirty = false` |
 | `cleanup.nix` | Coredump storage capped at 1 GiB |
@@ -62,15 +63,6 @@ The package test for the system list: root needs it, a system service needs it, 
 | `flatpak.nix` | Flatpak itself + `flatpak-nvidia-gl`; apps are in `home/flatpak.nix`. See [Services → flatpak](services.md#flatpak) |
 | `foreign.nix` | Running non-Nix binaries: nix-ld, AppImage binfmt, an `fhs` shell, distrobox, steam-run. See [Development → foreign binaries](development.md#foreign-binaries) |
 
-### Gaming
-
-| Module | Owns |
-|---|---|
-| `gaming.nix` | **The kernel** (`linuxPackages_cachyos`); sched_ext (`scx_lavd`, currently **disabled**); Steam + gamescope session + `proton-cachyos-bin_edge`, remote-play/dedicated ports closed; gamemode; ananicy-cpp with CachyOS rules, minus the ones for shells (they gave every shell-script job nice −4, defeating `Nice=19`; terminals keep theirs); ProtonUp-Qt, Heroic |
-| `gaming-extras.nix` | protontricks, winetricks, Lutris |
-
-Per-user: MangoHud in `home/gaming-home.nix` (hidden by default, `Right Shift + F12`).
-
 ### Dev
 
 | Module | Owns |
@@ -88,10 +80,10 @@ Per-user: MangoHud in `home/gaming-home.nix` (hidden by default, `Right Shift + 
 | `vpn.nix` | WireGuard namespace `wg`; qBittorrent, Prowlarr, FlareSolverr confined to it | [Services](services.md#vpn-namespace) |
 | `mullvad.nix` | Mullvad daemon + GUI for the host; systemd-resolved with LLMNR off | |
 | `lan.nix` | LAN-facing ports on the LAN interface only: Jellyfin, Plex, Soulseek, LocalSend | |
-| `phone.nix` | Phone integration's system side: KDE Connect (1714–1764) and Quick Share (`dots.phone.quickSharePort`) ports on the LAN interface only; the v4l2loopback "Phone camera" device (`dots.phone.webcamDevice`). The tools are in `home/phone.nix` | [Desktop](desktop.md#phone) |
+| `phone.nix` | Phone integration's system side: KDE Connect (1714–1764) and Quick Share (`dots.phone.quickSharePort`) ports on the LAN interface only; the v4l2loopback "Phone camera" device (`dots.phone.webcam`, `dots.phone.webcamDevice`). The tools are in `home/phone.nix` | [Desktop](desktop.md#phone) |
 | `sqm.nix` | CAKE shaping of internet downloads on the LAN interface, against bufferbloat (`dots.sqm`) | [Services](services.md#download-bufferbloat) |
 | `llm.nix` | Eight llama.cpp units (CUDA, prebuilt from the NixOS CUDA cache; `--fit` places layers in free VRAM), mutually exclusive, user-startable without sudo | [Services](services.md#local-llms) |
-| `ollama.nix` | Ollama (Vulkan) on `127.0.0.1:11434`, Qwen3.5 9B, Qwen2.5-Coder 14B + 7B, Devstral Small 2 24B, starts at boot, loads models on demand | [Services](services.md#local-llms) |
+| `ollama.nix` | Ollama (CUDA) on `127.0.0.1:11434`, Qwen3.5 9B, Qwen2.5-Coder 14B + 7B, Devstral Small 2 24B, starts at boot, loads models on demand | [Services](services.md#local-llms) |
 | `backup.nix` | Daily restic of `$HOME`, quiesced media/download application state and the Secure Boot keys to `/mnt/backup/restic-new` | [Services](services.md#backups) |
 | `arr-automation.nix` | Clears stale *arr indexer backoff at boot and once the VPN path works again, a daily backlog search, and the `arr-status` command | [Services](services.md#vpn-namespace) |
 | `storage.nix` | Independent `/mnt/backup` exFAT drive (root-only, hidden from file managers) | [Services](services.md#storage) |

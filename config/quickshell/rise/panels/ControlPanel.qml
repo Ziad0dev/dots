@@ -38,13 +38,6 @@ PanelWindow {
     }
     WlrLayershell.keyboardFocus: root.isPanelOpen("control") ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    ListModel {
-        id: pickerOptsModel
-        ListElement { label: "Tanzaku"; mode: "tanzaku" }
-        ListElement { label: "Hearthstone"; mode: "hearthstone" }
-        ListElement { label: "Carousel"; mode: "carousel" }
-    }
-
     MouseArea { anchors.fill: parent; onClicked: ctrlPanel.root.closePanel("control") }
 
     FrameCard { root: ctrlPanel.root; card: card; reveal: ctrlPanel.reveal }
@@ -194,57 +187,6 @@ PanelWindow {
 
             UiText { text: "BAR FUNCTIONS"; color: ctrlPanel.root.sumiHi; font.family: ctrlPanel.root.mono; font.pixelSize: 10; font.letterSpacing: 1 }
             ControlTile { root: ctrlPanel.root; width: parent.width; label: ctrlPanel.root.wwSubVisible ? "Bar Functions  ◂" : "Bar Functions  ▸"; active: ctrlPanel.root.wwSubVisible; onActivated: ctrlPanel.root.wwSubVisible = !ctrlPanel.root.wwSubVisible }
-
-            Rectangle { width: parent.width; height: 1; color: ctrlPanel.root.sep }
-
-            UiText { text: "PICKER-STIL"; color: ctrlPanel.root.sumiHi; font.family: ctrlPanel.root.mono; font.pixelSize: 10; font.letterSpacing: 1 }
-
-            Row {
-                id: pickerRow
-                width: parent.width
-                spacing: 4
-
-                TextMetrics { id: pickMetrics; font.family: ctrlPanel.root.mono; font.pixelSize: 10; text: "0" }
-                readonly property real charW: pickMetrics.advanceWidth
-                readonly property real sumTextW: 26 * charW
-                readonly property real padEach: Math.max(0, (width - spacing * 2 - sumTextW) / 6)
-
-                Repeater {
-                    model: pickerOptsModel
-                    delegate: Rectangle {
-                        id: pickTile
-                        required property string label
-                        required property string mode
-                        readonly property bool on: ctrlPanel.root.pickerStyle === mode
-                        readonly property bool hovered: pickMa.containsMouse
-
-                        width: ctrlPanel.root.evenW(label.length * pickerRow.charW + pickerRow.padEach * 2)
-                        height: 25
-                        radius: ctrlPanel.root.tileRadius
-                        color: on ? ctrlPanel.root.fillActive : (hovered ? ctrlPanel.root.fillHover : ctrlPanel.root.fillIdle)
-                        border.color: (on || hovered) ? ctrlPanel.root.seal : ctrlPanel.root.sep
-                        border.width: 1
-                        Behavior on color { CAnim { ms: 120 } }
-
-                        UiText {
-                            anchors.centerIn: parent
-                            text: pickTile.label
-                            color: (pickTile.on || pickTile.hovered) ? ctrlPanel.root.seal : ctrlPanel.root.ink
-                            font.family: ctrlPanel.root.mono
-                            font.pixelSize: 10
-                            font.weight: pickTile.on ? Font.Medium : Font.Normal
-                        }
-
-                        MouseArea {
-                            id: pickMa
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: ctrlPanel.root.pickerStyle = pickTile.mode
-                        }
-                    }
-                }
-            }
         }
     }
 

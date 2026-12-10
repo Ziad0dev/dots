@@ -53,7 +53,9 @@ Item {
             IconImage {
                 anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
                 implicitSize: 28
-                source: row.kind === "app" && row.icon ? Quickshell.iconPath(row.icon, true) : ""
+                source: row.kind === "app" && row.icon
+                    ? (row.icon.startsWith("/") ? ("file://" + row.icon) : Quickshell.iconPath(row.icon, true))
+                    : ""
                 visible: source !== ""
             }
 

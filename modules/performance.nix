@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -150,8 +151,10 @@ in
     '';
   };
 
+  # Use nixpkgs' stock linuxPackages so prebuilt binary kernels
+  # (where kernel.src is null) don't fail evaluating kernel-tree userspace tools.
   environment.systemPackages = [
-    config.boot.kernelPackages.cpupower
-    config.boot.kernelPackages.turbostat
+    pkgs.linuxPackages.cpupower
+    pkgs.linuxPackages.turbostat
   ];
 }

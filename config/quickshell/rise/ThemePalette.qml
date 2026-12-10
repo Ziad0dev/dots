@@ -152,7 +152,7 @@ ThemeAiUsage {
     property bool styleFrame: true
     property bool popoutHover: true
     property bool frameAvailable: true
-    readonly property bool frameOn: styleFrame && frameAvailable
+    readonly property bool frameOn: styleFrame && frameAvailable && barStyle === "rise"
     property bool styleFrameEdge: true
     property bool styleAutoHide: false
     property bool styleDeskClock: true

@@ -94,6 +94,28 @@ Flickable {
 
                 Rectangle { x: 18; width: parent.width - 36; height: 1; color: tab.m3.outlineVariant }
 
+                Item {
+                    width: parent.width
+                    height: 60
+
+                    Column {
+                        anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
+                        spacing: 2
+                        DText { text: "Style"; color: tab.m3.onSurface; font.pointSize: 12 }
+                        DText { text: "Full Rise bar or single top-centre Island pill"; color: tab.m3.onSurfaceVariant; font.pointSize: 10 }
+                    }
+
+                    Row {
+                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                        spacing: 8
+                        DButton { dash: tab.m3; height: 32; label: "Rise"; checked: tab.root.barStyle === "rise"; onClicked: tab.root.barStyle = "rise" }
+                        DButton { dash: tab.m3; height: 32; label: "Island"; checked: tab.root.barStyle === "island"; onClicked: tab.root.barStyle = "island" }
+                        DButton { dash: tab.m3; height: 32; label: "Dyn. Island"; checked: tab.root.styleDynamicIsland; onClicked: tab.root.styleDynamicIsland = !tab.root.styleDynamicIsland }
+                    }
+                }
+
+                Rectangle { x: 18; width: parent.width - 36; height: 1; color: tab.m3.outlineVariant }
+
                 Column {
                     width: parent.width
                     padding: 18

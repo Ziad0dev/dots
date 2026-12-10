@@ -47,7 +47,7 @@ PanelWindow {
     function restackBar() {
         if (!fw.visible) return
         fw.bar.visible = false
-        fw.bar.visible = true
+        fw.bar.visible = Qt.binding(function () { return fw.root.barStyle === "rise" })
     }
 
     // recovery: if the compositor drops this window (output reset), bring it back

@@ -36,7 +36,7 @@ let
       ''
         dir="$out/share/sddm/themes/dots"
         mkdir -p "$dir"
-        cp ${src}/Main.qml ${src}/metadata.desktop "$dir/"
+        cp ${src}/*.qml ${src}/metadata.desktop "$dir/"
 
         set -a
         . ${themeDir}/colors.sh

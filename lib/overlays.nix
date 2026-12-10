@@ -70,6 +70,23 @@
           else
             pyPrev.pyopenjtalk-plus;
       })
+      # flask-wtf 1.3.0 marks itself broken when wtforms < 3.3.0, which breaks
+      # calibre-web while nixpkgs still ships wtforms 3.2.1. Inert once nixpkgs
+      # bumps wtforms >= 3.3.0.
+      (_pyFinal: pyPrev: {
+        wtforms = pyPrev.wtforms.overridePythonAttrs (
+          old:
+          prev.lib.optionalAttrs (prev.lib.versionOlder (old.version or "0") "3.3.0") rec {
+            version = "3.3.0";
+            src = prev.fetchFromGitHub {
+              owner = "pallets-eco";
+              repo = "wtforms";
+              tag = version;
+              hash = "sha256-W9UODq3UFk4ot0NMjzxOiGM7hXeygybzVzhY9/1cakI=";
+            };
+          }
+        );
+      })
     ];
   })
   # Calibre enables speech support on Linux but depends on speechd-minimal,

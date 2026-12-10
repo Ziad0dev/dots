@@ -34,12 +34,16 @@ __all__ = ["shim_qbt", "shim_shell", "shim_weather"]
 
 LLM_UNITS: tuple[str, ...] = (
     "llama-cpp",
+    "llama-qwen4",
     "llama-uncensored",
     "llama-hermes",
     "llama-sec",
     "llama-agent",
     "llama-gemma",
     "llama-coder",
+    "llama-inkling",
+    "llama-bonsai",
+    "llama-minicpm",
     "llama-fim",
     "ollama",
 )

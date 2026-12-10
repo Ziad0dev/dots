@@ -1,4 +1,15 @@
-# OMP finds the Ollama models by itself (provider `ollama`, 127.0.0.1:11434),
-# so nothing needs declaring here. Add a provider only for a server OMP can't
-# discover, e.g. a llama-* unit from modules/llm.nix on :8080.
-providers: {}
+# OMP finds the Ollama models by itself (provider `ollama`, 127.0.0.1:11434).
+# `llama` points at whichever llama-* unit from modules/llm.nix is running on :8080
+# (`omp --model llama/local`).
+providers:
+  llama:
+    api: openai-completions
+    auth: none
+    baseUrl: http://127.0.0.1:8080/v1
+    models:
+      - id: local
+        name: llama-server (:8080)
+        contextWindow: 32768
+        maxTokens: 8192
+        input:
+          - text

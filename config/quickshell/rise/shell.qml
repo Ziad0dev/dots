@@ -211,6 +211,18 @@ ShellRoot {
         }
     }
     Variants {
+        model: theme.barStyle === "island" ? root.barScreens : []
+        delegate: Component {
+            IslandBar { required property ShellScreen modelData; root: theme; screen: modelData }
+        }
+    }
+    Variants {
+        model: theme.styleDynamicIsland && theme.styleAutoHide && theme.barStyle !== "island" ? root.barScreens : []
+        delegate: Component {
+            DynamicIsland { required property ShellScreen modelData; root: theme; screen: modelData }
+        }
+    }
+    Variants {
         model: root.barScreens
         delegate: Component {
             DeskVisualiser { required property ShellScreen modelData; root: theme; screen: modelData }

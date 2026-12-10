@@ -26,7 +26,7 @@ Every `dots-*` name below is a symlink to `dots-compat`, which invokes `pkgs/dot
 | `dots-toggle-idle` | Stop/start the `hypridle` user unit; prints `on`/`off` |
 | `dots-toggle-notification-silencing` | Toggle do-not-disturb in `~/.local/state/dots/notifications.json` (the Quickshell notification service watches it) |
 | `dots-audio-input-mute` | Toggle mute on the default PipeWire source |
-| `dots-llm [status\|next\|off]` | Which LLM unit is running / cycle to the next / stop all (order: `llama-cpp llama-sec llama-agent llama-gemma llama-coder llama-fim ollama`) |
+| `dots-llm [status\|next\|off]` | Which LLM unit is running / cycle to the next / stop all (order: `llama-cpp llama-qwen4 llama-uncensored llama-hermes llama-sec llama-agent llama-gemma llama-coder llama-inkling llama-bonsai llama-minicpm llama-fim ollama`) |
 | `dots-shell lock` | `quickshell -c lock` |
 | `dots-shell restart` | Restart the bar |
 | `dots-shell notifications status` / `idle status` | JSON / on-off for the bar |
@@ -157,7 +157,7 @@ Fish starts in vi mode and sources the themed fzf colours.
 | `flatpak-nvidia-gl` | user | GL extension for the loaded NVIDIA driver, at login |
 | `mpd`, `mpdris2` | user | music |
 | `dots-ai-usage.timer`, `dots-thumb-prune.timer`, `flatpak-prune.timer` | user | housekeeping |
-| `llama-cpp`, `llama-sec`, `llama-agent`, `llama-gemma`, `llama-coder`, `llama-fim`, `ollama` | system | LLMs, startable without sudo |
+| `llama-cpp`, `llama-qwen4`, `llama-uncensored`, `llama-hermes`, `llama-sec`, `llama-agent`, `llama-gemma`, `llama-coder`, `llama-inkling`, `llama-bonsai`, `llama-minicpm`, `llama-fim`, `ollama` | system | LLMs, startable without sudo |
 | `wg`, `wg-dns`, `qbittorrent`, `prowlarr`, `flaresolverr` | system | VPN namespace |
 | `jellyfin`, `radarr`, `sonarr`, `audiobookshelf`, `calibre-web` | system | media |
 | `restic-backups-home` | system | backup (daily timer) |

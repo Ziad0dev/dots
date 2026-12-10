@@ -1,10 +1,15 @@
 {
-  description = "dots — NixOS + Hyprland desktop and home-manager (x86_64-linux)";
+  description = "dots — NixOS, nix-darwin, and standalone home-manager";
 
   inputs = {
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
     chaotic.inputs.home-manager.follows = "home-manager";
     nixpkgs.follows = "chaotic/nixpkgs";
+
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     helium = {
       url = "github:schembriaiden/helium-browser-nix-flake";
@@ -144,22 +149,36 @@
         };
       };
 
+      darwinConfigurations.mac = mk.darwin {
+        inherit username;
+        hostname = "mac";
+        system = "aarch64-darwin";
+        profile = "darwin";
+        modules = [ ./hosts/darwin ];
+      };
+
       homeConfigurations =
         lib.mapAttrs
           (
-            name: profile:
+            name: cfg:
             mk.home {
-              inherit
-                name
-                username
-                system
-                profile
-                ;
+              inherit name username;
+              inherit (cfg) system profile;
             }
           )
           {
-            "${username}@linux" = "minimal";
-            "${username}@linux-desktop" = "desktop";
+            "${username}@linux" = {
+              inherit system;
+              profile = "minimal";
+            };
+            "${username}@linux-desktop" = {
+              inherit system;
+              profile = "desktop";
+            };
+            "${username}@mac" = {
+              system = "aarch64-darwin";
+              profile = "darwin";
+            };
           };
 
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
