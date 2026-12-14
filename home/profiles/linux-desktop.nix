@@ -14,13 +14,12 @@
   imports = [
     ./linux-desktop-pkgs.nix
     ./linux-desktop-services.nix
-    inputs.nixcord.homeModules.nixcord
-    ../nixcord.nix
+    ../discord.nix
     inputs.spicetify-nix.homeManagerModules.default
     ../spicetify.nix
     inputs.rex.homeManagerModules.default
     ../emacs.nix
-    ../virt-home.nix
+    ../virt.nix
     ../documents.nix
     ../quickshell-rise
     ../easyeffects.nix
@@ -29,7 +28,7 @@
     ../github-inbox.nix
     ../kvantum.nix
     ../theme-kits.nix
-    ../obsidian.nix
+    ../obsidian
     ../cleanup.nix
     ../cloud-backup.nix
     ../email.nix

@@ -75,7 +75,7 @@ bindsym --to-code {
     $mod+d exec $dots_menu
     $mod+b exec sh -c 'swaymsg "[app_id=zen-beta] focus" || zen-beta'
     $mod+o exec sh -c 'swaymsg "[app_id=obsidian] focus" || obsidian'
-    $mod+c exec sh -c 'swaymsg "[app_id=discord] focus" || discord'
+    $mod+c exec sh -c 'swaymsg "[app_id=\"^(discord|com\\.discord\\.libdiscord)$\"] focus" || discord'
 
     $mod+Shift+q kill
     $mod+f fullscreen toggle
@@ -192,7 +192,7 @@ for_window [app_id="^flameshot$"] floating enable, sticky enable
 for_window [window_role="pop-up"] floating enable
 for_window [window_type="dialog"] floating enable
 assign [app_id="^dev.dots.sysmon$"] workspace number 9
-assign [app_id="^discord$"] workspace number 10
+assign [app_id="^(discord|com\.discord\.libdiscord)$"] workspace number 10
 
 bar {
     id main

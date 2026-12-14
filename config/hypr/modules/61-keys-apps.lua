@@ -15,7 +15,7 @@ hl.bind("ALT + L", function()
     end
 end)
 hl.bind(mod .. " + O", util.launch_or_focus("obsidian", "obsidian"))
-hl.bind(mod .. " + C", util.launch_or_focus("discord",  "discord"))
+hl.bind(mod .. " + C", util.launch_or_focus({ "com.discord.libdiscord", "discord" }, "discord"))
 
 hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs -c rise ipc call launcher toggle"))
 hl.bind(mod .. " + A", hl.dsp.exec_cmd("qs -c rise ipc call overview toggle"))

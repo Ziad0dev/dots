@@ -113,7 +113,7 @@
         {
           name = "oxocarbon";
           enable = false;
-          source = ./obsidian/oxocarbon.css;
+          source = ./oxocarbon.css;
         }
         # the current dots theme. Declared here so it's enabled in
         # appearance.json; its file is replaced below by a live link to

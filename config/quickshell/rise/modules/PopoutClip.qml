@@ -14,7 +14,7 @@ Item {
     required property Item card     // the panel's card, a child of this item
 
     readonly property variant m: root.popout
-    readonly property bool active: root[flag] === true
+    readonly property bool active: root.activePanel === flag
 
     x: m.boxX
     y: m.boxY

@@ -192,7 +192,7 @@ systemctl --user start --no-block dots-cloud-backup
 
 exFAT has no permissions, so ownership comes from mount options. udiskie ignores both external exFAT drives by UUID — they belong to systemd — but still automounts real removable media. `dots-mounts` (the bar's storage alert) reports whether `/mnt/media`, `/mnt/backup` and `/mnt/pool1` are healthy. If the backup drive is replaced, update its UUID in `modules/storage.nix`.
 
-Games and wallpaper folders are created in your home directory. Replay captures go to `~/Videos/Replays`. llama.cpp's model files belong in `/var/lib/dots/models`; VM images and installer ISOs use `/var/lib/libvirt/images` and `/var/lib/libvirt/isos`. Restore or download those files separately after reinstalling. Ollama manages models under `/var/lib/ollama` when you start it.
+The wallpaper folder (`~/Pictures/wallpapers`) is created in your home directory. Replay captures go to `~/Videos/Replays`. llama.cpp's model files belong in `/var/lib/dots/models`; VM images and installer ISOs use `/var/lib/libvirt/images` and `/var/lib/libvirt/isos`. Restore or download those files separately after reinstalling. Ollama manages models under `/var/lib/ollama` when you start it.
 
 ## Flatpak
 

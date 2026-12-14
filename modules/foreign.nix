@@ -34,6 +34,7 @@ let
       libunwind
       libusb1
       libuuid
+      libva
       libx11
       libxcb
       libxcomposite
@@ -110,7 +111,16 @@ in
 
   programs.nix-ld = {
     enable = true;
-    libraries = runtimeLibs pkgs;
+    libraries =
+      runtimeLibs pkgs
+      ++ (with pkgs.gst_all_1; [
+        gstreamer
+        gst-plugins-base
+        gst-plugins-good
+        gst-plugins-bad
+        gst-plugins-ugly
+        gst-libav
+      ]);
   };
 
   environment.systemPackages = [

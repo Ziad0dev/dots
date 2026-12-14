@@ -86,6 +86,7 @@ in
       ".gemini/config/hooks".source = dotsLink "antigravity/hooks";
       ".gemini/config/skills/code-review".source = dotsLink "antigravity/skills/code-review";
       ".gemini/config/skills/nix-validate".source = dotsLink "antigravity/skills/nix-validate";
+      ".gemini/config/skills/socratic-tutor".source = dotsLink "antigravity/skills/socratic-tutor";
     };
 
     # Antigravity CLI rewrites settings.json itself (sparse persistence), so seed

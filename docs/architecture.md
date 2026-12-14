@@ -51,7 +51,6 @@ When home-manager rides on NixOS (`mk.nixos`) it runs with `useGlobalPkgs`, `use
 | `hyprland` | compositor + portal, NixOS module | hyprland.cachix.org substituter configured |
 | `hyprland-preview-share-picker` | screenshare picker for xdph | |
 | `zen-browser`, `helium` | browsers | |
-| `nixcord` | Discord + Vencord + OpenASAR | its `nixpkgs-packages` and `nixpkgs-ci` inputs also follow ours |
 | `spicetify-nix` | Spotify + Spicetify (`home/spicetify.nix`) | `nixpkgs` follows ours |
 | `obsidian-extensions` | overlay: `obsidianPlugins`, `obsidianThemes` | |
 | `zig-overlay`, `zls` | Retained optional Zig/ZLS inputs | System overlay and packages are paused until a compatible pair builds; see [Development](development.md#where-toolchains-come-from) |
@@ -69,8 +68,8 @@ Most inputs with a nixpkgs input follow ours; Ghostty and llm-agents intentional
 
 | Profile file | Loaded when | Carries |
 |---|---|---|
-| `profiles/base.nix` | always | `dots.repoPath` / `dots.theme` options, shell (fish + abbrevs), git, ssh, direnv + nix-direnv, CLI tools, nvim/ghostty/tmux/broot/ranger/btop links, dev-home, fastfetch, yazi, git-hooks, core infosec & maths tools |
-| `profiles/linux-desktop.nix` | `profile == "desktop"` | Hyprland session target, Quickshell, theming, GTK/Qt/cursor, desktop apps, MPD, udiskie, hypridle, nixcord, emacs, Obsidian, … |
+| `profiles/base.nix` | always | `dots.repoPath` / `dots.theme` options, shell (fish + abbrevs), git, ssh, direnv + nix-direnv, CLI tools, nvim/ghostty/tmux/broot/ranger/btop links, dev, fastfetch, yazi, git-hooks, core infosec & maths tools |
+| `profiles/linux-desktop.nix` | `profile == "desktop"` | Hyprland session target, Quickshell, theming, GTK/Qt/cursor, desktop apps, MPD, udiskie, hypridle, discord (Sunbird), emacs, Obsidian, … |
 
 Everything under `home/` that isn't a profile is an app module imported by one of these.
 

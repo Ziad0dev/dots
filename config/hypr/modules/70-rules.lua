@@ -28,13 +28,12 @@ hl.window_rule({
     float = true,
 })
 
--- Discord flickers under blur/opacity effects: keep it fully opaque and
--- exempt from blur, inactive dim and shadow (incl. `dots-look glass on`).
--- Placed on workspace 10 by window rule rather than an exec rule, because
--- Discord runs under bwrap and opens a splash window before its main window.
+-- Discord / Sunbird (`com.discord.libdiscord`) flickers under blur/opacity
+-- effects: keep it fully opaque and exempt from blur, inactive dim and shadow
+-- (incl. `dots-look glass on`), and place it on workspace 10 via window rule.
 hl.window_rule({
     name      = "discord",
-    match     = { class = "^(discord)$" },
+    match     = { class = "^(discord|com\\.discord\\.libdiscord)$" },
     workspace = "10 silent",
     opacity   = "1.0 override 1.0 override 1.0 override",
     opaque    = true,

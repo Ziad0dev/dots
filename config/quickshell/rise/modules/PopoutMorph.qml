@@ -191,7 +191,7 @@ Item {
 
     Timer {
         id: closeTimer
-        interval: 160
+        interval: 320
         onTriggered: if (m.hoverMode && m.current !== "") m.root.closePopups()
     }
 }

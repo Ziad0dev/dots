@@ -41,7 +41,7 @@ end
 hl.bind(mod .. " + M", scratch("music",
     { "Tauon Music Box", "tauonmb", "tauon", "com.github.taiko2k.tauonmb" },
     "flatpak run com.github.taiko2k.tauonmb"))
-hl.bind(mod .. " + CTRL + C", scratch("chat", { "discord" }, "discord"))
+hl.bind(mod .. " + CTRL + C", scratch("chat", { "com.discord.libdiscord", "discord" }, "discord"))
 -- its own copy: the one on workspace 9 stays on the second monitor
 hl.bind(mod .. " + CTRL + M", scratch("monitor", { "dev.dots.sysmon.pad" },
     util.sysmon_cmd("dev.dots.sysmon.pad", "sysmon-pad")))

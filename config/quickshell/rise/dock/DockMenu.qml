@@ -84,6 +84,12 @@ Rectangle {
         }
     }
 
-    HoverHandler { onHoveredChanged: if (!hovered && !menu.shelfHovered) menuCloser.restart() }
-    Timer { id: menuCloser; interval: 900; onTriggered: if (!menu.shelfHovered) menu.close() }
+    HoverHandler {
+        id: menuHover
+        onHoveredChanged: {
+            if (hovered) menuCloser.stop()
+            else if (!menu.shelfHovered) menuCloser.restart()
+        }
+    }
+    Timer { id: menuCloser; interval: 900; onTriggered: if (!menuHover.hovered && !menu.shelfHovered) menu.close() }
 }

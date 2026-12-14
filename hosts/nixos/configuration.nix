@@ -245,7 +245,7 @@
     }:
     {
       home.activation.createUserDataDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        $DRY_RUN_CMD mkdir -p "$HOME/Games" "$HOME/Pictures/wallpapers"
+        $DRY_RUN_CMD mkdir -p "$HOME/Pictures/wallpapers"
       '';
 
       # Kept out of this public repo (AGENTS.md), in ~/.config/dots-local/:

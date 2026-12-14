@@ -23,7 +23,9 @@ Rectangle {
     Behavior on opacity { Anim { kind: "effects" } }
     Behavior on scale { Anim { kind: "spatialFast" } }
 
-    x: shelf.x + shelf.width + 10
+    // Anchor outside the maximum swelled shelf width so leaving the shelf to
+    // click a preview tile never shifts the card away from the pointer.
+    x: dock.edge + dock.baseWidth + (dock.maxIcon - dock.iconSize) + 10
     y: Math.max(dock.topReserve, Math.min(dock.height - height - 16, dock.previewAnchorY - height / 2))
     width: 244
     height: previewCol.implicitHeight + 18

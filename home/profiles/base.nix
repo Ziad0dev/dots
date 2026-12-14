@@ -35,7 +35,7 @@ in
   imports = [
     inputs.nix-index-database.homeModules.default
     ../antigravity.nix
-    ../dev-home.nix
+    ../dev.nix
     ../fastfetch.nix
     ../nvim.nix
     ../git-hooks.nix

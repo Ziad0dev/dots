@@ -1,5 +1,5 @@
 /* The current dots colour theme (themectl renders this; enabled as the
-   dots-theme snippet in every vault by home/obsidian.nix). */
+   dots-theme snippet in every vault by home/obsidian/default.nix). */
 .theme-dark,
 .theme-light {
   --background-primary: ${background};

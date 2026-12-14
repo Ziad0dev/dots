@@ -73,14 +73,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nixcord = {
-      url = "github:FlameFlag/nixcord";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-packages.follows = "nixpkgs";
-      inputs.nixpkgs-ci.follows = "nixpkgs";
-      inputs.home-manager.follows = "home-manager";
-    };
-
     spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix";
       inputs.nixpkgs.follows = "nixpkgs";

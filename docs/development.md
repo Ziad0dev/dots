@@ -7,7 +7,7 @@ Three layers, from most to least global:
 | Layer | Where | What |
 |---|---|---|
 | System | `modules/dev-langs.nix` | Zig and ZLS are deferred until a compatible pair builds; nixd, lua-language-server, clang_multi / clang-tools / lldb / gdb / mold / ccache / bear / meson / ninja / valgrind / cppcheck, python313 + uv / ruff / pyright, SBCL (swank, alexandria) + rlwrap |
-| User, every machine | `home/profiles/base.nix`, `home/dev-home.nix` | go, nodejs 22, lua + luarocks, tree-sitter, gnumake, cmake, pkg-config, sqlite, shellcheck, jujutsu; nix-index + `,`, fzf, zoxide, lazygit, gh, bat, delta, eza, hyperfine, tokei, nixfmt, devenv |
+| User, every machine | `home/profiles/base.nix`, `home/dev.nix` | go, nodejs 22, lua + luarocks, tree-sitter, gnumake, cmake, pkg-config, sqlite, shellcheck, jujutsu; nix-index + `,`, fzf, zoxide, lazygit, gh, bat, delta, eza, hyperfine, tokei, nixfmt, devenv |
 | User, desktop | `home/profiles/linux-desktop.nix`, `home/reversing.nix` | Erlang 27 / Elixir / elixir-ls (OTP-matched), gcc, reverse-engineering & binary analysis tools |
 | Per project | project `flake.nix` + direnv | pinned toolchain per repo |
 
@@ -38,7 +38,7 @@ Documented in [`config/nvim/README.md`](../config/nvim/README.md). The short ver
 
 ### Coding agents
 
-- **Antigravity CLI (`agy`)**: installed by `modules/agents.nix` (`programs.agents.antigravity.enable`) and configured by `home/antigravity.nix` (`dots.antigravity.*`). Global customizations in `config/antigravity/` are linked individually into `~/.gemini/config/` (keeping `~/.gemini/config/` writable for runtime state): global `rules/AGENTS.md`, a `PreToolUse` safety hook (`hooks.json` → `hooks/safety-guard.py`), and custom skills (`code-review`, `nix-validate`). `~/.gemini/antigravity-cli/settings.json` is seeded on activation only for unset keys (`vim` editor mode, `terminal` color scheme to follow `themectl`, `proceed-in-sandbox` tool permission, `medium` effort, and `permissions.deny` guardrails), preserving interactive `/config` changes.
+- **Antigravity CLI (`agy`)**: installed by `modules/agents.nix` (`programs.agents.antigravity.enable`) and configured by `home/antigravity.nix` (`dots.antigravity.*`). Global customizations in `config/antigravity/` are linked individually into `~/.gemini/config/` (keeping `~/.gemini/config/` writable for runtime state): global `rules/AGENTS.md`, a `PreToolUse` safety hook (`hooks.json` → `hooks/safety-guard.py`), and custom skills (`code-review`, `nix-validate`, `socratic-tutor`). `~/.gemini/antigravity-cli/settings.json` is seeded on activation only for unset keys (`vim` editor mode, `terminal` color scheme to follow `themectl`, `proceed-in-sandbox` tool permission, `medium` effort, and `permissions.deny` guardrails), preserving interactive `/config` changes.
 - **Claude Code & OMP**: `claude-code` is installed in `home/profiles/base.nix`; `omp` config lives in `config/omp/`. See [Local LLMs](services.md#local-llms) for `claude-local` and `omp-local`.
 
 ## Security, maths and dictation packages

@@ -197,7 +197,7 @@ LocalSend (**Menu → Share**) sends files and text to phones and computers on t
 | `org.qbittorrent.qBittorrent` | Workspace 3 (silent) |
 | `dev.dots.sysmon` | Workspace 9, the second monitor (silent, no focus) — tmux session `sysmon` with btop over nvtop |
 | `dev.dots.sysmon.pad` | The `monitor` scratchpad (silent) — its own tmux session, `sysmon-pad` |
-| `discord` | Workspace 10 (silent); opaque, no blur, dim or shadow |
+| `discord` / `com.discord.libdiscord` (Sunbird) | Workspace 10 (silent); opaque, no blur, dim or shadow |
 | `org.pwmt.zathura` | Opaque, no blur, inhibits idle when fullscreen |
 | `flameshot` | Floating, pinned |
 | `com.gabm.satty` (screenshot editor) | Floating |

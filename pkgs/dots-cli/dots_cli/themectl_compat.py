@@ -10,7 +10,7 @@ import shutil
 import signal
 from pathlib import Path
 
-from .common import JsonValue, atomic_write_text, die, parse_json, run_cmd, which, xdg_config_home
+from .common import JsonValue, atomic_write_text, die, parse_json, run_cmd, which, xdg_config_home, xdg_data_home
 from .themectl_palette import ThemePaths, relink, scheme_of
 
 SCHEME_CSS_RE = re.compile(r"^\s*--dots-color-scheme:\s*([a-z]+);", re.MULTILINE)
@@ -212,7 +212,11 @@ def _bump_gtk_and_links() -> None:
         if cur:
             run_cmd(["dconf", "write", key, "''"], check=False)
             run_cmd(["dconf", "write", key, cur], check=False)
-    links = [xdg_config_home() / "Vencord" / "themes" / "dots.css", *Path.home().glob("Documents/*/.obsidian/snippets/dots-theme.css")]
+    links = [
+        xdg_config_home() / "Vencord" / "themes" / "dots.css",
+        xdg_data_home() / "discord-phoenix" / "sunbird" / "themes" / "dots.theme.css",
+        *Path.home().glob("Documents/*/.obsidian/snippets/dots-theme.css"),
+    ]
     for link in links:
         if link.is_symlink():
             with contextlib.suppress(OSError):

@@ -18,7 +18,7 @@ PanelWindow {
     property int cardWidth: 320
     default property alias content: body.data
     readonly property int innerWidth: cardWidth - 24
-    readonly property bool shown: root[flag] === true
+    readonly property bool shown: root.activePanel === flag
 
     screen: root.activePopupScreen
     color: "transparent"
@@ -27,7 +27,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: namespace
 
-    function close() { root[flag] = false }
+    function close() { root.closePanel(flag) }
 
     property real reveal: shown ? 1 : 0
     Behavior on reveal { Anim { kind: "effects" } }

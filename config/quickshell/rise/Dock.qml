@@ -41,20 +41,21 @@ PanelWindow {
     property variant previewApp: null
     property real previewAnchorY: 0
     property bool previewHovered: false
+    property bool previewBridgeHovered: false
 
     readonly property bool active: mode === "autohide" || mode === "always" || (mode === "floating" && onFloating)
     onActiveChanged: if (!active) {
-        menuOpen = false; previewApp = null; previewHovered = false; dockHovered = false; edgeHovered = false
+        menuOpen = false; previewApp = null; previewHovered = false; previewBridgeHovered = false; dockHovered = false; edgeHovered = false
     }
     readonly property bool wanted: mode === "always" || (mode === "floating" && onFloating)
-        || (mode === "autohide" && (edgeHovered || dockHovered || hideDelay.running || menuOpen || previewHovered))
-    readonly property bool shown: active && !fullscreen && (wanted || dockHovered || menuOpen || previewHovered)
+        || (mode === "autohide" && (edgeHovered || dockHovered || hideDelay.running || menuOpen || previewHovered || previewBridgeHovered))
+    readonly property bool shown: active && !fullscreen && (wanted || dockHovered || menuOpen || previewHovered || previewBridgeHovered)
 
     Timer { id: hideDelay; interval: 600 }
     Timer {
         id: previewHideTimer
-        interval: 260
-        onTriggered: if (!dock.previewHovered) dock.previewApp = null
+        interval: 650
+        onTriggered: if (!dock.previewHovered && !dock.previewBridgeHovered) dock.previewApp = null
     }
     function showPreview(app, item) {
         if (!app || dock.menuOpen || ctrl.windowsOf(app).length === 0) return
@@ -85,6 +86,7 @@ PanelWindow {
         Region { item: dock.active && !dock.fullscreen && dock.mode === "autohide" ? edgeStrip : null }
         Region { item: dock.shown ? shelf : null }
         Region { item: dock.shown && menu.visible ? menu : null }
+        Region { item: dock.shown && previewCard.visible ? previewBridge : null }
         Region { item: dock.shown && previewCard.visible ? previewCard : null }
     }
 
@@ -235,6 +237,30 @@ PanelWindow {
         shelf: shelf
         shelfHovered: shelfHover.hovered
         onClosed: hideDelay.restart()
+    }
+
+    // Bridges the gap between the dock shelf and the preview card so moving
+    // the pointer from an icon onto the preview never drops hover or collapses
+    // the card mid-travel.
+    Item {
+        id: previewBridge
+        visible: dock.shown && previewCard.visible
+        x: shelf.x + shelf.width
+        y: Math.min(shelf.y, previewCard.y)
+        width: Math.max(0, previewCard.x - x)
+        height: Math.max(shelf.y + shelf.height, previewCard.y + previewCard.height) - y
+        HoverHandler {
+            onHoveredChanged: {
+                dock.previewBridgeHovered = hovered
+                if (hovered) {
+                    previewHideTimer.stop()
+                    hideDelay.stop()
+                } else {
+                    dock.scheduleHidePreview()
+                    hideDelay.restart()
+                }
+            }
+        }
     }
 
     DockPreviewCard {
