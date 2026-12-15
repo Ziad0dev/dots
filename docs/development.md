@@ -39,6 +39,7 @@ Documented in [`config/nvim/README.md`](../config/nvim/README.md). The short ver
 ### Coding agents
 
 - **Antigravity CLI (`agy`)**: installed by `modules/agents.nix` (`programs.agents.antigravity.enable`) and configured by `home/antigravity.nix` (`dots.antigravity.*`). Global customizations in `config/antigravity/` are linked individually into `~/.gemini/config/` (keeping `~/.gemini/config/` writable for runtime state): global `rules/AGENTS.md`, a `PreToolUse` safety hook (`hooks.json` → `hooks/safety-guard.py`), and custom skills (`code-review`, `nix-validate`, `socratic-tutor`). `~/.gemini/antigravity-cli/settings.json` is seeded on activation only for unset keys (`vim` editor mode, `terminal` color scheme to follow `themectl`, `proceed-in-sandbox` tool permission, `medium` effort, and `permissions.deny` guardrails), preserving interactive `/config` changes.
+- **Oh My Pi (`omp`)**: configured by `config/omp/config.yml`, `config/omp/models.yml`, and the custom extension `config/omp/extensions/harness.ts` (linked into `~/.omp/agent/` by `home/profiles/linux-desktop-pkgs.nix`). Enables `unexpectedStopDetection: smart`, `todo` reminders/nudges, `task.completionProbe`, `toolInterceptor`, `lsp` diagnostics on edit/write, `ttsr`, loop guards, and shared `~/.gemini/config/skills`. `harness.ts` adds a `tool_call` safety guard (blocking `sudo`, `nh os switch`, force-push, and SOPS key reads), tracks unverified edits across `tool_result`, and enforces a bounded `agent_end` verification gate (`/harness on|off|reset|status`).
 - **Claude Code & OMP**: `claude-code` is installed in `home/profiles/base.nix`; `omp` config lives in `config/omp/`. See [Local LLMs](services.md#local-llms) for `claude-local` and `omp-local`.
 
 ## Security, maths and dictation packages
@@ -75,6 +76,8 @@ secretspec get GOOGLE_BOOKS_API_KEY
 
 `pass-secret-service` exposes the password store over the Secret Service API, so apps that want a keyring (libsecret) get `pass` instead of gnome-keyring.
 
-## Containers
+## Containers & sandboxing
 
 Docker is rootless (`DOCKER_HOST` points at `$XDG_RUNTIME_DIR/docker.sock`) and not started at boot. Podman is installed alongside and is what distrobox uses.
+
+**`nixwrap` (`wrap`)**: installed on Linux via `home/profiles/base.nix` (`inputs.nixwrap`) for ad-hoc Bubblewrap + pasta sandboxing (`wrap -n <cmd>`, `wrap -d ...`) or declarative package wrapping via `inputs.nixwrap.lib.${system}.mkWrap`.

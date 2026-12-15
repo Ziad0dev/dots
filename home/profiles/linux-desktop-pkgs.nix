@@ -75,6 +75,7 @@ in
     ".config/hyprland-preview-share-picker".source = link "hyprland-preview-share-picker";
     ".omp/agent/models.yml".source = link "omp/models.yml";
     ".omp/agent/config.yml".source = link "omp/config.yml";
+    ".omp/agent/extensions/harness.ts".source = link "omp/extensions/harness.ts";
 
     # Helium ships no Widevine; point its component loader at nixpkgs' CDM so DRM
     # sites (Netflix-style players, Tidal, ...) can play. Verify at helium://components.

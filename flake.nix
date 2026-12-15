@@ -102,6 +102,11 @@
       url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    nixwrap = {
+      url = "github:rti/nixwrap";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

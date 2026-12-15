@@ -229,50 +229,54 @@ in
 
     programs.gpg.enable = true;
 
-    home.packages = with pkgs; [
-      dots-cli
-      neovim
-      btop
-      fetch
-      ripgrep
-      fd
-      broot
-      ranger
-      tmux
-      jujutsu
-      jrnl
-      shellcheck
-      gnumake
-      pkg-config
-      cmake
-      go
-      nodejs_22
-      lua
-      luarocks
-      tree-sitter
-      ffmpeg
-      ghostscript
-      sqlite
-      mermaid-cli
-      yt-dlp
-      imagemagick
-      claude-code
-      nmap
-      tcpdump
-      wireshark
-      socat
-      netcat-gnu
-      openssl
-      jq
-      hexyl
-      proxychains-ng
-      python3
-      uv
-      dig
-      z3
-      graphviz
-      gnuplot
-      pandoc
-    ];
+    home.packages =
+      (with pkgs; [
+        dots-cli
+        neovim
+        btop
+        fetch
+        ripgrep
+        fd
+        broot
+        ranger
+        tmux
+        jujutsu
+        jrnl
+        shellcheck
+        gnumake
+        pkg-config
+        cmake
+        go
+        nodejs_22
+        lua
+        luarocks
+        tree-sitter
+        ffmpeg
+        ghostscript
+        sqlite
+        mermaid-cli
+        yt-dlp
+        imagemagick
+        claude-code
+        nmap
+        tcpdump
+        wireshark
+        socat
+        netcat-gnu
+        openssl
+        jq
+        hexyl
+        proxychains-ng
+        python3
+        uv
+        dig
+        z3
+        graphviz
+        gnuplot
+        pandoc
+      ])
+      ++ lib.optionals (!isDarwin) [
+        inputs.nixwrap.packages.${system}.default
+      ];
   };
 }
