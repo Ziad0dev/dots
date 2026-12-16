@@ -65,7 +65,7 @@ def main() -> None:
             f"  or use another:   env PORT={port + 1} python3 app.py\n"
         )
         raise SystemExit(1) from None
-    sys.stderr.write(f"listening on http://{host}:{port}  admin at /{as_str(cfg.get('admin_path'))}\n")
+    sys.stderr.write(f"listening on http://{host}:{port}\n")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

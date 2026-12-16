@@ -6,6 +6,7 @@ import contextlib
 import json
 import os
 import sys
+import threading
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -21,6 +22,7 @@ type JsonDict = dict[str, JsonValue]
 
 _cfg: JsonDict | None = None
 _cfg_stamp: float | None = None
+_cfg_lock = threading.Lock()
 _last_good: dict[str, JsonValue] = {}
 
 
@@ -75,10 +77,11 @@ def load_config() -> JsonDict:
 
 def get_cfg() -> JsonDict:
     global _cfg, _cfg_stamp
-    if _cfg is None:
-        _cfg = load_config()
-        _cfg_stamp = os.path.getmtime(CONFIG_PATH)
-    return _cfg
+    with _cfg_lock:
+        if _cfg is None:
+            _cfg = load_config()
+            _cfg_stamp = os.path.getmtime(CONFIG_PATH)
+        return _cfg
 
 
 def refresh_config() -> None:
@@ -88,11 +91,12 @@ def refresh_config() -> None:
         stamp = os.path.getmtime(CONFIG_PATH)
     except OSError:
         return
-    if _cfg is not None and stamp == _cfg_stamp:
-        return
-    _cfg_stamp = stamp
-    with contextlib.suppress(OSError, ValueError):
-        _cfg = load_config()
+    with _cfg_lock:
+        if _cfg is not None and stamp == _cfg_stamp:
+            return
+        with contextlib.suppress(OSError, ValueError):
+            _cfg = load_config()
+            _cfg_stamp = stamp
 
 
 def load_json(name: str, default: JsonValue) -> JsonValue:

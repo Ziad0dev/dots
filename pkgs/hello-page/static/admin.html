@@ -83,12 +83,16 @@ const pw = $("pw");
 try { localStorage.removeItem("pw"); } catch (e) {}
 
 async function postJson(path, body = {}) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, data: await res.json() };
+  try {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, data: await res.json() };
+  } catch (e) {
+    return { status: 0, data: { ok: false, error: "couldn't reach the server" } };
+  }
 }
 
 async function call(path, extra = {}) {

@@ -35,12 +35,12 @@ function roman(n) {
 }
 
 const THEMES = [
-  ["sky", "follow the sky"],
-  ["void", "void"],
-  ["oval", "the oval"],
-  ["sanguine", "sanguine"],
-  ["ash", "ash"],
-  ["vellum", "vellum"],
+  ["sky", "follow the sky", "#c99a4a"],
+  ["void", "void", "#08080b"],
+  ["oval", "the oval", "#4fd6a0"],
+  ["sanguine", "sanguine", "#d4525a"],
+  ["ash", "ash", "#9ea4a7"],
+  ["vellum", "vellum", "#e3dac4"],
 ];
 
 const SKY_THEME = { dawn: "dawn", day: "vellum", dusk: "dusk", night: "void" };
@@ -63,10 +63,13 @@ function renderThemeList() {
   const box = $("themesList");
   const pref = themePref();
   box.textContent = "";
-  THEMES.forEach(([id, label]) => {
+  THEMES.forEach(([id, label, swatch]) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = label;
+    const dot = document.createElement("span");
+    dot.className = "theme-swatch";
+    dot.style.background = swatch;
+    b.append(dot, document.createTextNode(label));
     if (id === pref) b.setAttribute("aria-current", "true");
     b.onclick = () => {
       try { localStorage.setItem("theme", id); } catch (e) {}
@@ -93,7 +96,20 @@ $("themesOpen").addEventListener("click", (e) => {
   if (open) renderThemeList();
 });
 document.addEventListener("click", closeThemes);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeThemes(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeThemes();
+    if (document.activeElement === $("seekInput")) $("seekInput").blur();
+    return;
+  }
+  if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag !== "INPUT" && tag !== "TEXTAREA") {
+      e.preventDefault();
+      $("seekInput").focus();
+    }
+  }
+});
 $("themesList").addEventListener("click", (e) => e.stopPropagation());
 
 function zoneOffset(zone, date) {
@@ -115,11 +131,12 @@ function skyFor(hour) {
 
 function partsIn(zone) {
   const f = new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false,
+    timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     year: "numeric", month: "2-digit", day: "2-digit",
   });
   const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { time: `${p.hour}:${p.minute}`, hour: Number(p.hour), day: `${p.year}-${p.month}-${p.day}` };
+  const hour = Number(p.hour) % 24;
+  return { time: `${String(hour).padStart(2, "0")}:${p.minute}`, hour, day: `${p.year}-${p.month}-${p.day}` };
 }
 
 function stateFor(hour) {
@@ -161,7 +178,9 @@ function renderClocks() {
     ? `it is already tomorrow for ${data.my_name}`
     : mine.day < her.day
     ? `${data.my_name} is still on yesterday`
-    : `${data.my_name} is ${spell(gap)} hours ahead`;
+    : gap === 0
+    ? `${data.my_name} is on the same hour`
+    : `${data.my_name} is ${spell(gap)} hours ${gap > 0 ? "ahead" : "behind"}`;
   $("heroLine").textContent = `${greeting}. ${where}.`;
   $("heroSub").textContent = `he is ${stateFor(mine.hour)}, and ${nextWindow(mine, gap)}.`;
 }
@@ -258,10 +277,16 @@ function fmtDay(iso) {
   });
 }
 
+async function fetchJson(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
 async function renderArchive() {
   const body = $("archiveBody");
   body.textContent = "";
-  const res = await fetch("/api/archive").then((r) => r.json());
+  const res = await fetchJson("/api/archive");
   if (!res.notes.length) {
     const p = document.createElement("p");
     p.className = "archive-text";
@@ -308,14 +333,18 @@ $("poemToggle").addEventListener("click", async () => {
   $("poemToggle").setAttribute("aria-expanded", String(open));
   $("poemToggle").textContent = open ? "close the book" : "the whole book";
   if (open && !box.dataset.loaded) {
-    box.dataset.loaded = "1";
-    const res = await fetch("/api/poems").then((r) => r.json());
-    res.poems.forEach((text, i) => {
-      const el = document.createElement("p");
-      el.dataset.n = roman(i + 1);
-      el.textContent = text;
-      box.appendChild(el);
-    });
+    try {
+      const res = await fetchJson("/api/poems");
+      res.poems.forEach((text, i) => {
+        const el = document.createElement("p");
+        el.dataset.n = roman(i + 1);
+        el.textContent = text;
+        box.appendChild(el);
+      });
+      box.dataset.loaded = "1";
+    } catch (e) {
+      /* allow retry on next open */
+    }
   }
 });
 
@@ -325,8 +354,12 @@ $("archiveToggle").addEventListener("click", async () => {
   body.hidden = !open;
   $("archiveToggle").setAttribute("aria-expanded", String(open));
   if (open && !body.dataset.loaded) {
-    body.dataset.loaded = "1";
-    await renderArchive();
+    try {
+      await renderArchive();
+      body.dataset.loaded = "1";
+    } catch (e) {
+      /* allow retry on next open */
+    }
   }
 });
 
@@ -409,6 +442,31 @@ $("unit").addEventListener("click", () => {
   if (lastLive) renderLive(lastLive);
 });
 
+function updateSunBar(riseStr, setStr) {
+  const bar = $("sunBar");
+  if (!bar || !riseStr || !setStr || !data) {
+    if (bar) bar.hidden = true;
+    return;
+  }
+  const toMin = (hm) => {
+    const [h, m] = hm.split(":").map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+  };
+  const r = toMin(riseStr);
+  const s = toMin(setStr);
+  const her = partsIn(data.her_timezone);
+  const nowMin = toMin(her.time);
+  if (r === null || s === null || nowMin === null || s <= r) {
+    bar.hidden = true;
+    return;
+  }
+  const pct = Math.max(0, Math.min(100, ((nowMin - r) / (s - r)) * 100));
+  bar.hidden = false;
+  bar.dataset.night = String(nowMin < r || nowMin > s);
+  $("sunBarFill").style.width = `${pct.toFixed(1)}%`;
+  $("sunBarDot").style.left = `${pct.toFixed(1)}%`;
+}
+
 function renderLive(live) {
   lastLive = live;
   const w = live.weather;
@@ -421,6 +479,7 @@ function renderLive(live) {
     $("daylight").textContent = w.daylight
       ? `${w.daylight} of light` + (w.daylight_change ? `, ${w.daylight_change}` : "")
       : "";
+    updateSunBar(w.sunrise, w.sunset);
     $("sun").textContent = w.sunrise && w.sunset ? `${w.sunrise} — ${w.sunset}` : "";
   }
 
@@ -487,13 +546,28 @@ function renderLive(live) {
     $("playing").hidden = false;
     $("playing").dataset.live = String(!!p.now);
     $("playingCap").textContent = p.now ? "playing now" : "last played";
-    $("playingTrack").textContent = p.track;
+    const trackEl = $("playingTrack");
+    trackEl.textContent = "";
+    const trackUrl = safeHttpUrl(p.url);
+    if (trackUrl) {
+      const a = document.createElement("a");
+      a.href = trackUrl;
+      a.textContent = p.track;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      trackEl.appendChild(a);
+    } else {
+      trackEl.textContent = p.track;
+    }
     $("playingArtist").textContent = [p.artist, p.album].filter(Boolean).join(" — ");
     const art = safeHttpUrl(p.art);
     if (art) {
       $("playingArt").hidden = false;
       $("playingArt").src = art;
       setWallpaper(art);
+    } else {
+      $("playingArt").hidden = true;
+      $("playingArt").removeAttribute("src");
     }
   }
 }
@@ -598,7 +672,11 @@ $("say").addEventListener("focusin", markThreadSeen);
 
 $("sayMore").addEventListener("click", async () => {
   showAllSaid = !showAllSaid;
-  renderThread(await fetch("/api/thread").then((r) => r.json()));
+  try {
+    renderThread(await fetchJson("/api/thread"));
+  } catch (e) {
+    renderThread({ messages: lastThread });
+  }
 });
 
 const sayInput = $("sayInput");
@@ -645,7 +723,7 @@ $("sayForm").addEventListener("submit", async (e) => {
 
 async function pollThread() {
   try {
-    renderThread(await fetch("/api/thread").then((r) => r.json()));
+    renderThread(await fetchJson("/api/thread"));
   } catch (e) {
     /* leave what is on screen */
   }
@@ -653,7 +731,7 @@ async function pollThread() {
 
 async function pollLive() {
   try {
-    renderLive(await fetch("/api/live").then((r) => r.json()));
+    renderLive(await fetchJson("/api/live"));
   } catch (e) {
     /* the page is still the page without them */
   }
@@ -665,7 +743,8 @@ $("candle").addEventListener("click", async () => {
   btn.dataset.lit = "true";
   $("candleLabel").textContent = "lit";
   try {
-    await fetch("/api/heart", { method: "POST", headers: { "Content-Type": "application/json" } });
+    const r = await fetch("/api/heart", { method: "POST", headers: { "Content-Type": "application/json" } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
   } catch (e) {
     $("candleLabel").textContent = "lit — it'll reach him when the signal does";
   }
@@ -673,7 +752,7 @@ $("candle").addEventListener("click", async () => {
 
 async function boot() {
   try {
-    data = await fetch("/api/today").then((r) => r.json());
+    data = await fetchJson("/api/today");
   } catch (e) {
     $("loading").textContent = "This page can't reach home right now. Try again in a minute.";
     return;
@@ -696,9 +775,9 @@ async function boot() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { pollLive(); pollThread(); }
   });
-  document.querySelectorAll(".rail, .seek, .hero, .note, .panes, .links").forEach((el, i) => {
+  document.querySelectorAll(".rail, .seek, .masthead, .panes, .links, .spread").forEach((el, i) => {
     el.classList.add("rise");
-    el.style.animationDelay = `${0.1 * i}s`;
+    el.style.animationDelay = `${0.08 * i}s`;
   });
   setInterval(renderClocks, 20000);
 }

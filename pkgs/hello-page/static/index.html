@@ -22,6 +22,7 @@
 <div class="wallpaper" id="wallA"></div>
 <div class="wallpaper" id="wallB"></div>
 <div class="scrim"></div>
+<div class="grain" aria-hidden="true"></div>
 
 <main class="page" id="page" hidden>
 
@@ -49,17 +50,21 @@
     <span class="seek-mark" aria-hidden="true">⁂</span>
     <input class="seek-input" id="seekInput" type="text" spellcheck="false"
            aria-label="search" placeholder="ask for something">
-    <span class="seek-hint" id="seekHint">!y !w !d !a !f !l !p</span>
+    <kbd class="seek-key" id="seekKey" aria-hidden="true">/</kbd>
+    <span class="seek-hint" id="seekHint">!y !w !d !a !f !l !p !m</span>
   </form>
 
-  <section class="hero">
-    <p class="hero-line" id="heroLine"></p>
-    <p class="hero-sub" id="heroSub"></p>
-  </section>
+  <div class="masthead">
+    <section class="hero">
+      <p class="hero-line" id="heroLine"></p>
+      <p class="hero-sub" id="heroSub"></p>
+    </section>
 
-  <section class="note" id="note">
-    <p class="note-body" id="noteBody"></p>
-  </section>
+    <section class="note" id="note">
+      <h2 class="cap note-cap">for today</h2>
+      <p class="note-body" id="noteBody"></p>
+    </section>
+  </div>
 
   <div class="panes">
     <section class="pane weather" id="weather" hidden>
@@ -69,6 +74,10 @@
         <span class="weather-words" id="weatherWords"></span>
       </p>
       <p class="weather-light" id="daylight"></p>
+      <div class="sun-bar" id="sunBar" hidden aria-hidden="true">
+        <div class="sun-bar-fill" id="sunBarFill"></div>
+        <span class="sun-bar-dot" id="sunBarDot"></span>
+      </div>
       <p class="weather-sun" id="sun"></p>
       <div class="weather-there" id="weatherThere" hidden>
         <span class="weather-there-place" id="therePlace"></span>
@@ -90,7 +99,7 @@
       <h2 class="cap" id="playingCap">last played</h2>
       <div class="playing-row">
         <img class="playing-art" id="playingArt" alt="" hidden>
-        <div>
+        <div class="playing-meta">
           <p class="playing-track" id="playingTrack"></p>
           <p class="playing-artist" id="playingArtist"></p>
         </div>
@@ -105,50 +114,58 @@
 
   <nav class="links" id="links" aria-label="shortcuts"></nav>
 
-  <section class="verse" id="verse" aria-label="the leaves so far" hidden>
-    <div class="verse-past" id="versePast"></div>
-    <p class="verse-today" id="verseToday"></p>
-    <p class="verse-meta" id="verseMeta"></p>
-  </section>
+  <div class="ornament" aria-hidden="true"><span>✦</span></div>
 
-  <button class="candle" id="candle" type="button">
-    <span class="candle-mark" aria-hidden="true">†</span>
-    <span class="candle-label" id="candleLabel">light one for him</span>
-  </button>
+  <div class="spread">
+    <div class="spread-main">
+      <section class="verse" id="verse" aria-label="the leaves so far" hidden>
+        <div class="verse-past" id="versePast"></div>
+        <p class="verse-today" id="verseToday"></p>
+        <p class="verse-meta" id="verseMeta"></p>
+      </section>
 
-  <section class="say" id="say">
-    <div class="say-head">
-      <h2 class="cap">between us</h2>
-      <span class="say-seen" id="saySeen"></span>
+      <button class="candle" id="candle" type="button">
+        <span class="candle-mark" aria-hidden="true">†</span>
+        <span class="candle-label" id="candleLabel">light one for him</span>
+      </button>
+
+      <section class="say" id="say">
+        <div class="say-head">
+          <h2 class="cap">between us</h2>
+          <span class="say-seen" id="saySeen"></span>
+        </div>
+        <form class="say-form" id="sayForm">
+          <textarea class="say-input" id="sayInput" rows="1" maxlength="4000"
+                    placeholder="leave him something"></textarea>
+          <button class="say-send" id="saySend" type="submit">send</button>
+        </form>
+        <p class="say-status" id="sayStatus"></p>
+        <div class="say-thread" id="sayThread"></div>
+        <button class="say-more" id="sayMore" type="button" hidden>everything we've said</button>
+      </section>
+
+      <a class="door" id="door" href="/game" hidden>something is waiting downstairs</a>
     </div>
-    <form class="say-form" id="sayForm">
-      <textarea class="say-input" id="sayInput" rows="1" maxlength="4000"
-                placeholder="leave him something"></textarea>
-      <button class="say-send" id="saySend" type="submit">send</button>
-    </form>
-    <p class="say-status" id="sayStatus"></p>
-    <div class="say-thread" id="sayThread"></div>
-    <button class="say-more" id="sayMore" type="button" hidden>everything we've said</button>
-  </section>
 
-  <a class="door" id="door" href="/game" hidden>something is waiting downstairs</a>
+    <aside class="spread-aside">
+      <section class="record card" id="record" hidden>
+        <h2 class="cap">his record today</h2>
+        <p class="record-album" id="recordAlbum"></p>
+        <p class="record-artist" id="recordArtist"></p>
+        <p class="record-mine" id="recordMine" hidden></p>
+      </section>
 
-  <section class="record" id="record" hidden>
-    <h2 class="cap rule">his record today</h2>
-    <p class="record-album" id="recordAlbum"></p>
-    <p class="record-artist" id="recordArtist"></p>
-    <p class="record-mine" id="recordMine" hidden></p>
-  </section>
-
-  <section class="poem" id="poem" hidden>
-    <div class="poem-head rule">
-      <h2 class="cap">today's poem</h2>
-      <button class="poem-toggle" id="poemToggle" type="button" aria-expanded="false">the whole book</button>
-    </div>
-    <p class="poem-text" id="poemText"></p>
-    <p class="poem-meta" id="poemMeta"></p>
-    <div class="poem-all" id="poemAll" hidden></div>
-  </section>
+      <section class="poem card" id="poem" hidden>
+        <div class="poem-head">
+          <h2 class="cap">today's poem</h2>
+          <button class="poem-toggle" id="poemToggle" type="button" aria-expanded="false">the whole book</button>
+        </div>
+        <p class="poem-text" id="poemText"></p>
+        <p class="poem-meta" id="poemMeta"></p>
+        <div class="poem-all" id="poemAll" hidden></div>
+      </section>
+    </aside>
+  </div>
 
   <section class="archive">
     <button class="archive-toggle" id="archiveToggle" type="button" aria-expanded="false">everything so far</button>

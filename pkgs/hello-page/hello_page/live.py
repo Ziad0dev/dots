@@ -169,6 +169,47 @@ def _attach_daylight(out: JsonDict, today_span: float | None, yest_span: float |
         out["daylight_change"] = f"{abs(diff)} min {'more' if diff > 0 else 'less'} than yesterday"
 
 
+def _nws_station_for(lat: float, lon: float) -> str:
+    url = f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}"
+    try:
+        pts = as_dict(get_json(url, timeout=5))
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return ""
+        raise
+    stations_url = as_str(as_dict(pts.get("properties")).get("observationStations"))
+    if not stations_url:
+        return ""
+    st = as_dict(get_json(stations_url, timeout=5))
+    features = as_list(st.get("features"))
+    if not features:
+        return ""
+    return as_str(as_dict(as_dict(features[0]).get("properties")).get("stationIdentifier"))
+
+
+def _fetch_nws_current(lat: float, lon: float) -> JsonDict | None:
+    """Return real-time NWS METAR observation for US coordinates, or None elsewhere."""
+    station = as_str(cached(f"nws-station:{lat:.3f},{lon:.3f}", 86400, lambda: _nws_station_for(lat, lon)))
+    if not station:
+        return None
+    try:
+        obs = as_dict(get_json(f"https://api.weather.gov/stations/{station}/observations/latest", timeout=5))
+    except LIVE_ERRORS:
+        return None
+    props = as_dict(obs.get("properties"))
+    temp = as_float(as_dict(props.get("temperature")).get("value"))
+    if temp is None:
+        return None
+    wind_val = as_float(as_dict(props.get("windSpeed")).get("value"))
+    wind_unit = as_str(as_dict(props.get("windSpeed")).get("unitCode"))
+    wind_kmh = wind_val * 3.6 if (wind_val is not None and "m_s-1" in wind_unit) else wind_val
+    return {
+        "temp": round(temp, 1),
+        "wind": round(wind_kmh) if wind_kmh is not None else None,
+        "words": as_str(props.get("textDescription")).strip().lower(),
+    }
+
+
 def fetch_weather_at(
     lat: float | None, lon: float | None, place: str, tzname: str
 ) -> JsonDict | None:
@@ -188,9 +229,15 @@ def fetch_weather_at(
     idx = days.index(here) if here in days else min(1, len(days) - 1)
     temp = as_float(cur.get("temperature_2m"))
     wind = as_float(cur.get("wind_speed_10m"))
+    words = WEATHER_WORDS.get(as_int(cur.get("weather_code"), -1), "")
+    nws = _fetch_nws_current(lat, lon)
+    if nws is not None:
+        temp = as_float(nws.get("temp"))
+        wind = as_float(nws.get("wind")) if nws.get("wind") is not None else wind
+        words = as_str(nws.get("words")) or words
     out: JsonDict = {
         "temp": round(temp, 1) if temp is not None else None,
-        "words": WEATHER_WORDS.get(as_int(cur.get("weather_code"), -1), ""),
+        "words": words,
         "wind": round(wind) if wind is not None else None,
         "place": place,
         "sunrise": rises[idx][-5:] if 0 <= idx < len(rises) else None,
@@ -213,19 +260,30 @@ def _aurora_phrase(best: float) -> str:
     return ""
 
 
+def _parse_aurora_row(raw: JsonValue) -> tuple[datetime, float] | None:
+    if isinstance(raw, dict):
+        ts_raw, kp_raw = as_str(raw.get("time_tag")), raw.get("kp")
+    elif isinstance(raw, list) and len(raw) >= 2:
+        ts_raw, kp_raw = as_str(raw[0]), raw[1]
+    else:
+        return None
+    try:
+        when = datetime.fromisoformat(ts_raw).replace(tzinfo=UTC)
+        value = float(str(kp_raw))
+    except ValueError:
+        return None
+    return when, value
+
+
 def _scan_aurora_rows(rows: list[JsonValue], now: datetime) -> tuple[float | None, float | None, datetime | None]:
     latest: float | None = None
     peak: float | None = None
     peak_at: datetime | None = None
-    for raw in rows[1:]:
-        row = as_list(raw)
-        if len(row) < 2:
+    for raw in rows:
+        parsed = _parse_aurora_row(raw)
+        if parsed is None:
             continue
-        try:
-            when = datetime.fromisoformat(as_str(row[0])).replace(tzinfo=UTC)
-            value = float(str(row[1]))
-        except ValueError:
-            continue
+        when, value = parsed
         if when <= now:
             latest = value
         elif when <= now + timedelta(hours=24) and (peak is None or value > peak):

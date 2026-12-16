@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>DECK // LIVE</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/me.css">
+</head>
+<body>
+
+<div class="bg-mesh" aria-hidden="true"></div>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<main class="deck" id="deck">
+
+  <header class="hud-bar">
+    <div class="hud-brand">
+      <span class="hud-dot" id="statusDot"></span>
+      <span class="hud-title">COMMAND DECK</span>
+      <span class="hud-date" id="hudDate"></span>
+    </div>
+
+    <form class="hud-search" id="hudSearch" autocomplete="off">
+      <span class="hud-search-icon" aria-hidden="true">⌘</span>
+      <input id="hudInput" type="text" spellcheck="false" aria-label="search"
+             placeholder="Search web or !x !gh !yt !hn !yf ...">
+      <kbd class="hud-kbd">/</kbd>
+    </form>
+
+    <div class="hud-clocks">
+      <div class="clock-chip">
+        <span class="clock-label" id="myPlaceLabel">LOCAL</span>
+        <span class="clock-val" id="myClock">--:--:--</span>
+      </div>
+      <div class="clock-chip secondary" id="otherClockWrap" hidden>
+        <span class="clock-label" id="otherPlaceLabel">ALT</span>
+        <span class="clock-val" id="otherClock">--:--</span>
+      </div>
+      <button class="icon-btn" id="unitBtn" type="button" title="Toggle °C / °F">°C</button>
+      <button class="icon-btn" id="refreshBtn" type="button" title="Refresh feeds">↻</button>
+    </div>
+  </header>
+
+  <section class="ticker-strip" id="tickerStrip" aria-label="Market quotes">
+    <div class="ticker-track" id="tickerTrack">
+      <span class="ticker-empty">Loading market telemetry...</span>
+    </div>
+  </section>
+
+  <section class="telemetry-grid">
+    <article class="glass-card weather-card">
+      <div class="card-head">
+        <span class="eyebrow">ATMOSPHERE</span>
+        <span class="pill" id="weatherLoc">--</span>
+      </div>
+      <div class="weather-main">
+        <div class="weather-temp" id="weatherTemp">--°</div>
+        <div class="weather-meta">
+          <div class="weather-desc" id="weatherDesc">--</div>
+          <div class="weather-sub" id="weatherWind"></div>
+        </div>
+      </div>
+      <div class="solar-track" id="solarTrack" hidden>
+        <div class="solar-bar"><div class="solar-fill" id="solarFill"></div><span class="solar-dot" id="solarDot"></span></div>
+        <div class="solar-times"><span id="solarRise"></span><span id="solarSpan"></span><span id="solarSet"></span></div>
+      </div>
+      <div class="weather-alt" id="weatherAlt" hidden>
+        <span class="alt-name" id="altLoc"></span>
+        <span class="alt-temp" id="altTemp"></span>
+        <span class="alt-desc" id="altDesc"></span>
+      </div>
+    </article>
+
+    <article class="glass-card aurora-card" id="auroraCard">
+      <div class="card-head">
+        <span class="eyebrow">GEOMAGNETIC // AURORA</span>
+        <span class="pill aurora-pill" id="auroraBadge">KP --</span>
+      </div>
+      <div class="aurora-main">
+        <div class="kp-num" id="kpVal">--</div>
+        <div class="aurora-copy">
+          <div class="aurora-status" id="auroraWords">Polling NOAA SWPC...</div>
+          <div class="aurora-peak" id="auroraPeak"></div>
+        </div>
+      </div>
+      <div class="kp-meter" aria-hidden="true">
+        <div class="kp-fill" id="kpFill"></div>
+      </div>
+      <div class="kp-scale" aria-hidden="true">
+        <span>0 QUIET</span><span>3 ACTIVE</span><span>5 STORM</span><span>9 EXTREME</span>
+      </div>
+    </article>
+
+    <article class="glass-card x-card">
+      <div class="card-head">
+        <span class="eyebrow">X // SIGNAL DOCK</span>
+        <div class="tab-row" id="xTabs">
+          <button class="tab active" data-group="all" type="button">ALL</button>
+          <button class="tab" data-group="ai" type="button">AI</button>
+          <button class="tab" data-group="markets" type="button">MARKETS</button>
+        </div>
+      </div>
+      <form class="x-quick" id="xSearchForm" autocomplete="off">
+        <input id="xSearchInput" type="text" placeholder="Search X / Twitter live...">
+        <button type="submit">GO</button>
+      </form>
+      <div class="x-grid" id="xGrid"></div>
+    </article>
+  </section>
+
+  <section class="news-grid">
+    <article class="glass-card news-card">
+      <div class="card-head">
+        <span class="eyebrow">AI DISPATCH</span>
+        <span class="pill accent-cyan" id="aiCount">0</span>
+      </div>
+      <ul class="news-list" id="aiList"></ul>
+    </article>
+
+    <article class="glass-card news-card">
+      <div class="card-head">
+        <span class="eyebrow">TECH WIRE</span>
+        <div class="tab-row" id="techTabs">
+          <button class="tab active" data-src="all" type="button">ALL</button>
+          <button class="tab" data-src="HN" type="button">HN</button>
+          <button class="tab" data-src="Lobsters" type="button">LOBSTERS</button>
+        </div>
+      </div>
+      <ul class="news-list" id="techList"></ul>
+    </article>
+
+    <article class="glass-card news-card">
+      <div class="card-head">
+        <span class="eyebrow">MARKET WIRE</span>
+        <span class="pill accent-emerald" id="stockCount">0</span>
+      </div>
+      <ul class="news-list" id="stockList"></ul>
+    </article>
+  </section>
+
+</main>
+
+<script src="/me.js"></script>
+</body>
+</html>

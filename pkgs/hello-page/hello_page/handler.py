@@ -25,6 +25,7 @@ from hello_page.db import (
     mark_her_read, record_visit, seen_map, thread, touch_seen, upsert_note,
 )
 from hello_page.live import payload_live
+from hello_page.me import payload_me
 from hello_page.static_files import serve_static_file
 
 AUDIO_RE = re.compile(r"/audio/[A-Za-z0-9._-]+\.(mp3|m4a|ogg|opus|wav|flac)")
@@ -156,6 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         admin_path = "/" + as_str(get_cfg().get("admin_path")).strip("/")
         pages: dict[str, Callable[[], None]] = {
             "/": self._serve_index,
+            "/me": lambda: serve_static_file(self, os.path.join(STATIC, "me.html"), cache=False),
             "/game": self._serve_game,
             admin_path: lambda: serve_static_file(self, os.path.join(STATIC, "admin.html"), cache=False),
             "/robots.txt": self._send_robots,
@@ -173,6 +175,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/thread": lambda: {"messages": thread(), "seen": seen_map()},
             "/api/poems": lambda: {"poems": load_json("poems.json", [])},
             "/api/live": payload_live,
+            "/api/me": payload_me,
         }
         fn = routes.get(path)
         if fn is None:

@@ -26,11 +26,24 @@ let
         fi
         exit 1
       fi
+      export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+      if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+        for sock in "$XDG_RUNTIME_DIR"/wayland-[0-9]*; do
+          if [ -S "$sock" ]; then
+            export WAYLAND_DISPLAY="''${sock##*/}"
+            break
+          fi
+        done
+      fi
       export GST_PLUGIN_SYSTEM_PATH_1_0="${lib.makeSearchPath "lib/gstreamer-1.0" (map lib.getLib gstPlugins)}''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}"
       if [ -d /sys/module/nvidia ]; then
         export LIBVA_DRIVER_NAME=nvidia
         export NVD_BACKEND=direct
         export LIBVA_DRIVERS_PATH=/run/opengl-driver/lib/dri
+        # Expose libcuda / libnvidia-encode / libnvcuvid to foreign ELFs (discord-phoenix
+        # and video-codec-probe) via NIX_LD_LIBRARY_PATH rather than LD_LIBRARY_PATH,
+        # which breaks Wayland display connection under nix-ld.
+        export NIX_LD_LIBRARY_PATH="/run/opengl-driver/lib''${NIX_LD_LIBRARY_PATH:+:$NIX_LD_LIBRARY_PATH}"
       fi
       exec "$bin" "$@"
     '';
