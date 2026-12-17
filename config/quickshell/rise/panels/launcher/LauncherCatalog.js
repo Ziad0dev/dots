@@ -18,6 +18,7 @@ function actions() {
         { name: "Control panel", comment: "bar control panel", glyph: "\uE8B8", op: "popup", arg: "control" },
         { name: "Screenshot", comment: "select a region", glyph: "\uF7D2", op: "later", cmd: ["dots-shot", "region"] },
         { name: "Night light", comment: "toggle", glyph: "\uF03D", op: "sh", cmd: ["dots-nightlight", "toggle"] },
+        { name: "HDR", comment: "toggle HDR on HDR-capable output", glyph: "hdr_on", op: "sh", cmd: ["dots-hdr", "toggle"] },
         { name: "Silence", comment: "toggle do-not-disturb", glyph: "\uE7F6", op: "sh", cmd: ["dots-toggle-notification-silencing"] }
     ];
 }
@@ -63,6 +64,7 @@ function menuTree(dotsDir, gameMode, notifSilenced, glassMode) {
         { name: "Toggle", comment: "game mode, night light, silence…", glyph: "toggle_on", children: [
             { name: "Game mode", comment: gameMode ? "on (SUPER + CTRL + G)" : "off (SUPER + CTRL + G)", glyph: "sports_esports", op: "sh", cmd: ["dots-look", "game", "toggle"] },
             { name: "Night light", comment: "SUPER + N", glyph: "nightlight", op: "sh", cmd: ["dots-nightlight", "toggle"] },
+            { name: "HDR", comment: "toggle HDR output", glyph: "hdr_on", op: "sh", cmd: ["dots-hdr", "toggle"] },
             { name: "Do not disturb", comment: notifSilenced ? "on" : "off", glyph: "do_not_disturb_on", op: "sh", cmd: ["dots-toggle-notification-silencing"] },
             { name: "Stay awake", comment: "no idle lock", glyph: "coffee", op: "sh", cmd: ["dots-toggle-idle"] },
             { name: "Glass", comment: glassMode ? "on (SUPER + ALT + V)" : "off (SUPER + ALT + V)", glyph: "blur_on", op: "sh", cmd: ["dots-look", "glass", "toggle"] },

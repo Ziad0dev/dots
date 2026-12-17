@@ -145,7 +145,7 @@ then `sudo waydroid upgrade --offline` and `sudo systemctl restart waydroid-cont
 
 ### Discord: "Cannot find module 'discord_desktop_core'"
 
-Discord 1.0.171 and newer dropped the old module loader that the nixpkgs package relies on ([nixpkgs#587050](https://github.com/NixOS/nixpkgs/issues/587050)). `home/discord.nix` now routes `discord` to Sunbird (`~/.local/share/sunbird/sunbird`) instead; if you switch back to nixpkgs Discord, patch `build_info.json` with `disableUpdater` and `localModulesRoot` until nixpkgs ships the fix.
+Discord 1.0.171 and newer dropped the old module loader that the nixpkgs package relies on ([nixpkgs#587050](https://github.com/NixOS/nixpkgs/issues/587050)). `home/discord.nix` now uses `4evy/nixcord` (`discord-phoenix` + Sunbird) instead; if you switch back to nixpkgs Electron Discord, patch `build_info.json` with `disableUpdater` and `localModulesRoot` until nixpkgs ships the fix.
 
 ### Discord: streams from Apple devices glitch, with colour fringing
 

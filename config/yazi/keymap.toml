@@ -9,7 +9,7 @@ prepend_keymap = [
 	{ on = "T",       run = "plugin toggle-pane max-preview", desc = "Maximise preview" },
 	{ on = "<C-h>",   run = "plugin toggle-pane min-parent",  desc = "Collapse parent pane" },
 	{ on = "M",       run = "plugin mount",                 desc = "Mount manager" },
-	{ on = "<C-r>",   run = "plugin restore",               desc = "Restore from trash" },
+	{ on = "<C-r>",   run = "cd trash://",                  desc = "Open trash (restore)" },
 	{ on = "x",       run = "plugin ouch zip",              desc = "Compress selection" },
 
 	{ on = "!",     run = 'shell "$SHELL" --block',                                  desc = "Shell here" },

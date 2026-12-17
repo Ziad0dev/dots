@@ -42,7 +42,6 @@
       "ouch"
       "piper"
       "relative-motions"
-      "restore"
       "smart-enter"
       "smart-filter"
       "starship"

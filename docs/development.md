@@ -15,7 +15,7 @@ The global layers are for editing and one-off scripts. Anything you'd hand to so
 
 To restore Zig and ZLS system-wide, first verify a compatible Zig/ZLS pair in a separate build. Then re-enable the Zig overlay in `lib/overlays.nix` and the matching Zig and ZLS entries in `modules/dev-langs.nix`; run the full NixOS build before switching. The root flake inputs stay pinned while these system packages are deferred.
 
-**direnv**: `programs.direnv` with nix-direnv. Shells are cached in `.direnv/` with a GC root, and re-evaluated only when `flake.nix` or `flake.lock` change. `nix develop` on its own drops into bash; use direnv or `nix develop -c fish`.
+**direnv**: `programs.direnv` with nix-direnv. Shells are cached in `.direnv/` with a GC root, and re-evaluated only when `flake.nix` or `flake.lock` change. `nix develop` on its own drops into bash; use direnv or `nix develop -c fish`. For quick local Zig projects without their own flake, `~/dots` exports `devShells.x86_64-linux.zig` (`nix develop ~/dots#zig -c fish` or `use flake ~/dots#zig` in `.envrc`).
 
 ## Editors
 

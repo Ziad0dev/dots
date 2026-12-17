@@ -25,6 +25,18 @@ let
     '';
   };
 
+  hdr = pkgs.writeShellApplication {
+    name = "dots-hdr";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.lua
+    ];
+    text = ''
+      mkdir -p -- "''${XDG_STATE_HOME:-$HOME/.local/state}/dots/indicators"
+      exec ${pkgs.lua}/bin/lua ${../../scripts/dots-hdr.lua} "$@"
+    '';
+  };
+
   vpn = pkgs.writeShellApplication {
     name = "dots-vpn";
     runtimeInputs = [
@@ -64,6 +76,7 @@ in
 {
   home.packages = [
     nightlight
+    hdr
     vpn
   ];
 

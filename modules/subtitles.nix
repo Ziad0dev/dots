@@ -90,14 +90,14 @@ in
       };
       # With no auth Bazarr's page hands its API key to anyone on loopback
       # (a DNS-rebinding web page included), and the key can set a
-      # post-processing command. Without a `bazarr-ui-password` in sops, the
-      # stored password is empty and form login can never succeed (it
-      # compares an MD5 hash against ""), so the web UI stays locked;
-      # bazarr-setup uses the API key and isn't affected.
+      # post-processing command. Without a `bazarr-ui-password` in sops, use
+      # "!" as an unmatchable hash (Bazarr 1.6.3's validate_auth rejects "" on
+      # POST /api/system/settings, while verify_password returns False for any
+      # malformed hash), so the web UI stays locked and bazarr-setup succeeds.
       auth = {
         type = "form";
         username = if hasUiLogin then "admin" else "locked";
-        password = if hasUiLogin then { _secret = config.sops.secrets.bazarr-ui-password.path; } else "";
+        password = if hasUiLogin then { _secret = config.sops.secrets.bazarr-ui-password.path; } else "!";
       };
       subtitlecat.include_machine_translated = false;
       # Re-time subtitles that didn't match the release (below 90%) to the

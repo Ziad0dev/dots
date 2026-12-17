@@ -78,6 +78,13 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    nixcord = {
+      url = "github:4evy/nixcord";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-packages.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
+
     obsidian-extensions = {
       url = "github:karaolidis/nix-obsidian-extensions";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -177,6 +184,17 @@
               profile = "darwin";
             };
           };
+
+      devShells.${system}.zig =
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        pkgs.mkShell {
+          packages = [
+            pkgs.zig
+            pkgs.zls
+          ];
+        };
 
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
 

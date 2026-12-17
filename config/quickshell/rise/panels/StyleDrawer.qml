@@ -36,6 +36,7 @@ PanelWindow {
 
     Process {
         id: themeScan
+        stdinEnabled: false
         command: ["bash", "-c",
             "shopt -s nullglob nocaseglob; for d in \"$1\"/*/; do n=$(basename \"$d\"); " +
             "[ \"${n#_}\" = \"$n\" ] || continue; p=; for c in \"$2/$n\".* \"$d\"wallpaper.* \"$d\"preview.* \"$d\"backgrounds/*; do " +
@@ -58,10 +59,14 @@ PanelWindow {
     }
     Process {
         id: wallScan
+        stdinEnabled: false
         command: ["bash", "-c",
             "readlink -f \"$1\" 2>/dev/null || echo; shift; " +
-            "find -L \"$@\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) " +
-            "2>/dev/null | sort -u | head -300", "_", root.currentBackgroundPath].concat(root.wallpaperSourcePaths || [])
+            "declare -A seen=(); roots=(); " +
+            "for d in \"$@\"; do [ -d \"$d\" ] || continue; rd=$(readlink -f -- \"$d\" 2>/dev/null || printf '%s' \"$d\"); " +
+            "[ -n \"${seen[$rd]:-}\" ] && continue; seen[$rd]=1; roots+=(\"$rd\"); done; " +
+            "if [ \"${#roots[@]}\" -gt 0 ]; then find -L \"${roots[@]}\" -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) " +
+            "2>/dev/null | sort -u | head -300; fi", "_", root.currentBackgroundPath].concat(root.wallpaperSourcePaths || [])
         stdout: StdioCollector {
             onStreamFinished: {
                 var rows = String(this.text || "").split("\n")
@@ -227,6 +232,14 @@ PanelWindow {
                 easing.type: Easing.OutCubic
             }
             onModelChanged: { scrollAnim.stop(); contentX = 0 }
+
+            UiText {
+                anchors.centerIn: parent
+                visible: strip.count === 0
+                text: drawer.tab === "themes" ? "No themes found" : "No wallpapers in ~/Pictures/wallpapers"
+                color: root.sumi
+                font.family: root.mono; font.pixelSize: 11
+            }
 
             delegate: Item {
                 id: cell

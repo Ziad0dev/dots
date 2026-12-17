@@ -51,7 +51,7 @@ Item {
         // shown when everything is folded, so there's something to hover
         IconText {
             anchors.verticalCenter: parent.verticalCenter
-            visible: !qcGroup.revealed && !qcIdle.shown && !qcNight.shown && !qcVpn.shown
+            visible: !qcGroup.revealed && !qcIdle.shown && !qcNight.shown && !qcHdr.shown && !qcVpn.shown
                 && !qcTs.shown && !qcRem.shown && !qcLlm.shown && !qcQbt.shown && !qcLayout.shown
             text: "more_horiz"
             font.pixelSize: 16
@@ -65,6 +65,11 @@ Item {
         QuickReveal {
             id: qcNight; revealed: qcGroup.revealed; active: nightW.on; contentWidth: nightW.implicitWidth
             NightLightWidget { id: nightW; root: qcGroup.root; anchors.verticalCenter: parent.verticalCenter }
+        }
+        QuickReveal {
+            id: qcHdr; revealed: qcGroup.revealed; active: hdrW.on
+            available: hdrW.available; contentWidth: hdrW.implicitWidth
+            HdrWidget { id: hdrW; root: qcGroup.root; anchors.verticalCenter: parent.verticalCenter }
         }
         QuickReveal {
             id: qcVpn; revealed: qcGroup.revealed; active: vpnW.on || vpnW.busy; contentWidth: vpnW.implicitWidth

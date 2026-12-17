@@ -245,7 +245,10 @@
     }:
     {
       home.activation.createUserDataDirectories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        $DRY_RUN_CMD mkdir -p "$HOME/Pictures/wallpapers"
+        $DRY_RUN_CMD mkdir -p "$HOME/Pictures"
+        [ -d /mnt/media/wallpapers ] && [ ! -L "$HOME/Pictures/wallpapers" ] && $DRY_RUN_CMD rmdir "$HOME/Pictures/wallpapers" 2>/dev/null || true
+        [ -d /mnt/media/wallpapers ] && [ ! -e "$HOME/Pictures/wallpapers" ] && [ ! -L "$HOME/Pictures/wallpapers" ] && $DRY_RUN_CMD ln -s /mnt/media/wallpapers "$HOME/Pictures/wallpapers" || true
+        [ -e "$HOME/Pictures/wallpapers" ] || [ -L "$HOME/Pictures/wallpapers" ] || $DRY_RUN_CMD mkdir -p "$HOME/Pictures/wallpapers"
       '';
 
       # Kept out of this public repo (AGENTS.md), in ~/.config/dots-local/:

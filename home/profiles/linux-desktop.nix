@@ -14,6 +14,7 @@
   imports = [
     ./linux-desktop-pkgs.nix
     ./linux-desktop-services.nix
+    inputs.nixcord.homeModules.nixcord
     ../discord.nix
     inputs.spicetify-nix.homeManagerModules.default
     ../spicetify.nix

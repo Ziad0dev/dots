@@ -34,6 +34,7 @@ PanelWindow {
     property string wifi: "na"
     property string bluetooth: "na"
     property bool nightLight: false
+    property string hdr: "na"
     property variant shots: []
 
     readonly property string stateScript:
@@ -42,7 +43,9 @@ PanelWindow {
         "b=na; s=$(timeout 2 bluetoothctl show 2>/dev/null); if [ -n \"$s\" ]; then " +
         "  printf '%s' \"$s\" | grep -q 'Powered: yes' && b=1 || b=0; fi; " +
         "n=0; [ -e \"${XDG_STATE_HOME:-$HOME/.local/state}/dots/indicators/nightlight\" ] && n=1; " +
-        "printf 'wifi=%s\\nbt=%s\\nnl=%s\\n' \"$w\" \"$b\" \"$n\"; " +
+        "h=na; if dots-hdr available >/dev/null 2>&1; then " +
+        "  [ -e \"${XDG_STATE_HOME:-$HOME/.local/state}/dots/indicators/hdr\" ] && h=1 || h=0; fi; " +
+        "printf 'wifi=%s\\nbt=%s\\nnl=%s\\nhdr=%s\\n' \"$w\" \"$b\" \"$n\" \"$h\"; " +
         "D=\"${DOTS_SCREENSHOT_DIR:-${XDG_PICTURES_DIR:-$(xdg-user-dir PICTURES 2>/dev/null)}}\"; " +
         "case \"$D\" in \"\"|\"$HOME\") D=\"$HOME/Pictures\";; esac; " +
         "find \"$D\" -maxdepth 1 -type f -iname 'screenshot-*.png' -printf '%T@\\t%p\\n' 2>/dev/null " +
@@ -70,6 +73,7 @@ PanelWindow {
                     if (k === "wifi") utilPanel.wifi = v
                     else if (k === "bt") utilPanel.bluetooth = v
                     else if (k === "nl") utilPanel.nightLight = v === "1"
+                    else if (k === "hdr") utilPanel.hdr = v
                     else if (k === "shot" && v !== "") shots.push(v)
                 }
                 utilPanel.shots = shots
@@ -97,6 +101,7 @@ PanelWindow {
           cmd: "if command -v dots-toggle-idle >/dev/null 2>&1; then exec dots-toggle-idle; fi; exec dots toggle idle" },
         { id: "inhibit", label: "Caffeine", glyph: "", shown: true, on: root.idleInhibited, cmd: "" },
         { id: "night", label: "Night light", glyph: "", shown: true, on: nightLight, cmd: "dots-nightlight toggle" },
+        { id: "hdr", label: "HDR", glyph: hdr === "1" ? "hdr_on" : "hdr_off", shown: hdr !== "na", on: hdr === "1", cmd: "dots-hdr toggle" },
         { id: "game", label: "Game mode", glyph: "sports_esports", shown: true, on: root.gameMode, cmd: "dots-look game toggle" },
         { id: "rec", label: root.screenRecording ? "Stop rec" : "Record", glyph: "", shown: true, on: root.screenRecording,
           cmd: root.screenRecording ? "dots-capture-screenrecording --stop" : "dots-capture-screenrecording" },
