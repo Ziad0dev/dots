@@ -5,7 +5,7 @@
 ```
 flake.nix       flake inputs and x86_64-linux outputs (nixos, vm, homeConfigurations)
 lib/            mk.nix (output builders), overlays, disko, shared systemd hardening
-pkgs/           local packages (offline stack, superwhisper, hello-page, lkml-tracker, nyxt)
+pkgs/           local packages (offline stack, hello-page, lkml-tracker, nyxt)
 hosts/          nixos/ (the desktop), vm/ (minimal test host)
 modules/        NixOS modules, one concern per file
 home/           home-manager: home.nix dispatcher, profiles/, one module per app
@@ -122,7 +122,7 @@ How rebuild abbrevs are chosen: `update` is `nh os switch` when home-manager rid
 | `~/.local/state/dots/shell/settings.json` | Quickshell Rise (control panel toggles) | Rise on start — one key per setting, validated per key; migrated once from the old `~/.cache/quickshell_*` files |
 | `~/.local/state/dots/indicators/` | hypridle, gammastep units | bar widgets (`stay-awake`, `nightlight`) |
 | `~/.local/state/dots/voxtype/` | `voxtype` | bar widget (`phase`), model choice |
-| `/var/lib/dots-theme/sddm.json` | `themectl` (`sddm_compat`) | the SDDM greeter, before login |
+| `/var/lib/dots-theme/greeter.json` | `themectl` (`greeter_compat`) | the `greetd` + Quickshell greeter, before login |
 
 ## `lib/` helpers
 

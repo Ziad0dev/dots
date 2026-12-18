@@ -3,6 +3,8 @@ local mod = util.mod
 
 hl.bind(mod .. " + SHIFT + Q", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
+-- Monocle / maximize: fill the workspace while keeping the bar visible
+hl.bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = 1 }))
 hl.bind(mod .. " + SHIFT + space", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + space", hl.dsp.focus({ last = true }))
 -- this workspace's layout: tiling → scrolling → floating (Omarchy's Super + L,

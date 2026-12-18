@@ -12,7 +12,7 @@
     nixd
     lua-language-server
 
-    clang_multi
+    (if stdenv.hostPlatform.isx86_64 then clang_multi else clang)
     clang-tools
     lldb
     gdb

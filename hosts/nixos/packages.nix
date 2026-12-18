@@ -1,17 +1,15 @@
 {
+  lib,
   pkgs,
   inputs,
-  system,
   ...
 }:
 
 {
-  # nixpkgs' module, with the flake's packages: the Hyprland flake dropped
-  # its own NixOS module
+  # Use nixpkgs' cached pkgs.hyprland (cache.nixos.org) instead of the git-HEAD
+  # flake so updates never trigger a local C++ rebuild of Hyprland.
   programs.hyprland = {
     enable = true;
-    package = inputs.hyprland.packages.${system}.hyprland;
-    portalPackage = inputs.hyprland.packages.${system}.xdg-desktop-portal-hyprland;
     xwayland.enable = true;
   };
 
@@ -58,48 +56,52 @@
     extraOpts.RestoreOnStartup = 1;
   };
 
-  environment.systemPackages = with pkgs; [
-    git
-    curl
-    wget
-    jq
-    tree
-    unzip
-    zip
-    neovim
-    # Diagnostics / hardware
-    htop
-    btop
-    lm_sensors
-    usbutils
-    gparted
-    exfatprogs
-    # gvfs's network:// backend (nemo "Network") spawns it to find SMB hosts
-    wsdd
-    # Pairs with services.usbmuxd
-    libimobiledevice
-    ifuse
-    # Pairs with programs.coolercontrol
-    coolercontrol.coolercontrol-gui
-    kdePackages.ark
-    kdePackages.qt6ct
-    # dvr-patched fetches EdvinNilsson/ffmpeg_encoder_plugin at mutable rev "main",
-    # so pin it explicitly.
-    (inputs.dvr-patched.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
-      fetchFromGitHub =
-        args:
-        pkgs.fetchFromGitHub (
-          if (args.repo or "") == "ffmpeg_encoder_plugin" && (args.rev or "") == "main" then
-            args
-            // {
-              rev = "a4e954594c41fcaf32f32be996c8f5b14f7eb557";
-              hash = "sha256-ydIDdXargch69rUL6gLLxwPOysAtW7bsyCFyvL8Qvak=";
-            }
-          else
-            args
-        );
-    })
-  ];
+  environment.systemPackages =
+    with pkgs;
+    [
+      git
+      curl
+      wget
+      jq
+      tree
+      unzip
+      zip
+      neovim
+      # Diagnostics / hardware
+      htop
+      btop
+      lm_sensors
+      usbutils
+      gparted
+      exfatprogs
+      # gvfs's network:// backend (nemo "Network") spawns it to find SMB hosts
+      wsdd
+      # Pairs with services.usbmuxd
+      libimobiledevice
+      ifuse
+      # Pairs with programs.coolercontrol
+      coolercontrol.coolercontrol-gui
+      kdePackages.ark
+      kdePackages.qt6ct
+    ]
+    ++ lib.optionals (inputs.dvr-patched.packages ? ${pkgs.stdenv.hostPlatform.system}) [
+      # dvr-patched fetches EdvinNilsson/ffmpeg_encoder_plugin at mutable rev "main",
+      # so pin it explicitly.
+      (inputs.dvr-patched.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+        fetchFromGitHub =
+          args:
+          pkgs.fetchFromGitHub (
+            if (args.repo or "") == "ffmpeg_encoder_plugin" && (args.rev or "") == "main" then
+              args
+              // {
+                rev = "a4e954594c41fcaf32f32be996c8f5b14f7eb557";
+                hash = "sha256-ydIDdXargch69rUL6gLLxwPOysAtW7bsyCFyvL8Qvak=";
+              }
+            else
+              args
+          );
+      })
+    ];
 
   fonts = {
     enableDefaultPackages = true;

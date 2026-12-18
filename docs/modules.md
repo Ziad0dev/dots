@@ -53,8 +53,8 @@ The package test for the system list: root needs it, a system service needs it, 
 
 | Module | Owns |
 |---|---|
-| `bootvine.nix` | [bootvine](https://codeberg.org/wvhulle/bootvine) on the boot and shutdown console: a live tree of pending systemd jobs (initrd included, so the LUKS passphrase prompt too) instead of scrolling log lines; gives the VT back when SDDM starts |
-| `sddm.nix` | The SDDM greeter, built from `config/sddm/dots` + a theme palette. See [Desktop → login](desktop.md#login-sddm) |
+| `bootvine.nix` | [bootvine](https://codeberg.org/wvhulle/bootvine) on the boot and shutdown console: a live tree of pending systemd jobs (initrd included, so the LUKS passphrase prompt too) instead of scrolling log lines; gives the VT back when the greeter starts |
+| `greeter.nix` | `greetd` + Quickshell greeter (`config/quickshell/greeter/`), matching the lock screen and live `themectl` palette (`dots.greeter.*`), plus `/var/lib/dots-theme` tmpfiles and cursor theme. See [Desktop → login](desktop.md#login-greetd) |
 | `lockscreen.nix` | `security.pam.services.quickshell-lock` — the PAM stack the Quickshell lock screen authenticates against |
 | `osd.nix` | swayosd's libinput backend (system unit + dbus), started with `graphical.target` |
 | `audio.nix` | PipeWire (ALSA incl. 32-bit, Pulse, JACK, WirePlumber), rtkit; clock allowed at 44.1/48/88.2/96/176.4/192 kHz so bit-perfect playback doesn't resample; resample quality 10 |

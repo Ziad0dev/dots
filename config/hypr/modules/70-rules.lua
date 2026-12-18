@@ -67,6 +67,12 @@ hl.window_rule({
     workspace = "special:monitor silent",
 })
 
+hl.window_rule({
+    name      = "term-pad",
+    match     = { class = "^(dev\\.dots\\.term\\.pad)$" },
+    workspace = "special:term silent",
+})
+
 -- Main Zen launches onto workspace 1 via 80-autostart.lua so secondary /
 -- Little Zen windows stay on whichever workspace you trigger them from.
 hl.window_rule({

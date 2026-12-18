@@ -10,7 +10,36 @@
 
 `username` is set once at the top of `flake.nix`; hostnames are per output.
 
-## NixOS
+## Automated install on a new machine (`dots-install`)
+
+Boot any stock UEFI NixOS live ISO (x86_64 or ARM64), or open a terminal on macOS with Nix installed, and run:
+
+```bash
+nix --extra-experimental-features 'nix-command flakes' run github:Ziad0dev/dots#install
+```
+
+You can also run it locally from a checkout via `nix run .#install` or `python3 -I scripts/dots-install.py`.
+
+What it does:
+
+1. **Disk detection (NixOS):** lists writable disks, auto-ranks unmounted non-Windows **M.2 NVMe SSDs** as the default (`Enter` picks it; pass `--disk` or type another choice to override), checks UEFI boot, refuses mounted disks and Windows disks (unless `--allow-windows` is passed), and requires typed confirmation (`yes, wipe <disk>`) unless `--yes` is set.
+2. **Hardware & architecture detection:** detects `x86_64-linux`, `aarch64-linux`, or `aarch64-darwin`, GPU (`nvidia`, `amd`, `intel`, or `generic`), default network interface (`dots.lanInterface`), and form factor (laptop enables Bluetooth), and resolves the disk's stable `/dev/disk/by-path/` symlink.
+3. **1-to-1 dots parity:**
+   - **x86_64 NixOS:** scaffolds `hosts/<hostname>/{disk.nix,configuration.nix,hardware-configuration.nix,system.nix}` importing `hosts/common/desktop.nix` (shared with `hosts/nixos/configuration.nix` so new machines stay 1-to-1 with `dots`) and `lib/disko.nix` (ESP + LUKS2 + btrfs subvolumes by default; `--impermanence` opts into root-on-tmpfs + `/persist`).
+   - **ARM NixOS (`aarch64-linux`):** same desktop setup, automatically switching off x86_64-only pieces (CachyOS kernel/ananicy, DaVinci Resolve, Superwhisper, Rex, and x86-only flake packages) in favor of `linuxPackages_latest` and native ARM packages.
+   - **macOS (`aarch64-darwin`):** skips disk formatting, clones `~/dots`, optionally scaffolds `hosts/<hostname>/darwin.nix` importing `hosts/darwin/default.nix`, and runs `darwin-rebuild switch` (or `nix run nix-darwin -- switch` on first install).
+4. **Install & handoff (NixOS):** formats and mounts via `disko`, runs `nixos-install --no-root-passwd`, sets the login password (or writes the yescrypt hash to `/persist/var/lib/dots/user-password.hash` with `--impermanence`), optionally restores `--age-key`, and copies the updated repo to `/mnt/home/<user>/dots` so `nh os switch ~/dots` works on first boot.
+
+Useful flags:
+
+- `--hostname NAME`, `--disk /dev/...`, `--gpu auto|nvidia|amd|intel|generic`, `--lan-interface IFACE`, `--timezone ZONE`, `--swap 8G`
+- `--impermanence`: opt into root-on-tmpfs + `/persist`
+- `--age-key FILE`: install the SOPS host age key into `/var/lib/sops-nix/key.txt` (or `/persist/...`)
+- `--dry-run` / `--scaffold-only`: detect hardware and generate `hosts/<hostname>/` without wiping or installing
+- `--repo DIR`: use an existing local checkout instead of cloning from GitHub
+- `--yes`, `--disk-password-file FILE`, `--user-password-file FILE`, `--reboot`: unattended installs (or `DOTS_YES=1`, `DOTS_DISK_PASSWORD`, `DOTS_USER_PASSWORD` env vars)
+
+## NixOS (manual)
 
 ```fish
 git clone https://github.com/Ziad0dev/dots ~/dots
@@ -33,7 +62,7 @@ The desktop output is built for one box. On anything else, go through this list 
 | `hosts/nixos/hardware-configuration.nix` | initrd modules, microcode | Replace wholesale (or use nixos-facter) |
 | `hosts/nixos/disk.nix` | system disk by `/dev/disk/by-id`, LUKS/swap layout | See [Reinstalling the desktop](#reinstalling-the-desktop) |
 | `hosts/nixos/configuration.nix` | `hardware.nvidia` block (`nvidia_cachyos-bore`) | NVIDIA + CachyOS kernel only; drop on other GPUs |
-| `hosts/nixos/configuration.nix` | timezone, locale, `dots.sddm.theme` | |
+| `hosts/nixos/configuration.nix` | timezone, locale, `dots.greeter.theme` | |
 | `modules/kernel.nix` | `boot.kernelPackages = linuxPackages_cachyos-bore` | Kernel choice lives here, not in the host |
 | `modules/storage.nix`, `modules/media.nix` | Independent exFAT backup and media drives by UUID | `nofail`, so missing drives don't block boot; confirm each UUID still belongs to the intended drive |
 | `hosts/nixos/configuration.nix` | `dots.lanInterface = "enp5s0"` | Jellyfin, Soulseek, and mDNS ports are opened on this interface only |

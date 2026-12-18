@@ -31,7 +31,7 @@ let
 
   # Budgets for "the machine got slower to boot / busier in the background".
   # Set a little above today's numbers; raise them deliberately, not by accident.
-  maxBootServices = 64; # system units wanted by multi-user/graphical/sysinit (today: 60)
+  maxBootServices = 65; # system units wanted by multi-user/graphical/sysinit (today: 65 with greetd)
   maxTimers = 15; # system timers (today: 11)
   maxUserBootServices = 25; # home-manager user units started with the session
 

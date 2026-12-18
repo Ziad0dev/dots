@@ -24,7 +24,7 @@ One flake for an `x86_64-linux` NixOS + Hyprland desktop and standalone home-man
 
 | | |
 |---|---|
-| **Desktop** | Hyprland (Lua config), a heavily reworked [Quickshell](https://quickshell.org) bar inside a Caelestia-style screen frame its panels melt out of, with launcher, overview and control panel, Quickshell lock screen, custom SDDM greeter |
+| **Desktop** | Hyprland (Lua config), a heavily reworked [Quickshell](https://quickshell.org) bar inside a Caelestia-style screen frame its panels melt out of, with launcher, overview and control panel, Quickshell lock screen, Quickshell `greetd` login greeter |
 | **Themes** | 46 palettes, 13 app templates, live switching with `themectl set <name>` — no rebuild, no git diff |
 | **Hardware** | CachyOS kernel via chaotic-nyx, NVIDIA open driver, 10-bit HDR, RAPL/EPP tuning; machine-specific values (display modes, power limits, device names) live outside the repo |
 | **Services** | Jellyfin with NVENC, a WireGuard-confined download stack, local LLMs on llama.cpp (CUDA), restic backups |
@@ -86,7 +86,7 @@ hosts/        nixos/ · vm/
 modules/      system config, one file per concern
 home/         home-manager: profiles/ + one module per app
 config/       app config, linked from the Nix store by default
-pkgs/         offline stack, superwhisper, hello-page, lkml-tracker, nyxt
+pkgs/         offline stack, hello-page, lkml-tracker, nyxt
 scripts/      CLI tools, themectl, validation and AI lint gates
 docs/         documentation — also published as the wiki
 ```

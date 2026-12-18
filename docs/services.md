@@ -196,7 +196,7 @@ The wallpaper folder (`~/Pictures/wallpapers`) is created in your home directory
 
 ## Flatpak
 
-`home/flatpak.nix` declares remotes, apps and overrides with [nix-flatpak](https://github.com/gmodena/nix-flatpak); its `flatpak-managed-install` user unit applies them (user installation) after each switch. Being a home-manager unit, only your user runs it — the SDDM greeter's user manager never sees it.
+`home/flatpak.nix` declares remotes, apps and overrides with [nix-flatpak](https://github.com/gmodena/nix-flatpak); its `flatpak-managed-install` user unit applies them (user installation) after each switch. Being a home-manager unit, only your user runs it — the `greeter` user manager never sees it.
 
 - Remotes: Flathub.
 - Apps: Foliate, Flatseal, Bottles, F3D, MeshLab, Blender, Simple Scan, Kdenlive, TeXstudio — each **pinned to a commit**, so a switch installs exactly that build. To bump one, `flatpak remote-info --user --log <origin> <appId>`, then paste the commit. Runtimes are whatever the pinned app requires.

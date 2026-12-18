@@ -10,11 +10,15 @@ if shader then
     end
 end
 
+local minimal = util.state("dev") == "on" or util.state("game") == "on"
+
 -- `dots-look glass on`: OrbitOS-style frosted windows. Rounder, borderless,
 -- floating a little off each other, and a soft haze blur
 -- that sees through windows to the ones behind (xray off; the bar and frame
 -- keep their own xray in 71-layers.lua). Alphas: themectl's glass_* keys.
-if util.state("glass") == "on" then
+-- Skipped while dev or game mode is active so non-zero gaps are never applied
+-- mid-reload.
+if util.state("glass") == "on" and not minimal then
     hl.config({
         general = { gaps_in = 5, gaps_out = 10, border_size = 0 },
         decoration = {
@@ -48,6 +52,39 @@ end
 
 if util.state("blur") == "off" then
     hl.config({ decoration = { blur = { enabled = false } } })
+end
+
+-- `dots-look dev on` (SUPER + CTRL + D): pure-productivity dev mode.
+-- Zero gaps, sharp corners, crisp 1px borders, no animations, opaque windows
+-- with no blur or shadows, and smart borders (no border when only one tiled
+-- window is visible or a window is maximized). Runs after 41-theme-style and
+-- glass so switching themes or having glass enabled never brings gaps or
+-- rounding back.
+if util.state("dev") == "on" then
+    hl.config({
+        animations = { enabled = false },
+        general    = { gaps_in = 0, gaps_out = 0, border_size = 1 },
+        decoration = {
+            rounding     = 0,
+            dim_inactive = false,
+            shadow       = { enabled = false },
+        },
+    })
+    hl.window_rule({
+        name      = "dev-mode",
+        match     = { class = ".*" },
+        no_blur   = true,
+        opaque    = true,
+        opacity   = "1.0 override 1.0 override 1.0 override",
+        no_shadow = true,
+    })
+    hl.workspace_rule({ workspace = "w[tv1]", no_border = true })
+    hl.workspace_rule({ workspace = "f[1]",   no_border = true })
+    -- Hyprland 0.57 can leave stale gaps on reload if gaps_in/gaps_out changed
+    -- from a prior state; re-apply once after reload finishes to force relayout.
+    hl.timer(function()
+        hl.config({ general = { gaps_in = 0, gaps_out = 0 } })
+    end, { type = "oneshot", timeout = 1 })
 end
 
 -- `dots-look game on` (SUPER + CTRL + G): game mode. Everything on windows

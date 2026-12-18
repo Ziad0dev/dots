@@ -1,4 +1,4 @@
-"""Hyprland look controls: animations, shaders, blur, glass, and game mode (ports scripts/dots-look.sh)."""
+"""Hyprland look controls: animations, shaders, blur, glass, dev, and game mode (ports scripts/dots-look.sh)."""
 
 from __future__ import annotations
 
@@ -24,10 +24,11 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 ERR_RE = re.compile(r"unknown|error|invalid", re.IGNORECASE)
 USAGE = (
     "usage: dots-look {anim [pick|list|<name>] | shader [pick|list|off|<name>] | "
-    "blur [on|off|toggle|status] | glass [on|off|toggle|status] | game [on|off|toggle|status]}"
+    "blur [on|off|toggle|status] | glass [on|off|toggle|status] | "
+    "dev [on|off|toggle|status] | game [on|off|toggle|status]}"
 )
 
-type LookKind = Literal["anim", "shader", "blur", "glass", "game"]
+type LookKind = Literal["anim", "shader", "blur", "glass", "dev", "game"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +213,25 @@ def _cmd_glass(arg: str) -> int:
     return 0
 
 
+def _dev_status() -> str:
+    return "on" if _get("dev") == "on" else "off"
+
+
+def _cmd_dev(arg: str) -> int:
+    want = arg or "toggle"
+    if want == "status":
+        print(_dev_status())
+        return 0
+    if want == "toggle":
+        want = "off" if _dev_status() == "on" else "on"
+    if want not in ("on", "off"):
+        raise CliError("usage: dots-look dev [on|off|toggle|status]", 1)
+    _put("dev", want)
+    run_cmd(["hyprctl", "reload"], check=False)
+    _notify_look(f"Dev mode {want}", "Zero gaps, no animations, smart borders" if want == "on" else "")
+    return 0
+
+
 def _dnd_active(dnd_file: Path) -> bool:
     return dnd_file.is_file() and '"dnd":true' in dnd_file.read_text(encoding="utf-8", errors="replace")
 
@@ -261,7 +281,8 @@ def _parse_cmd(argv: list[str]) -> LookCmd:
     if sub in ("-h", "--help"):
         return LookHelpCmd()
     sections: dict[str, LookKind] = {
-        "anim": "anim", "shader": "shader", "blur": "blur", "glass": "glass", "game": "game",
+        "anim": "anim", "shader": "shader", "blur": "blur",
+        "glass": "glass", "dev": "dev", "game": "game",
     }
     if sub in sections:
         return LookActionCmd(section=sections[sub], arg=arg)
@@ -274,6 +295,7 @@ def _dispatch(section: LookKind, arg: str) -> int:
         "shader": _cmd_shader,
         "blur": _cmd_blur,
         "glass": _cmd_glass,
+        "dev": _cmd_dev,
         "game": _cmd_game,
     }
     return table[section](arg)

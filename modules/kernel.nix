@@ -1,14 +1,20 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
+let
+  isX86 = pkgs.stdenv.hostPlatform.isx86_64;
+in
 {
-  boot.kernelPackages = pkgs.linuxPackages_cachyos-bore;
+  # CachyOS BORE kernel is x86_64-only; fall back to latest upstream kernel on ARM.
+  boot.kernelPackages = lib.mkDefault (
+    if isX86 then pkgs.linuxPackages_cachyos-bore else pkgs.linuxPackages_latest
+  );
 
   services.scx-loader = {
     enable = false;
     config.default_sched = "scx_lavd";
   };
 
-  services.ananicy = {
+  services.ananicy = lib.mkIf isX86 {
     enable = true;
     package = pkgs.ananicy-cpp;
     # The CachyOS rules give shells the "Doc-View" type, nice -4, so every shell-script job and all

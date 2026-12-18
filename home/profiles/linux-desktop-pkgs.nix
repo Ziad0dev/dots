@@ -149,7 +149,6 @@ in
       qt6.qtwayland
       (obs-studio.override { browserSupport = false; })
       cliamp
-      plexamp
       wlopm
 
       tor
@@ -157,9 +156,7 @@ in
       ladybird
       feather
       sparrow
-      slack
       signal-desktop
-      teamspeak6-client
       (element-desktop.override { commandLineArgs = "--password-store=gnome-libsecret"; })
       weechat
 
@@ -177,7 +174,17 @@ in
       beamPkgs.erlang
       beamPkgs.elixir
       beamPkgs.elixir-ls
+      (pkgs.callPackage ../../pkgs/nyxt { })
+    ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
+      pkgs.plexamp
+      pkgs.slack
+      pkgs.teamspeak6-client
+    ]
+    ++ lib.optionals (inputs.zen-browser.packages ? ${system}) [
       inputs.zen-browser.packages.${system}.default
+    ]
+    ++ lib.optionals (inputs.helium.packages ? ${system}) [
       (pkgs.symlinkJoin {
         name = "helium-srgb";
         paths = [ inputs.helium.packages.${system}.default ];
@@ -193,9 +200,14 @@ in
             --add-flags "--disable-features=WaylandWpColorManagerV1"
         '';
       })
-      (pkgs.callPackage ../../pkgs/nyxt { })
+    ]
+    ++ lib.optionals (inputs.vm-curator.packages ? ${system}) [
       inputs.vm-curator.packages.${system}.default
+    ]
+    ++ lib.optionals (inputs.hyprland-preview-share-picker.packages ? ${system}) [
       inputs.hyprland-preview-share-picker.packages.${system}.default
+    ]
+    ++ lib.optionals (inputs.nix-software-center.packages ? ${system}) [
       inputs.nix-software-center.packages.${system}.nix-software-center
     ];
 }

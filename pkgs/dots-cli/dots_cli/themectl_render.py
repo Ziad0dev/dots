@@ -124,7 +124,7 @@ def shell_compat(paths: ThemePaths, current: str, *, keep_wallpaper: bool) -> No
         relink(wp, root / "background")
 
 
-def sddm_compat(paths: ThemePaths, name: str) -> None:
+def greeter_compat(paths: ThemePaths, name: str) -> None:
     greeter = Path("/var/lib/dots-theme")
     if not os.access(greeter, os.W_OK):
         return
@@ -132,7 +132,7 @@ def sddm_compat(paths: ThemePaths, name: str) -> None:
     if pal is None:
         return
     pal_map = validate_and_parse_palette(pal, name)
-    lock_path = xdg_state_home() / "dots" / "sddm-greeter.lock"
+    lock_path = xdg_state_home() / "dots" / "greeter.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+", encoding="utf-8") as fh:
         deadline = time.monotonic() + 30.0
@@ -150,7 +150,7 @@ def sddm_compat(paths: ThemePaths, name: str) -> None:
             "accent": pal_map["accent"], "error": pal_map["red"], "warn": pal_map["yellow"],
             "wallpaper": wp,
         }
-        atomic_write_text(greeter / "sddm.json", json.dumps(payload, separators=(",", ":")) + "\n")
+        atomic_write_text(greeter / "greeter.json", json.dumps(payload, separators=(",", ":")) + "\n")
 
 
 def _parse_kv_overrides(path: Path) -> tuple[list[str], dict[str, dict[str, str]]]:

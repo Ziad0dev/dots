@@ -91,7 +91,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `dots-thumb-prune` | `home/quickshell-rise/services.nix` | Prune picker thumbnails (weekly timer) |
 | `nvim-synctex <line> <file>` | `home/documents.nix` | Zathura → Neovim inverse search |
 | `fhs` | `modules/foreign.nix` | FHS bash — see [Development](development.md#foreign-binaries) |
-| `dots-look` | `pkgs/dots-cli/dots_cli/look.py` | `anim [pick\|list\|<name>]` · `shader [pick\|list\|off\|<name>]` · `blur [on\|off\|toggle\|status]` |
+| `dots-look` | `pkgs/dots-cli/dots_cli/look.py` | `anim [pick\|list\|<name>]` · `shader [pick\|list\|off\|<name>]` · `blur [on\|off\|toggle\|status]` · `glass [on\|off\|toggle\|status]` · `dev [on\|off\|toggle\|status]` · `game [on\|off\|toggle\|status]` |
 | `dots-songrec` | `pkgs/dots-cli/dots_cli/songrec.py` | `desktop` (default) · `mic` · `history [n]` |
 | `dots-lens` | `scripts/dots-lens.sh` | region → clipboard → lens.google.com |
 | `dots-shot` | `pkgs/dots-cli/dots_cli/shot.py` | `region`/`screen`/`window` screenshot → `~/Pictures` + clipboard + notification (Open / Edit in satty) |
@@ -113,6 +113,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `scripts/git-hooks/pre-commit` | Run by git; see [Workflow](workflow.md#commit-checks) |
 | `scripts/rise-upstream.sh` | Track the upstream Rise repo the bar was vendored from: `status`, `diff [file]`, `ahead [rev]`, `pin <rev>` (the pin lives in `config/quickshell/rise/.upstream-rev`) |
 | `scripts/ai-lint.py` | Strict complexity, static typing, and discriminated-union ratchet (`--ratchet`, `--strict`, `--shrink-baseline`) |
+| `scripts/dots-install.py` | Auto-install NixOS on a new machine with `lib/disko.nix` (`nix run github:Ziad0dev/dots#install`, `pkgs/dots-install/default.nix`, `scripts/dots_install/`); see [Getting started](install.md#automated-install-on-a-new-machine-dots-install) |
 | `config/zen/zen-theme-link.sh` | Link `config/zen/*.css`, plus the rendered `dots-palette.css` and `dots-sites.css`, into every Zen profile's `chrome/`. `SRC` (default: the directory the script is in) / `ROOT` env override source and profile root. Launch Zen once first so a profile exists |
 | `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `claude-usage`, `github-inbox`, `qs-dns`, `qs-kb-fetch`, `qs-thumb` |
 

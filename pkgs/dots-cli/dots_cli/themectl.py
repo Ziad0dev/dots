@@ -22,7 +22,7 @@ from .themectl_palette import (
     theme_wallpaper,
     validate_name,
 )
-from .themectl_render import kde_compat, kvantum_compat, qtct_compat, render_all, render_style, sddm_compat, shell_compat
+from .themectl_render import greeter_compat, kde_compat, kvantum_compat, qtct_compat, render_all, render_style, shell_compat
 
 USAGE = (
     "usage: themectl {set <name>|set auto [image]|current|list|next|prev|reload|render|restyle|"
@@ -62,7 +62,7 @@ def write_theme(paths: ThemePaths, name: str, *, keep_wallpaper: bool = False) -
     render_style(paths, name)
     atomic_write_text(paths.current, f"{name}\n")
     shell_compat(paths, name, keep_wallpaper=keep_wallpaper)
-    sddm_compat(paths, name)
+    greeter_compat(paths, name)
     kvantum_compat(paths)
     kde_compat(paths)
     qtct_compat(paths)

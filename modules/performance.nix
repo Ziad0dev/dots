@@ -155,6 +155,6 @@ in
   # (where kernel.src is null) don't fail evaluating kernel-tree userspace tools.
   environment.systemPackages = [
     pkgs.linuxPackages.cpupower
-    pkgs.linuxPackages.turbostat
-  ];
+  ]
+  ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 pkgs.linuxPackages.turbostat;
 }

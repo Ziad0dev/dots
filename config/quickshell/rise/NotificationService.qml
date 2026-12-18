@@ -20,6 +20,7 @@ Item {
 
     readonly property int historyCap: 50
     readonly property int defaultTimeoutMs: 6000
+    readonly property int dedupWindowMs: 2000
 
     property variant history: []            // newest first
     property variant popups: []             // keys currently shown as popups
@@ -72,8 +73,9 @@ Item {
                 service.carry(notif)
                 return
             }
+            var now = Date.now()
             var entry = {
-                key: Date.now() + ":" + notif.id,
+                key: now + ":" + notif.id,
                 notif: notif,
                 appName: notif.appName,
                 appIcon: notif.appIcon,
@@ -81,7 +83,7 @@ Item {
                 summary: notif.summary,
                 body: notif.body,
                 urgency: notif.urgency,
-                time: Date.now()
+                time: now
             }
             notif.closed.connect(function() { service.detach(entry.key) })
 
@@ -90,14 +92,34 @@ Item {
                 service.showPopup(entry)
                 return
             }
-            var next = [entry].concat(service.history)
+            // Deduplicate rapid identical notifications (e.g. KDE Connect forwarding
+            // both an Android notification and its group summary milliseconds apart).
+            // Untrack rather than dismiss the superseded one so KDE Connect doesn't
+            // cancel the notification on the phone.
+            var next = [entry]
+            var dupes = []
+            for (var i = 0; i < service.history.length; i++) {
+                var h = service.history[i]
+                var sameText = h.appName === entry.appName
+                    && h.summary === entry.summary
+                    && h.body === entry.body
+                if (sameText && Math.abs(now - h.time) <= service.dedupWindowMs) {
+                    dupes.push(h)
+                    continue
+                }
+                next.push(h)
+            }
             while (next.length > service.historyCap) {
                 var dropped = next.pop()
                 if (dropped.notif) dropped.notif.dismiss()
             }
             service.history = next
+            for (var j = 0; j < dupes.length; j++) {
+                service.hidePopup(dupes[j].key)
+                if (dupes[j].notif && dupes[j].notif !== notif) dupes[j].notif.tracked = false
+            }
             service.showPopup(entry)
-            service.received(entry)
+            if (dupes.length === 0) service.received(entry)
             service.save()
         }
     }

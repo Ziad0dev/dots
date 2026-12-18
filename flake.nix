@@ -114,22 +114,33 @@
       url = "github:rti/nixwrap";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    superwhisper = {
+      url = "github:superultrainc/superwhisper-linux-releases";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    inputs@{ nixpkgs, chaotic, ... }:
+    inputs@{
+      self,
+      nixpkgs,
+      ...
+    }:
     let
       inherit (nixpkgs) lib;
       system = "x86_64-linux";
       username = "ziad0dev";
       mk = import ./lib/mk.nix { inherit inputs lib; };
-
-      desktopModules = [
-        inputs.vpn-confinement.nixosModules.default
-        chaotic.nixosModules.nyx-cache
-        chaotic.nixosModules.nyx-overlay
-      ]
-      ++ builtins.filter (lib.hasSuffix ".nix") (lib.filesystem.listFilesRecursive ./modules);
+      hostHelpers = import ./lib/hosts.nix {
+        inherit
+          inputs
+          lib
+          mk
+          username
+          ;
+        defaultSystem = system;
+      };
     in
     {
       nixosConfigurations = {
@@ -149,17 +160,21 @@
             ./hosts/nixos/disk.nix
             ./hosts/nixos/configuration.nix
           ]
-          ++ desktopModules;
+          ++ hostHelpers.desktopModulesFor system;
         };
-      };
+      }
+      // hostHelpers.extraNixosHosts;
 
-      darwinConfigurations.mac = mk.darwin {
-        inherit username;
-        hostname = "mac";
-        system = "aarch64-darwin";
-        profile = "darwin";
-        modules = [ ./hosts/darwin ];
-      };
+      darwinConfigurations = {
+        mac = mk.darwin {
+          inherit username;
+          hostname = "mac";
+          system = "aarch64-darwin";
+          profile = "darwin";
+          modules = [ ./hosts/darwin ];
+        };
+      }
+      // hostHelpers.extraDarwinHosts;
 
       homeConfigurations =
         lib.mapAttrs
@@ -195,6 +210,27 @@
             pkgs.zls
           ];
         };
+
+      packages = lib.genAttrs hostHelpers.installerSystems (
+        sys:
+        let
+          diskoFor = if inputs.disko.packages ? ${sys} then inputs.disko.packages.${sys}.disko else null;
+        in
+        {
+          dots-install = import ./pkgs/dots-install {
+            pkgs = nixpkgs.legacyPackages.${sys};
+            diskoPkg = diskoFor;
+            scriptsSrc = ./scripts;
+          };
+        }
+      );
+
+      apps = lib.genAttrs hostHelpers.installerSystems (sys: {
+        install = {
+          type = "app";
+          program = "${self.packages.${sys}.dots-install}/bin/dots-install";
+        };
+      });
 
       formatter.${system} = nixpkgs.legacyPackages.${system}.nixfmt-tree;
 

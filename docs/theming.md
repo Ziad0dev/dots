@@ -35,7 +35,7 @@ A fresh home gets `dots.theme` (oxocarbon) on its first activation, so nothing s
 1. Sources `config/themes/<name>/colors.sh` (or `theme.sh`), computes five derived colours, and renders every `config/themes/_templates/*.in` into `~/.local/state/dots/theme/`.
 2. Records the name in `~/.local/state/dots/theme/current`.
 3. Points `~/.local/state/dots/shell/current/` at the palette, wallpaper directory, preview and background — what Quickshell and the lock screen read.
-4. Writes `/var/lib/dots-theme/sddm.json` for the login greeter (if the directory is writable).
+4. Writes `/var/lib/dots-theme/greeter.json` for the login greeter (if the directory is writable).
 5. Links or copies the rendered Kvantum and GTK files into place, and concatenates `config/zen/sites/*.css` into `zen-sites.css`.
 6. If the theme ships a `wallpaper.*`, sets it before reloading anything, so the wallpaper's reveal starts as the bar and apps recolour (the desktop changes in one motion, as in Omarchy 4.5). On a switch to another theme (not `reload`), its intro plays first if it has one (below).
 7. Reloads: Ghostty (`SIGUSR2`), Quickshell (`theme reload` over IPC), GTK (theme name bounce), btop (`SIGUSR2`), tmux, dunst (sway only), Hyprland, swayosd. Zen reads its CSS only at startup.
@@ -64,12 +64,12 @@ Other files in a theme directory:
 
 | File | Used by |
 |---|---|
-| `wallpaper.{jpg,jpeg,png,webp}` | set on `themectl set`; baked (blurred) into SDDM when this theme is `dots.sddm.theme` |
+| `wallpaper.{jpg,jpeg,png,webp}` | set on `themectl set`; baked (blurred) into the greeter when this theme is `dots.greeter.theme` |
 | `preview.png` / `preview.jpg` | theme picker, fastfetch's random art |
 
 ## Window styling
 
-A theme can carry its window look as well as its colours (after Ryoku's rices): an optional `config/themes/<name>/style.conf` of `key=value` lines. themectl renders it to `~/.local/state/dots/theme/hypr-style.lua`, which `config/hypr/modules/41-theme-style.lua` loads after the defaults in `40-appearance.lua` and before `46-look.lua`, so `dots-look glass` and game mode still win over it. A theme without one renders an empty file, so the last theme's styling doesn't stick.
+A theme can carry its window look as well as its colours (after Ryoku's rices): an optional `config/themes/<name>/style.conf` of `key=value` lines. themectl renders it to `~/.local/state/dots/theme/hypr-style.lua`, which `config/hypr/modules/41-theme-style.lua` loads after the defaults in `40-appearance.lua` and before `46-look.lua`, so `dots-look glass`, dev mode and game mode still win over it. A theme without one renders an empty file, so the last theme's styling doesn't stick.
 
 | Key | Values |
 |---|---|
@@ -117,7 +117,7 @@ Not template-driven but still themed:
 | Thing | How |
 |---|---|
 | Quickshell Rise, lock screen | read `colors.sh` directly via `~/.local/state/dots/shell/current/theme/colors.sh` |
-| SDDM | baked palette + live `sddm.json` — see [Desktop → login](desktop.md#login-sddm) |
+| Login greeter (`greetd`) | baked `defaults.json` + live `greeter.json` — see [Desktop → login](desktop.md#login-greetd) |
 | Websites in Zen | `config/zen/sites/<domain>.css` (from dusky), each wrapped in `@-moz-document domain(…)` and coloured from `--dots-*`; delete a file to stop theming that site |
 
 ## Adding a theme
@@ -133,7 +133,7 @@ No rebuild — themectl reads the working tree directly. `git add` it when you'r
 
 Every key must be present. `themectl set` checks before rendering and refuses with `theme '<name>' is missing palette keys: …`, leaving the previous theme in place — copying an existing palette and editing values is the safe way to start.
 
-A rebuild *is* needed if you make the new theme `dots.sddm.theme` or `dots.theme`, since those are baked.
+A rebuild *is* needed if you make the new theme `dots.greeter.theme` or `dots.theme`, since those are baked.
 
 ## Adding a template
 
@@ -153,4 +153,4 @@ If a template references a name that isn't a palette key, it passes through unsu
 - **Depth wallpapers** (after Ryoku's Stage), off until switched on with `SUPER + CTRL + ALT + D` or `qs -c rise ipc call depth toggle`: the wallpaper's subject is cut out and drawn again over the desktop clock, visualiser and widgets, so they sit behind it. `dots-depth <image>` makes the cut-out with rembg's isnet-general-use model (pinned in `home/desktop-tools/default.nix`, so nothing is downloaded at run time), at idle priority, once per file, cached in `~/.cache/dots/depth/` (at most 3840 px on the long edge). A wallpaper with no clear subject (a landscape: under 2 % or over 85 % of the picture) is left flat, and so are videos. The cut-out is a Bottom-layer surface (`DepthLayer.qml`) mapped again after any widget appears, which keeps it over the widgets and under every window; it takes no input. It follows per-workspace wallpapers too. The switch is kept in `~/.local/state/dots/shell/depth`; delete `~/.cache/dots/depth` to redo the cut-outs.
 - **Per-workspace wallpapers** (after Ryoku): a workspace can keep a wallpaper of its own. In the wallpaper picker, **Shift+Enter** sets the card in front for the focused workspace only (again on the same card gives the workspace back the global wallpaper); from a shell, `themectl bg workspace [<file>|clear]` (no file pins what the workspace shows now). Each screen draws its active workspace's own wallpaper, else the global one, with the usual transition on a workspace switch. Display only: the recorded wallpaper, the auto theme's colours, the lock screens and the login greeter follow the global one. Kept by workspace name in `~/.local/state/dots/workspace-wallpapers.json`; Rise draws them, so they don't apply with a wallpaper command set in the picker. IPC: `qs -c rise ipc call wallpaper assign <workspace> <path>`, `unassign <workspace>`, `assignments` (`""` means the focused workspace).
 - Setting a theme with its own `wallpaper.*` overrides the current wallpaper; setting one without leaves it alone.
-- To give a theme a different wallpaper without changing the repo, put it at `~/.local/share/dots/wallpapers/<theme>.{jpg,jpeg,png,webp}`. It wins over the theme's own `wallpaper.*` when switching and in the theme drawer. The login greeter's build-time copy (`dots.sddm.theme`) still uses the repo's file; the live greeter copy follows the wallpaper on screen.
+- To give a theme a different wallpaper without changing the repo, put it at `~/.local/share/dots/wallpapers/<theme>.{jpg,jpeg,png,webp}`. It wins over the theme's own `wallpaper.*` when switching and in the theme drawer. The login greeter's build-time copy (`dots.greeter.theme`) still uses the repo's file; the live greeter copy follows the wallpaper on screen.

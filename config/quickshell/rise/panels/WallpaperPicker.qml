@@ -53,9 +53,10 @@ PanelWindow {
         picker.mode = "wallpaper"
     }
 
-    function handleNavKey(key: int): bool {
-        if (key === Qt.Key_Left || key === Qt.Key_H) { carousel.stepSelection(-1); return true }
-        if (key === Qt.Key_Right || key === Qt.Key_L) { carousel.stepSelection(1); return true }
+    function handleNavKey(key: int, modifiers: int): bool {
+        const ctrl = (modifiers & Qt.ControlModifier) !== 0
+        if (key === Qt.Key_Left || (ctrl && key === Qt.Key_H)) { carousel.stepSelection(-1); return true }
+        if (key === Qt.Key_Right || (ctrl && key === Qt.Key_L)) { carousel.stepSelection(1); return true }
         if (key === Qt.Key_Return || key === Qt.Key_Enter) { carousel.activateSelected(); return true }
         if (key === Qt.Key_Tab) { picker.cycleMode(); return true }
         return false
@@ -68,11 +69,12 @@ PanelWindow {
             event.accepted = true
             return
         }
-        if (handleNavKey(event.key)) { event.accepted = true; return }
+        if (handleNavKey(event.key, event.modifiers)) { event.accepted = true; return }
         if (event.key === Qt.Key_Backspace) {
             if (carousel.filterText.length > 0) carousel.filterText = carousel.filterText.slice(0, -1)
             event.accepted = true
-        } else if (event.text && event.text.length === 1 && event.text >= " ") {
+        } else if ((event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
+                   && event.text && event.text.length === 1 && event.text >= " ") {
             carousel.filterText += event.text
             event.accepted = true
         }

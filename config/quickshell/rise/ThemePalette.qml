@@ -112,6 +112,16 @@ ThemeAiUsage {
         onLoadFailed: theme.gameMode = false
     }
 
+    property bool devMode: false
+    FileView {
+        id: devFile
+        path: Quickshell.env("HOME") + "/.local/state/dots/hypr/dev"
+        watchChanges: true; printErrors: false
+        onFileChanged: devFile.reload()
+        onLoaded: theme.devMode = devFile.text().trim() === "on"
+        onLoadFailed: theme.devMode = false
+    }
+
     readonly property string mono: _appearanceMono !== "" ? _appearanceMono : "JetBrainsMono Nerd Font"
     property string _appearanceMono: ""
     FileView {
@@ -152,7 +162,7 @@ ThemeAiUsage {
     property bool styleFrame: true
     property bool popoutHover: true
     property bool frameAvailable: true
-    readonly property bool frameOn: styleFrame && frameAvailable && barStyle === "rise"
+    readonly property bool frameOn: styleFrame && frameAvailable && barStyle === "rise" && !devMode
     property bool styleFrameEdge: true
     property bool styleAutoHide: false
     property bool styleDeskClock: true

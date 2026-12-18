@@ -153,20 +153,20 @@ Known, not fixed here. On this NVIDIA setup, H.264 video from Apple devices (scr
 
 ## Login screen
 
-### SDDM shows the fallback theme
+### Greeter colours or wallpaper don't follow themectl
 
 In order of likelihood:
 
-1. `metadata.desktop` must contain `QtVersion=6`. Without it SDDM 0.21 looks for the Qt 5 greeter binary, which nixpkgs doesn't ship, and falls back — right *after* logging that it loaded `theme.conf`, so that line proves nothing.
-2. `services.displayManager.sddm.theme` is the theme **directory** (always `dots`, forced by the module). The palette is `dots.sddm.theme`. Setting the former to a palette name gets "theme doesn't exist".
-3. Colours don't follow themectl: the greeter reads `/var/lib/dots-theme/sddm.json` over `file://`, which Qt 6 blocks unless `QML_XHR_ALLOW_FILE_READ=1` is in `GreeterEnvironment` (the module sets it when `live = true`). Setting it on the display-manager unit doesn't reach the greeter.
+1. `dots.greeter.live` must be `true` (the default) so `systemd-tmpfiles` creates `/var/lib/dots-theme` writable by your user and `GreeterTheme.qml` overlays `/var/lib/dots-theme/greeter.json`.
+2. Run `themectl reload` (or `dots-set-wallpaper <path>`) once after switching so `/var/lib/dots-theme/greeter.json` and `/var/lib/dots-theme/wallpaper.jpg` exist.
+3. If the greeter falls back to its baked palette, check `journalctl -u greetd -b` for Quickshell or Hyprland errors.
 
 Cheap checks:
 
 ```fish
-grep QtVersion /run/current-system/sw/share/sddm/themes/dots/metadata.desktop
-cat /etc/sddm.conf.d/00-nixos.conf        # there is no /etc/sddm.conf
-sudo systemctl restart display-manager    # the only full test
+ls -la /var/lib/dots-theme
+journalctl -u greetd -b
+sudo systemctl restart greetd             # the only full test
 ```
 
 `journalctl -b` shows the current boot only — after a switch without a restart you're re-reading the old failure. Check timestamps.

@@ -42,6 +42,8 @@ hl.bind(mod .. " + ALT + B", hl.dsp.exec_cmd("dots-look blur toggle"))
 hl.bind(mod .. " + ALT + V", hl.dsp.exec_cmd("dots-look glass toggle"))
 -- depth wallpaper: the wallpaper's subject over the desktop clock and widgets
 hl.bind(mod .. " + CTRL + ALT + D", hl.dsp.exec_cmd("qs -c rise ipc call depth toggle"))
+-- dev mode: zero gaps, no animations, smart borders, opaque windows
+hl.bind(mod .. " + CTRL + D", hl.dsp.exec_cmd("dots-look dev toggle"))
 -- game mode: no animations, blur, shadows, gaps or notifications
 hl.bind(mod .. " + CTRL + G", hl.dsp.exec_cmd("dots-look game toggle"))
 -- Game Bar: capture, resources, tasks, media and sound over a running game;

@@ -1,11 +1,11 @@
 # Desktop
 
-Hyprland with a Lua config, a Quickshell bar/launcher/control panel ("Rise"), a Quickshell lock screen, an SDDM greeter, and themectl colouring all of it.
+Hyprland with a Lua config, a Quickshell bar/launcher/control panel ("Rise"), a Quickshell lock screen, a `greetd` + Quickshell login greeter, and themectl colouring all of it.
 
 ## How a session starts
 
 ```
-SDDM (kwin greeter, dots theme)
+greetd (Hyprland + Quickshell greeter)
   └─ Hyprland
        └─ hyprland.start handler (config/hypr/hyprland.lua)
             ├─ import WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE, … into dbus + systemd --user
@@ -62,6 +62,7 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + h j k` / arrows | Focus (right is `SUPER + →`: `SUPER + L` locks) |
 | `SUPER + SHIFT + h j k l` | Move window |
 | `SUPER + F` | Fullscreen |
+| `SUPER + SHIFT + F` | Maximize / monocle (fills the workspace, keeps the bar visible) |
 | `SUPER + SHIFT + Space` | Toggle floating |
 | `SUPER + Space` | Focus previous window |
 | `SUPER + R` | Resize mode — `hjkl` resize, `Esc`/`Return` leaves |
@@ -92,6 +93,7 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + M` | Music scratchpad (Tauon; started if it isn't running) |
 | `SUPER + CTRL + C` | Chat scratchpad (Discord) |
 | `SUPER + CTRL + M` | System monitor scratchpad (btop over nvtop; its own copy, the one on workspace 9 stays on the second monitor) |
+| `SUPER + grave` | Dev terminal scratchpad (Ghostty attached to tmux session `scratch`) |
 | `SUPER + A` | Overview (click to focus, middle-click to close, drag windows between workspaces) |
 | `SUPER + SHIFT + A` | Local AI quick-drawer (`AiDrawerPanel.qml`, streams from local Ollama on `127.0.0.1:11434`) |
 | `SUPER + U` | Utilities corner (quick toggles, recent captures) |
@@ -128,6 +130,7 @@ A switch reloads Hyprland at the end of home-manager's activation (`home/profile
 | `SUPER + ALT + A` | Animation preset picker |
 | `SUPER + ALT + S` | Screen shader picker |
 | `SUPER + ALT + B` | Blur on / off |
+| `SUPER + CTRL + D` | Dev mode on / off: zero gaps, sharp corners, crisp 1px borders, smart borders (no border on a single tiled or maximized window), no animations, opaque windows with no blur or shadows; wins over theme `style.conf` and glass (`dots-look dev`) |
 | `SUPER + CTRL + G` | Game mode on / off: no animations, window blur or see-through, shadows, rounding or gaps, notifications silenced; the bar, frame and panels keep their blur (`dots-look game`; also a Utilities tile). It only lifts a silence it set itself |
 | `SUPER + CTRL + ALT + B` | Next bar style: **rise** (the full bar) ↔ **island** (one pill at the top centre with the workspaces, the clock and the playing track's cover; hover it for the date, sound, tray and the launcher, dashboard, notification and session buttons; `IslandBar.qml`). The Rise bar stays loaded but hidden under the island (its layout is what the shell waits on), and the screen frame is off with it. Kept in `~/.local/state/dots/shell/bar-style`; `qs -c rise ipc call barstyle set <rise\|island>` |
 | `SUPER + CTRL + ALT + D` | Depth wallpaper on / off: the wallpaper's subject over the desktop clock and widgets ([Theming → Wallpapers](theming.md#wallpapers)) |
@@ -159,7 +162,7 @@ The area picker is Rise's (`AreaPicker.qml`, after Caelestia's; it cuts the pick
 
 ## Named scratchpads
 
-After Caelestia's special workspaces (`config/hypr/modules/64-keys-scratch.lua`): music, chat and a system monitor each live on a special workspace of their own (the monitor's is a second copy; the first stays on workspace 9, the second monitor) and slide in over whatever you're doing with one key (`SUPER + M`, `SUPER + CTRL + C`, `SUPER + CTRL + M`), and away with the same key. A key whose app isn't running starts it there, and one whose app is open somewhere else brings it over (so `SUPER + CTRL + C` pulls Discord over from workspace 10). Only those launches go to a scratchpad: Tauon opened from the launcher or the dock opens where you are, and Discord opens on workspace 10. `SUPER + C` focuses Discord wherever it is. `SUPER + minus` stays the plain scratchpad.
+After Caelestia's special workspaces (`config/hypr/modules/64-keys-scratch.lua`): music, chat, a system monitor and a dev terminal each live on a special workspace of their own (the monitor's is a second copy; the first stays on workspace 9, the second monitor) and slide in over whatever you're doing with one key (`SUPER + M`, `SUPER + CTRL + C`, `SUPER + CTRL + M`, `SUPER + grave`), and away with the same key. A key whose app isn't running starts it there, and one whose app is open somewhere else brings it over (so `SUPER + CTRL + C` pulls Discord over from workspace 10). Only those launches go to a scratchpad: Tauon opened from the launcher or the dock opens where you are, and Discord opens on workspace 10. `SUPER + C` focuses Discord wherever it is. `SUPER + minus` stays the plain scratchpad.
 
 ## Web apps
 
@@ -375,7 +378,7 @@ nixpkgs' WineASIO 1.3.0 names its 64-bit DLL `wineasio64.dll` while its PE modul
 
 `voxtype` (from `pkgs/dots-cli/dots_cli/voxtype.py`): `SUPER + V` starts recording from the default PipeWire source (16 kHz mono); press again to transcribe with whisper.cpp and type the result into the focused window with `wtype` (falls back to the clipboard). Put `ggml-*.bin` files in `~/.local/share/voxtype/models`; pick one with `voxtype models` / `voxtype set-model <path>` or from the bar. Install a model manually after reinstalling, e.g. `ggml-large-v3-turbo-q5_0.bin` (550 MB, multilingual) from `huggingface.co/ggerganov/whisper.cpp`, checked against the SHA-256 shown there. whisper.cpp is the CUDA build (`modules/media-extras.nix`), so transcription runs on the GPU.
 
-Superwhisper (proprietary, `pkgs/superwhisper` + `home/superwhisper.nix`) runs next to it as the `superwhisper` user unit: hold **Right Alt** to dictate, let go to paste, **Escape** cancels. Open **Superwhisper** from the launcher (or `superwhisper`) to sign in, pick Cloud or Offline under Configuration → Processing, and download the offline models; settings, models and history live in `~/.config/superwhisper` and `~/.local/share/superwhisper`. Its shortcuts are a Lua file it writes itself, `~/.local/state/superwhisper/hyprland.lua`, which `config/hypr/modules/65-superwhisper.lua` loads (the Hyprland config is read-only, so it can't edit `bindings.lua` as upstream does). On its first start it also links `~/.config/wireplumber/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf` (keeps microphones from suspending, so dictation starts at once; applies from the next login). `superwhisper doctor` checks its dependencies; `journalctl --user -u superwhisper` for logs. The in-app updater is refused; updates come as a monthly `superwhisper: <version>` PR from `.github/workflows/superwhisper-update.yml` instead (merge it on a passing comment, pull, switch), and the bar's upstream-watch lights up (`dots-upstream-watch status`) once a newer release is out. `python3 -I scripts/superwhisper-bump.py` (with `minisign` on PATH) does the same bump locally: it verifies both archives' SHA-256 and minisign signature before it rewrites `version` and the hashes.
+Superwhisper (proprietary, packaged by the upstream `superwhisper` flake input + `home/superwhisper.nix`) runs next to it as the `superwhisper` user unit: hold **Right Alt** to dictate, let go to paste, **Escape** cancels. Open **Superwhisper** from the launcher (or `superwhisper`) to sign in, pick Cloud or Offline under Configuration → Processing, and download the offline models; settings, models and history live in `~/.config/superwhisper` and `~/.local/share/superwhisper`. Its shortcuts are a Lua file it writes itself, `~/.local/state/superwhisper/hyprland.lua`, which `config/hypr/modules/65-superwhisper.lua` loads (the Hyprland config is read-only, so it can't edit `bindings.lua` as upstream does). On its first start it also links `~/.config/wireplumber/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf` (keeps microphones from suspending, so dictation starts at once; applies from the next login). `superwhisper doctor` checks its dependencies; `journalctl --user -u superwhisper` for logs. The in-app updater is disabled (`SUPERWHISPER_UPDATE_DISABLED=1`); updates come from bumping the `superwhisper` flake input (`nix flake update superwhisper`, or the weekly `flake-update.yml` PR), and the bar's upstream-watch lights up (`dots-upstream-watch status`) once a newer release is out.
 
 ## Night light
 
@@ -388,6 +391,7 @@ Superwhisper (proprietary, `pkgs/superwhisper` + `home/superwhisper.nix`) runs n
 - **Animation presets** — `config/hypr/animations/*.lua`. `snap` is the default (the old `45-animations.lua`), `expressive` adds Material 3 Expressive spring curves and a subtle looping border gradient, and the rest come from dusky, switched to vertical workspace slides. `dots-look anim [pick|list|<name>]`, then a `hyprctl reload`.
 - **Screen shaders** — `config/hypr/shaders/*.glsl` (dusky). `dots-look shader [pick|list|off|<name>]`. A shader forces a full composite every frame, so direct scanout is gone while one is active, and they are written for SDR output — expect them to look wrong on DP-1 while HDR is engaged.
 - **Blur** — `dots-look blur [on|off|toggle|status]`.
+- **Dev mode** — `dots-look dev [on|off|toggle|status]`. Zero gaps, sharp corners, crisp 1px borders with smart borders (`w[tv1]` / `f[1]` hide the border), no animations, and opaque windows with no blur or shadows; wins over per-theme `style.conf` and glass mode.
 
 Shader and blur changes go through `hyprctl eval "hl.config(...)"` and fall back to `hyprctl reload` if that request isn't supported.
 
@@ -415,28 +419,28 @@ From `home/desktop-tools/default.nix`:
 
 xdg-desktop-portal-hyprland with [hyprland-preview-share-picker](https://github.com/WhySoBad/hyprland-preview-share-picker) as its picker (`config/hypr/xdph.conf`), capped at 120 fps. Picker layout in `config/hyprland-preview-share-picker/`.
 
-## Login (SDDM)
+## Login (greetd)
 
-`modules/sddm.nix` builds a greeter theme called `dots` from `config/sddm/dots/`:
+`modules/greeter.nix` runs a `greetd` session hosting a minimal Hyprland + Quickshell greeter built from `config/quickshell/greeter/`:
 
-- A centred card with the NixOS mark tinted in the theme accent, clock, password field, user/session cyclers and power buttons. Plain QtQuick — no Controls, no runtime shaders.
-- Colours are baked from `config/themes/<dots.sddm.theme>/colors.sh` at build time (the host sets `demon`), and the theme wallpaper is pre-blurred with ImageMagick **inside the derivation**. The logo is baked white and tinted with the accent in QML (`MultiEffect`), so it follows live colours too.
-- With `dots.sddm.live = true` (default), `themectl set` also writes `/var/lib/dots-theme/sddm.json` and the greeter reads colours from it — so the greeter follows your theme without a rebuild. The greeter runs as `sddm` and can't read your home, so `dots-set-wallpaper` also renders a blurred, dimmed copy of every new wallpaper to `/var/lib/dots-theme/wallpaper.jpg` and points `sddm.json` at it; the baked wallpaper is the fallback.
+- Matches the lock screen: centred card with the NixOS mark tinted in the theme accent, clock, password field, session cycler and reboot/poweroff pills.
+- Colours are baked into `defaults.json` from `config/themes/<dots.greeter.theme>/colors.sh` at build time (the desktop base sets `demon`), and the theme wallpaper is pre-blurred with ImageMagick **inside the derivation**.
+- With `dots.greeter.live = true` (default), `themectl set` also writes `/var/lib/dots-theme/greeter.json` and the greeter overlays colours from it — so the greeter follows your theme without a rebuild. The greeter runs as `greeter` and can't read your home, so `dots-set-wallpaper` also renders a blurred, dimmed copy of every new wallpaper to `/var/lib/dots-theme/wallpaper.jpg` and points `greeter.json` at it; the baked wallpaper is the fallback.
 
 | Option | Default | |
 |---|---|---|
-| `dots.sddm.theme` | `"kanagawa"` | palette to bake |
-| `dots.sddm.wallpaper` | `true` | bake the theme's blurred wallpaper |
-| `dots.sddm.live` | `true` | allow themectl's JSON override |
-| `dots.sddm.compositor` | `"kwin"` | or `"weston"` (kiosk, lights one output) |
+| `dots.greeter.enable` | `true` | enable the `greetd` + Quickshell greeter |
+| `dots.greeter.theme` | `"kanagawa"` | palette to bake |
+| `dots.greeter.wallpaper` | `true` | bake the theme's blurred wallpaper |
+| `dots.greeter.live` | `true` | allow themectl's JSON override |
 
 Preview without logging out:
 
 ```fish
-sddm-greeter-qt6 --test-mode --theme /run/current-system/sw/share/sddm/themes/dots
+QT_QPA_PLATFORM=offscreen quickshell -p config/quickshell/greeter/shell.qml
 ```
 
-Test mode checks the QML only — it bypasses the greeter-binary selection and environment SDDM applies for real. `sudo systemctl restart display-manager` is the real test.
+`sudo systemctl restart greetd` is the full end-to-end test.
 
 ## Look outside the theme system
 

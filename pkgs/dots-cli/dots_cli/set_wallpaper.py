@@ -1,4 +1,4 @@
-"""Live wallpaper setter and SDDM greeter blur worker (ports scripts/dots-set-wallpaper.sh)."""
+"""Live wallpaper setter and greeter blur worker (ports scripts/dots-set-wallpaper.sh)."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ type SetWallpaperCmd = SetWpHelpCmd | SetWpBlurWorkerCmd | SetWpApplyCmd
 def parse_set_wallpaper_cmd(argv: list[str]) -> SetWallpaperCmd:
     if argv and argv[0] in ("-h", "--help"):
         return SetWpHelpCmd()
-    if len(argv) == 2 and argv[0] == "--sddm-blur":
+    if len(argv) == 2 and argv[0] == "--greeter-blur":
         return SetWpBlurWorkerCmd(image=Path(argv[1]))
     return SetWpApplyCmd(raw_path=argv[0] if argv else "")
 
@@ -75,7 +75,7 @@ def _resolve_wallpaper_still(img: Path) -> Path:
     return Path(lines[0]) if (res.code == 0 and lines and Path(lines[0]).is_file()) else img
 
 
-def _acquire_sddm_lock(lockfile: Path, timeout_sec: float) -> TextIO | None:
+def _acquire_greeter_lock(lockfile: Path, timeout_sec: float) -> TextIO | None:
     lockfile.parent.mkdir(parents=True, exist_ok=True)
     fh = lockfile.open("a+", encoding="utf-8")
     deadline = time.monotonic() + timeout_sec
@@ -90,23 +90,23 @@ def _acquire_sddm_lock(lockfile: Path, timeout_sec: float) -> TextIO | None:
             time.sleep(0.05)
 
 
-def _update_sddm_json(sddm_json: Path) -> None:
-    if not sddm_json.is_file():
+def _update_greeter_json(greeter_json: Path) -> None:
+    if not greeter_json.is_file():
         return
     try:
-        loaded = parse_json(sddm_json.read_text(encoding="utf-8"))
+        loaded = parse_json(greeter_json.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return
     if isinstance(loaded, dict):
         loaded["wallpaper"] = "file:///var/lib/dots-theme/wallpaper.jpg"
-        atomic_write_text(sddm_json, json.dumps(loaded, separators=(",", ":")) + "\n", mode=0o644)
+        atomic_write_text(greeter_json, json.dumps(loaded, separators=(",", ":")) + "\n", mode=0o644)
 
 
-def _sddm_blur_worker(img: Path) -> None:
+def _greeter_blur_worker(img: Path) -> None:
     greeter = Path("/var/lib/dots-theme")
     if not os.access(greeter, os.W_OK) or which("magick") is None:
         return
-    lock_fh = _acquire_sddm_lock(xdg_state_home() / "dots" / "sddm-greeter.lock", 30.0)
+    lock_fh = _acquire_greeter_lock(xdg_state_home() / "dots" / "greeter.lock", 30.0)
     if lock_fh is None:
         return
     fd, wtmp = tempfile.mkstemp(dir=greeter, prefix=".wallpaper.")
@@ -120,7 +120,7 @@ def _sddm_blur_worker(img: Path) -> None:
         if res.code == 0:
             os.chmod(wtmp, 0o644)
             os.replace(wtmp, greeter / "wallpaper.jpg")
-            _update_sddm_json(greeter / "sddm.json")
+            _update_greeter_json(greeter / "greeter.json")
     finally:
         with contextlib.suppress(OSError):
             os.unlink(wtmp)
@@ -136,7 +136,7 @@ def _apply_set_wallpaper(raw_path: str) -> int:
     if os.access("/var/lib/dots-theme", os.W_OK):
         pkg_parent = Path(__file__).resolve().parent.parent
         spawn_detached(
-            [sys.executable, "-m", "dots_cli.set_wallpaper", "--sddm-blur", str(img)],
+            [sys.executable, "-m", "dots_cli.set_wallpaper", "--greeter-blur", str(img)],
             cwd=pkg_parent,
         )
     return 0
@@ -149,7 +149,7 @@ def run_set_wallpaper(argv: list[str]) -> int:
             print(SET_WP_USAGE)
             return 0
         case SetWpBlurWorkerCmd(image=image):
-            _sddm_blur_worker(image)
+            _greeter_blur_worker(image)
             return 0
         case SetWpApplyCmd(raw_path=raw_path):
             return _apply_set_wallpaper(raw_path)

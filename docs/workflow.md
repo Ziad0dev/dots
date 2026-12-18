@@ -17,8 +17,8 @@ update                      # nh os switch
 |---|---|
 | Anything under `config/` that is linked (hypr, nvim, ghostty, tmux, quickshell, yazi, mpv, …) | Rebuild by default. With `dots.liveConfig = true`, restart the app or reload it instead |
 | `config/quickshell/rise/**` | Rebuild by default. In live mode, Quickshell reloads QML on save; `dots-shell restart` if it wedges. Only live mode runs the bar's helper scripts straight from the repo |
-| `config/themes/*/colors.sh`, `config/themes/_templates/*.in` | Rebuild by default. In live mode, `themectl reload` — no rebuild. Exception: the theme baked into SDDM, see below |
-| `config/sddm/**`, or the theme named by `dots.sddm.theme` / `dots.theme` | Rebuild — the greeter theme is generated at build time |
+| `config/themes/*/colors.sh`, `config/themes/_templates/*.in` | Rebuild by default. In live mode, `themectl reload` — no rebuild. Exception: the theme baked into the greeter, see below |
+| `config/quickshell/greeter/**`, or the theme named by `dots.greeter.theme` / `dots.theme` | Rebuild — the greeter package is generated at build time |
 | `scripts/*.sh` | Rebuild. `themectl`, `dots-compat` (all `dots-*` shims), `voxtype` and the wallpaper helpers are packaged with `writeShellApplication`; the thing on PATH is a store copy. The git hook runs from the repo |
 | Any `.nix` file | Rebuild |
 
@@ -98,7 +98,6 @@ The commit-msg hook runs the same privacy check on the commit message.
 | Thing | Source | Regenerate |
 |---|---|---|
 | Weekly `flake.lock` PR | `.github/workflows/flake-update.yml` | automatic on Mondays, or from the Actions tab. A PR the workflow opens can't trigger other workflows, so it runs `check.yml` and `security.yml` on the PR itself and comments the result there; merge only on a passing comment |
-| Monthly Superwhisper PR | `.github/workflows/superwhisper-update.yml` (`scripts/superwhisper-bump.py`) | automatic on the 1st, or from the Actions tab; same checks-and-comment flow as the `flake.lock` PR. Opens nothing when the package is current |
 | Wiki | `docs/*.md` | automatic — `.github/workflows/wiki.yml` runs on pushes touching `docs/`, and on demand from the Actions tab |
 | CodeQL scans | `.github/workflows/codeql.yml` | automatic on pushes, PRs and weekly. It replaces GitHub's default setup (switch that off under Settings › Code security, or the uploads clash) so it can skip the bar's QML JavaScript libraries: their `.pragma library` line isn't JavaScript. A new `.js` file starting with `.pragma` goes in its `paths-ignore` |
 | Banner and theme gallery | `config/themes/*/colors.sh` | `python3 .github/scripts/gen-assets.py` after adding or editing a theme, then commit `.github/assets/*.svg` |

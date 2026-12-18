@@ -57,11 +57,11 @@ in
         };
       };
 
-      # pam-gnupg: logging in through SDDM (and unlocking the lock screen) hands the
-      # password to gpg-agent for the keygrips in ~/.config/pam-gnupg, so the
-      # GPG key behind pass/pass-secret-service never asks separately. Needs
-      # the GPG passphrase to equal the login password.
-      # sddm's PAM stack is just `include login`, so hook login itself
+      # pam-gnupg: logging in through the greeter / TTY (and unlocking the lock
+      # screen) hands the password to gpg-agent for the keygrips in
+      # ~/.config/pam-gnupg, so the GPG key behind pass/pass-secret-service
+      # never asks separately. Needs the GPG passphrase to equal the login
+      # password. greetd itself is hooked in modules/greeter.nix.
       security.pam.services.login.gnupg.enable = true;
       security.pam.services.quickshell-lock.gnupg.enable = true;
     }

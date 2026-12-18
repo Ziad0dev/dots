@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   runtimeLibs =
@@ -126,6 +126,6 @@ in
   environment.systemPackages = [
     fhs
     pkgs.distrobox
-    pkgs.steam-run
-  ];
+  ]
+  ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 pkgs.steam-run;
 }

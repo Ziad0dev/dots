@@ -74,9 +74,9 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../pkgs/superwhisper { };
-      defaultText = lib.literalExpression "pkgs.callPackage ../pkgs/superwhisper { }";
-      description = "The Superwhisper package (unfree).";
+      default = pkgs.superwhisper;
+      defaultText = lib.literalExpression "pkgs.superwhisper";
+      description = "The Superwhisper package (unfree, from the upstream flake overlay).";
     };
 
     hyprlandBindingsFile = lib.mkOption {

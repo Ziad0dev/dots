@@ -134,6 +134,7 @@ STATIC_SECTIONS: dict[str, StaticMenu] = {
     "toggle": StaticMenu(
         "Toggle",
         (
+            ("Dev mode", SpawnAct(("dots-look", "dev", "toggle"))),
             ("Game mode", SpawnAct(("dots-look", "game", "toggle"))),
             ("Night light", SpawnAct(("dots-nightlight", "toggle"))),
             ("Do not disturb", SpawnAct(("dots-toggle-notification-silencing",))),

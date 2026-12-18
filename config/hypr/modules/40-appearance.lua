@@ -1,9 +1,12 @@
 local colors = require("colors")
+local util   = require("lib.util")
+
+local minimal = util.state("dev") == "on" or util.state("game") == "on"
 
 hl.config({
     general = {
-        gaps_in     = 2,
-        gaps_out    = 1,
+        gaps_in     = minimal and 0 or 2,
+        gaps_out    = minimal and 0 or 1,
         border_size = 1,
 
         col = {

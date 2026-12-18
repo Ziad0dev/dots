@@ -1,7 +1,9 @@
 {
   config,
   lib,
+  pkgs,
   inputs,
+  system,
   ...
 }:
 
@@ -17,7 +19,6 @@
     inputs.nixcord.homeModules.nixcord
     ../discord.nix
     inputs.spicetify-nix.homeManagerModules.default
-    ../spicetify.nix
     inputs.rex.homeManagerModules.default
     ../emacs.nix
     ../virt.nix
@@ -33,28 +34,31 @@
     ../cleanup.nix
     ../cloud-backup.nix
     ../email.nix
-    ../music-prod.nix
     ../soulseek
-    ../reversing.nix
     ../upstream-watch.nix
     ../desktop-tools
     ../sway.nix
     ../phone.nix
     ../flatpak.nix
     ../superwhisper.nix
+  ]
+  ++ lib.optionals (system == "x86_64-linux") [
+    ../spicetify.nix
+    ../music-prod.nix
+    ../reversing.nix
   ];
 
   dots.upstreamWatch.enable = true;
-  # alongside voxtype (SUPER + V): Superwhisper holds Right Alt
-  services.superwhisper.enable = true;
+  # alongside voxtype (SUPER + V): Superwhisper holds Right Alt (x86_64-only release)
+  services.superwhisper.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isx86_64;
 
   # Superlogical Rex CLI + personal user server (Linux desktop GUI not out yet)
-  programs.rex.enable = true;
-  services.rex.enable = true;
+  programs.rex.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isx86_64;
+  services.rex.enable = lib.mkDefault pkgs.stdenv.hostPlatform.isx86_64;
 
   # Lights up in the bar when a Superwhisper release is newer than the one
-  # installed; .github/workflows/superwhisper-update.yml opens the bump PR.
-  dots.upstreamWatch.watches.superwhisper = {
+  # installed; update via `nix flake update superwhisper` (or weekly flake-update.yml).
+  dots.upstreamWatch.watches.superwhisper = lib.mkIf config.services.superwhisper.enable {
     description = "Superwhisper update available";
     url = "https://github.com/superultrainc/superwhisper-linux-releases/releases";
     check = ''
@@ -62,7 +66,7 @@
       latest=$(curl -fsSL --proto '=https' --max-time 20 https://tux.superwhisper.com/stable.json | jq -er .version) || exit 2
       [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected version in the manifest"; exit 2; }
       if [ "$latest" != "$installed" ] && [ "$(printf '%s\n' "$installed" "$latest" | sort -V | tail -1)" = "$latest" ]; then
-        echo "Superwhisper $latest is out (installed $installed); merge the superwhisper-update PR, then switch"
+        echo "Superwhisper $latest is out (installed $installed); run nix flake update superwhisper, then switch"
         exit 0
       fi
       echo "up to date ($installed)"

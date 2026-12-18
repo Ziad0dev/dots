@@ -45,3 +45,6 @@ hl.bind(mod .. " + CTRL + C", scratch("chat", { "com.discord.libdiscord", "disco
 -- its own copy: the one on workspace 9 stays on the second monitor
 hl.bind(mod .. " + CTRL + M", scratch("monitor", { "dev.dots.sysmon.pad" },
     util.sysmon_cmd("dev.dots.sysmon.pad", "sysmon-pad")))
+-- dedicated dev terminal scratchpad attached to its own tmux session
+hl.bind(mod .. " + grave", scratch("term", { "dev.dots.term.pad" },
+    "ghostty --class=dev.dots.term.pad -e tmux new-session -A -s scratch"))
