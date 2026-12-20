@@ -85,7 +85,6 @@
   programs.fish.shellAliases = {
     omp-local = "omp --model ollama/qwen3.5:9b";
     omp-inkling = "omp --model ollama/inkling-2-mini";
-    claude-local = "env CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 ollama launch claude --model qwen3.5:9b";
     # Ladybird's Landlock sandbox blocks /nix/store and /run/opengl-driver on NixOS,
     # causing Vulkan/ANGLE/Fontconfig to fall back to CPU; keep pkgs.ladybird cached.
     ladybird-gpu = "Ladybird --disable-sandbox";

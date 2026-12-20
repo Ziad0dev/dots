@@ -9,20 +9,15 @@ let
 
   refresh = pkgs.writeShellScript "dots-ai-usage" ''
     # stderr (HTTP/fetch errors) goes to journalctl --user -u dots-ai-usage
-    for name in claude-usage antigravity-usage; do
-      f="${scripts}/$name"
-      [ -f "$f" ] && ${pkgs.python3}/bin/python3 -I "$f" >/dev/null || true
-    done
+    f="${scripts}/antigravity-usage"
+    [ -f "$f" ] && ${pkgs.python3}/bin/python3 -I "$f" >/dev/null || true
   '';
 in
 {
   systemd.user.services.dots-ai-usage = {
     Unit = {
-      Description = "Refresh the AI usage caches (Claude Code, Antigravity) read by the Quickshell bar";
-      ConditionPathExists = [
-        "|%h/.claude/.credentials.json"
-        "|%h/.gemini/antigravity-cli/brain"
-      ];
+      Description = "Refresh the Antigravity AI usage cache read by the Quickshell bar";
+      ConditionPathExists = "%h/.gemini/antigravity-cli/brain";
     };
     Service = {
       Type = "oneshot";
@@ -42,7 +37,7 @@ in
   };
 
   systemd.user.timers.dots-ai-usage = {
-    Unit.Description = "Refresh the Claude Code quota cache every 10 minutes";
+    Unit.Description = "Refresh the Antigravity AI usage cache every 10 minutes";
     Timer = {
       OnStartupSec = "2min";
       OnUnitActiveSec = "10min";

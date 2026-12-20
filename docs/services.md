@@ -111,7 +111,7 @@ How they behave:
 - **Sandboxed.** The llama units run as `DynamicUser` with `ProtectHome`, `ProtectSystem=strict`, no capabilities and `MemoryDenyWriteExecute`. GGUF files must be world-readable.
 - llama.cpp's model directory is created for your user. Download or copy GGUF files there; the services do not download them. Ollama creates and manages its own model files. It serves a 128k default context (`OLLAMA_CONTEXT_LENGTH`) with a q8 KV cache, spilling what does not fit in VRAM to the CPU.
 
-OMP is the local coding agent; Claude stays in Claude Code. OMP discovers
+OMP is the local coding agent. OMP discovers
 every Ollama model by itself, and `config/omp/models.yml` also declares the
 `llama` provider (`127.0.0.1:8080/v1`) so any active `llama-*` unit works with
 `omp --model llama/local`. `config/omp/config.yml` (linked live to `~/.omp/agent/`) gives
@@ -121,10 +121,7 @@ message or subagent. OMP compacts at 48k tokens, well under Ollama's 128k
 context. Pick another model with `omp --model ollama/<name>`.
 
 `omp-local` starts OMP with Qwen3.5 9B, which fits in VRAM and loads fastest.
-`claude-local` starts Claude Code on the same model through Ollama's
-Anthropic-compatible API, capped at 32k context so it compacts early. For the
-heavier coding model, run `omp --model ollama/devstral-small-2:24b` or
-`env CLAUDE_CODE_MAX_CONTEXT_TOKENS=32768 ollama launch claude --model devstral-small-2:24b`.
+For the heavier coding model, run `omp --model ollama/devstral-small-2:24b`.
 
 Inkling 2 Mini is loaded via `hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL` in
 `modules/ollama.nix` (using Ollama 0.40.18's bundled `llama.cpp` `b12651`

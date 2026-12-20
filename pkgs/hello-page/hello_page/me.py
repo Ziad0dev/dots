@@ -35,7 +35,6 @@ DEFAULT_X_LINKS: list[JsonDict] = [
     {"name": "X Home", "handle": "x.com/home", "group": "feed", "url": "https://x.com/home"},
     {"name": "X Bookmarks", "handle": "saved", "group": "feed", "url": "https://x.com/i/bookmarks"},
     {"name": "Andrej Karpathy", "handle": "@karpathy", "group": "ai", "url": "https://x.com/karpathy"},
-    {"name": "Anthropic", "handle": "@AnthropicAI", "group": "ai", "url": "https://x.com/AnthropicAI"},
     {"name": "Google DeepMind", "handle": "@GoogleDeepMind", "group": "ai", "url": "https://x.com/GoogleDeepMind"},
     {"name": "OpenAI", "handle": "@OpenAI", "group": "ai", "url": "https://x.com/OpenAI"},
     {"name": "Demis Hassabis", "handle": "@demishassabis", "group": "ai", "url": "https://x.com/demishassabis"},

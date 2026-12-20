@@ -9,20 +9,19 @@ let
   cfg = config.dots.greeter;
   themeDir = ../config/themes + "/${cfg.theme}";
   greeterSrc = ../config/quickshell/greeter;
-  nixosArt = ../config/quickshell/rise/NixosArt.js;
+  nixosLogo = ../config/quickshell/rise/assets/nixos-logo.png;
+  logoTintShader = ../config/quickshell/rise/shaders/logo-tint.frag.qsb;
 
   greeterPkg =
     pkgs.runCommand "dots-quickshell-greeter"
       {
-        nativeBuildInputs = [
-          pkgs.jq
-          pkgs.imagemagick
-        ];
+        nativeBuildInputs = [ pkgs.jq ] ++ lib.optional cfg.wallpaper pkgs.imagemagick;
       }
       ''
-        mkdir -p "$out/greeter" "$out/rise"
+        mkdir -p "$out/greeter"
         cp ${greeterSrc}/*.qml "$out/greeter/"
-        cp ${nixosArt} "$out/rise/NixosArt.js"
+        cp ${nixosLogo} "$out/greeter/nixos-logo.png"
+        cp ${logoTintShader} "$out/greeter/logo-tint.frag.qsb"
 
         set -a
         . ${themeDir}/colors.sh
@@ -57,16 +56,61 @@ let
 
   hyprPkg = config.programs.hyprland.package;
 
-  greeterHyprConf = pkgs.writeText "dots-greeter-hypr.conf" ''
-    misc {
-      disable_hyprland_logo = true
-      disable_splash_rendering = true
-      background_color = 0x161616
-    }
-    animations {
-      enabled = false
-    }
-    exec-once = ${lib.getExe pkgs.quickshell} -p ${greeterPkg}/greeter/shell.qml; ${hyprPkg}/bin/hyprctl dispatch exit
+  greeterHyprConf = pkgs.writeText "dots-greeter-hypr.lua" ''
+    hl.config({
+      misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        disable_autoreload = true,
+        force_default_wallpaper = 0,
+        background_color = 0x161616,
+        vrr = 0,
+      },
+      animations = {
+        enabled = false,
+      },
+      decoration = {
+        blur = { enabled = false },
+        shadow = { enabled = false },
+      },
+      xwayland = {
+        enabled = false,
+      },
+      ecosystem = {
+        no_update_news = true,
+        no_donation_nag = true,
+      },
+      debug = {
+        disable_logs = true,
+      },
+      input = {
+        follow_mouse = 1,
+      },
+    })
+
+    -- Optional root-owned machine-local monitor layout (same table format as
+    -- ~/.config/dots-local/hypr/monitors.lua, kept out of the public repo).
+    -- Kept under /etc/dots (root-owned) rather than user-writable /var/lib/dots-theme
+    -- so the greeter user never executes user-writable Lua.
+    local ok, profiles = pcall(dofile, "/etc/dots/greeter-monitors.lua")
+    if ok and type(profiles) == "table" then
+      for _, m in ipairs(profiles) do
+        if type(m) == "table" and type(m.output) == "string" then
+          hl.monitor({
+            output = m.output,
+            mode = m.mode or "highrr",
+            position = m.position or "auto",
+            scale = m.scale or "auto",
+            transform = m.transform,
+          })
+        end
+      end
+    end
+    hl.monitor({ output = "", mode = "highrr", position = "auto", scale = "auto" })
+
+    hl.on("hyprland.start", function()
+      hl.exec_cmd([[${pkgs.runtimeShell} -c '${lib.getExe pkgs.quickshell} -p ${greeterPkg}/greeter/shell.qml; ${hyprPkg}/bin/hyprctl eval "hl.dispatch(hl.dsp.exit())"']])
+    end)
   '';
 
   mkSessionWrapper =
@@ -88,11 +132,19 @@ let
       pkgs.quickshell
     ];
     text = ''
+      # Keep the greeter compositor lean: skip systemd graphical-session target
+      # activation (portals, PipeWire, user units) and session D-Bus/AT-SPI.
+      export HYPRLAND_NO_SD_VARS=1
+      export HYPRLAND_NO_SD_NOTIFY=1
+      export HYPRLAND_NO_SD_TARGET=1
+      unset DBUS_SESSION_BUS_ADDRESS
+      export QT_NO_ACCESSIBILITY=1
       export XCURSOR_THEME="Bibata-Modern-Classic"
       export XCURSOR_SIZE="24"
       export XCURSOR_PATH="/run/current-system/sw/share/icons"
       export DOTS_GREETER_USER=${lib.escapeShellArg username}
       export DOTS_GREETER_LIVE=${if cfg.live then "1" else "0"}
+      export DOTS_GREETER_WALLPAPER=${if cfg.wallpaper then "1" else "0"}
       export DOTS_GREETER_CMD=${lib.escapeShellArg (toString hyprSessionCmd)}
       export DOTS_GREETER_LABEL="Hyprland"
       ${lib.optionalString config.programs.sway.enable ''
@@ -119,8 +171,8 @@ in
 
     wallpaper = lib.mkOption {
       type = lib.types.bool;
-      default = true;
-      description = "Bake a pre-blurred copy of the theme wallpaper behind the greeter.";
+      default = false;
+      description = "Show a dimmed, blurred wallpaper behind the greeter instead of the flat Omarchy theme background.";
     };
 
     live = lib.mkOption {

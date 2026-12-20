@@ -16,16 +16,17 @@ Item {
     property color err: "#ee5396"
     property color warn: "#ffe97b"
     property string wallpaper: ""
+    property string output: ""
     property string mono: "JetBrainsMono Nerd Font"
 
     property string _defaultsRaw: ""
     property string _liveRaw: ""
     readonly property bool liveEnabled: Quickshell.env("DOTS_GREETER_LIVE") !== "0"
+    readonly property bool wallpaperEnabled: Quickshell.env("DOTS_GREETER_WALLPAPER") === "1"
 
-    readonly property color dim: mix(fg, bg, 0.38)
+    readonly property color dim: mix(fg, bg, 0.40)
     readonly property color muted: mix(fg, bg, 0.62)
-    readonly property color surface: mix(bg, fg, 0.08)
-    readonly property color frameEdge: mix(accent, bg, 0.45)
+    readonly property color surface: mix(bg, fg, 0.06)
 
     function mix(a: color, b: color, w: real): color {
         return Qt.rgba(
@@ -53,9 +54,16 @@ Item {
             accent = _hexOr(String(j.accent || ""), accent)
             err = _hexOr(String(j.error || ""), err)
             warn = _hexOr(String(j.warn || ""), warn)
-            const wp = String(j.wallpaper || "")
-            if (wp === "file:///var/lib/dots-theme/wallpaper.jpg" || (allowAnyLocalWallpaper && wp.startsWith("file://"))) {
-                wallpaper = wp
+            if (typeof j.output === "string" && /^[A-Za-z0-9._-]+$/.test(j.output)) {
+                output = j.output
+            }
+            if (wallpaperEnabled) {
+                const wp = String(j.wallpaper || "")
+                if (wp === "file:///var/lib/dots-theme/wallpaper.jpg" || (allowAnyLocalWallpaper && wp.startsWith("file://"))) {
+                    wallpaper = wp
+                }
+            } else {
+                wallpaper = ""
             }
         } catch (e) {
         }

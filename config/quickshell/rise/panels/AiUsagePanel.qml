@@ -6,8 +6,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// AI usage panel: Claude Code usage. Opened from the AI pill (AiWidget);
-// renders the same parsed cache the bar pill reads.
+// AI usage panel: Antigravity / Google Neon usage. Opened from the AI pill
+// (AiWidget); renders the same parsed cache the bar pill reads.
 PanelWindow {
     id: aiPanel
     required property QtObject root
@@ -23,8 +23,8 @@ PanelWindow {
     readonly property int barBottom: 35
     readonly property int gap: 8
 
-    // usage data: read straight from root.aiCl* (parsed once in ThemeAiUsage.qml,
-    // shared with the bar pill)
+    // usage data: read straight from root.aiAgy* / root.aiNeon* (parsed once in
+    // ThemeAiUsage.qml, shared with the bar pill)
 
     property real reveal: root.isPanelOpen("aiUsage") ? 1 : 0
     Behavior on reveal {
@@ -173,37 +173,6 @@ PanelWindow {
                             }
                         }
                     }
-
-                    Rectangle { width: parent.width; height: 1; color: root.sep }
-
-                    // ── Claude Code ──
-                    Item {
-                        width: parent.width; height: 16
-                        UiText {
-                            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                            text: "Claude Code"; color: root.ink
-                            font.family: root.mono; font.pixelSize: 12; font.weight: Font.Medium
-                        }
-                        UiText {
-                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                            text: root.aiClFresh ? "live" : "stale"
-                            color: root.aiClFresh ? root.sumi : root.sealRaw
-                            font.family: root.mono; font.pixelSize: 10
-                        }
-                    }
-                    UiText {
-                        visible: !root.aiClHas
-                        width: parent.width
-                        text: "no data — run claude"
-                        color: root.sumiHi; font.family: root.mono; font.pixelSize: 11
-                    }
-                    UsageRow { visible: root.aiClHas; label: "5h"; pct: root.aiClPct5h; dim: !root.aiClFresh }
-                    UsageRow { visible: root.aiClHas; label: "7d"; pct: root.aiClPct7d; dim: !root.aiClFresh }
-                    DetailRow { visible: root.aiClHas; k: "5h resets in"; v: root.aiFmtResetDetail(root.aiClReset5hTs) || "—" }
-                    DetailRow { visible: root.aiClHas; k: "7d resets in"; v: root.aiFmtResetDetail(root.aiClReset7dTs) || "—" }
-                    DetailRow { visible: root.aiClHas && root.aiClTokens !== ""; k: "Tokens"; v: root.aiClTokens }
-                    DetailRow { visible: root.aiClHas && root.aiClRate !== "";   k: "Rate"; v: root.aiClRate }
-                    DetailRow { visible: root.aiClHas && root.aiClToday > 0; k: "Today"; v: (root.aiClToday / 1e6).toFixed(2) + "M tok" }
 
                     Rectangle { width: parent.width; height: 1; color: root.sep }
 

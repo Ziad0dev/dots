@@ -115,7 +115,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `scripts/ai-lint.py` | Strict complexity, static typing, and discriminated-union ratchet (`--ratchet`, `--strict`, `--shrink-baseline`) |
 | `scripts/dots-install.py` | Auto-install NixOS on a new machine with `lib/disko.nix` (`nix run github:Ziad0dev/dots#install`, `pkgs/dots-install/default.nix`, `scripts/dots_install/`); see [Getting started](install.md#automated-install-on-a-new-machine-dots-install) |
 | `config/zen/zen-theme-link.sh` | Link `config/zen/*.css`, plus the rendered `dots-palette.css` and `dots-sites.css`, into every Zen profile's `chrome/`. `SRC` (default: the directory the script is in) / `ROOT` env override source and profile root. Launch Zen once first so a profile exists |
-| `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `claude-usage`, `github-inbox`, `qs-dns`, `qs-kb-fetch`, `qs-thumb` |
+| `config/quickshell/rise/scripts/*` | Bar helpers: `antigravity-usage`, `github-inbox`, `qs-dns`, `qs-kb-fetch`, `qs-thumb` |
 
 ## Fish
 
@@ -138,7 +138,6 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `gpu-free` | stop every `llama-*` unit and unload Ollama's models |
 | `omp-local` | OMP with local Qwen3.5 9B via Ollama; normal `omp` keeps its configured model |
 | `omp-inkling` | OMP with local Inkling 2 Mini (`inkling-2-mini`, 16k VRAM-safe wrapper over `hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`) via Ollama |
-| `claude-local` | Claude Code with local Qwen3.5 9B via Ollama; normal `claude` keeps its configured model |
 | `ladybird-gpu` | Launch `Ladybird --disable-sandbox` so Vulkan/ANGLE/Fontconfig work on NixOS while keeping `pkgs.ladybird` on the binary cache |
 
 Fish starts in vi mode and sources the themed fzf colours.

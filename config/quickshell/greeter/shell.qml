@@ -14,8 +14,10 @@ ShellRoot {
     readonly property string primaryLabel: Quickshell.env("DOTS_GREETER_LABEL") || "Hyprland"
     readonly property string altCmd: Quickshell.env("DOTS_GREETER_ALT_CMD") || ""
     readonly property string altLabel: Quickshell.env("DOTS_GREETER_ALT_LABEL") || ""
+    readonly property string envOutput: Quickshell.env("DOTS_GREETER_OUTPUT") || ""
 
     property int sessionIndex: 0
+    property string manualScreenName: ""
     property string pendingPassword: ""
     property string statusText: ""
     property bool authFailed: false
@@ -24,6 +26,57 @@ ShellRoot {
 
     readonly property string currentLabel: sessionIndex === 1 && altLabel.length > 0 ? altLabel : primaryLabel
     readonly property string currentCmd: sessionIndex === 1 && altCmd.length > 0 ? altCmd : primaryCmd
+    readonly property string preferredOutput: envOutput.length > 0 ? envOutput : greeterTheme.output
+
+    // Pick the primary monitor without hardcoding hardware names:
+    // 1. User click on a screen (manualScreenName)
+    // 2. Optional runtime override (DOTS_GREETER_OUTPUT or greeter.json `output`)
+    // 3. Largest monitor by pixel area (ties: landscape > origin 0,0 > leftmost)
+    readonly property ShellScreen primaryScreen: {
+        const screens = Quickshell.screens
+        if (screens.length === 0)
+            return null
+        if (manualScreenName.length > 0) {
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i].name === manualScreenName)
+                    return screens[i]
+            }
+        }
+        if (preferredOutput.length > 0) {
+            for (let i = 0; i < screens.length; i++) {
+                if (screens[i].name === preferredOutput)
+                    return screens[i]
+            }
+        }
+        let best = screens[0]
+        for (let i = 1; i < screens.length; i++) {
+            const s = screens[i]
+            const bestArea = best.width * best.height
+            const area = s.width * s.height
+            if (area !== bestArea) {
+                if (area > bestArea)
+                    best = s
+                continue
+            }
+            const bestLand = best.width >= best.height
+            const land = s.width >= s.height
+            if (land !== bestLand) {
+                if (land)
+                    best = s
+                continue
+            }
+            const bestOrigin = best.x === 0 && best.y === 0
+            const origin = s.x === 0 && s.y === 0
+            if (origin !== bestOrigin) {
+                if (origin)
+                    best = s
+                continue
+            }
+            if (s.x < best.x)
+                best = s
+        }
+        return best
+    }
 
     GreeterTheme { id: greeterTheme }
 
@@ -132,7 +185,7 @@ ShellRoot {
             WlrLayershell.namespace: "dots-greeter"
             color: greeterTheme.bg
 
-            readonly property bool isPrimary: Quickshell.screens.length === 0 || modelData === Quickshell.screens[0]
+            readonly property bool isPrimary: root.primaryScreen === null || modelData === root.primaryScreen
 
             GreeterSurface {
                 id: surface
@@ -140,6 +193,7 @@ ShellRoot {
                 theme: greeterTheme
                 username: root.defaultUser
                 sessionLabel: root.currentLabel
+                hasAltSession: root.altCmd.length > 0
                 statusText: root.statusText
                 authFailed: root.authFailed
                 authenticating: root.authenticating
@@ -148,6 +202,7 @@ ShellRoot {
                 onCycleSession: root.cycleSession()
                 onRequestReboot: root.runPower("reboot")
                 onRequestPoweroff: root.runPower("poweroff")
+                onRequestFocus: root.manualScreenName = win.modelData.name
             }
 
             Connections {
