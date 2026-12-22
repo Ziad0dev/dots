@@ -21,10 +21,10 @@ from .common import (
 
 USAGE = "usage: zen-theme-link [-h|--help]"
 
-REQUIRED_PREFS: tuple[str, ...] = (
-    "toolkit.legacyUserProfileCustomizations.stylesheets",
-    "zen.widget.linux.transparency",
-    "browser.tabs.allow_transparent_browser",
+REQUIRED_PREFS: tuple[tuple[str, bool], ...] = (
+    ("toolkit.legacyUserProfileCustomizations.stylesheets", True),
+    ("zen.widget.linux.transparency", True),
+    ("browser.tabs.allow_transparent_browser", False),
 )
 
 
@@ -133,18 +133,26 @@ def _profile_paths(ini_file: Path, root: Path) -> list[tuple[str, Path]]:
     return entries
 
 
+def _upsert_pref_line(lines: list[str], pref: str, value: bool) -> bool:
+    desired = f'user_pref("{pref}", {"true" if value else "false"});'
+    for i, line in enumerate(lines):
+        if f'"{pref}"' in line:
+            if line.strip() == desired:
+                return False
+            lines[i] = desired
+            return True
+    lines.append(desired)
+    return True
+
+
 def _ensure_user_prefs(user_js: Path) -> None:
     existing = user_js.read_text(encoding="utf-8", errors="replace") if user_js.is_file() else ""
-    missing = [
-        f'user_pref("{pref}", true);'
-        for pref in REQUIRED_PREFS
-        if pref not in existing
-    ]
-    if not missing and user_js.is_file():
-        return
-    prefix = existing if (not existing or existing.endswith("\n")) else f"{existing}\n"
-    suffix = ("\n".join(missing) + "\n") if missing else ""
-    atomic_write_text(user_js, f"{prefix}{suffix}")
+    lines = existing.splitlines()
+    changed = not user_js.is_file()
+    for pref, value in REQUIRED_PREFS:
+        changed = _upsert_pref_line(lines, pref, value) or changed
+    if changed:
+        atomic_write_text(user_js, ("\n".join(lines) + "\n") if lines else "")
 
 
 def _link_profile(prof: Path, src_dir: Path, theme_dir: Path) -> None:

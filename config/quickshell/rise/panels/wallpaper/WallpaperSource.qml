@@ -18,7 +18,6 @@ Item {
     property string phase: "idle"
     property string statusText: ""
     property string busyId: ""
-    property string pendingSavePath: ""
 
     ListModel { id: allModel }
     ListModel { id: filteredModel }
@@ -216,23 +215,23 @@ Item {
     }
 
     function downloadWallhaven(itemId: string, fullUrl: string): void {
-        if (downloadProc.running || !/^[A-Za-z0-9_-]+$/.test(itemId))
+        if (!/^[A-Za-z0-9_-]+$/.test(itemId) || !fullUrl.startsWith("https://"))
             return
         const rawExt = fullUrl.split(".").pop().split("?")[0].toLowerCase()
         const ext = /^(jpg|jpeg|png|webp)$/.test(rawExt) ? rawExt : "jpg"
-        const dir = Quickshell.env("HOME") + "/Pictures/wallpapers/wallhaven"
+        const dir = Services.WallpaperEngine.dir + "/wallhaven"
         const savePath = dir + "/" + itemId + "." + ext
-        src.busyId = itemId
-        src.pendingSavePath = savePath
         src.statusText = "Downloading " + itemId + "…"
-        downloadProc.command = [
+        // Detached so closing the lazily loaded picker does not kill the download.
+        Quickshell.execDetached([
             "bash", "-c",
             "set -euo pipefail; mkdir -p -- \"$1\"; "
-            + "curl -sS --fail --proto =https --proto-redir =https --max-time 60 -L -- \"$2\" -o \"$3.part\" "
-            + "&& mv -- \"$3.part\" \"$3\" || { rm -f -- \"$3.part\"; exit 1; }",
+            + "if [ ! -s \"$3\" ]; then "
+            + "curl -sS --fail --proto =https --proto-redir =https --max-time 60 -L -o \"$3.part\" -- \"$2\" "
+            + "&& mv -- \"$3.part\" \"$3\" || { rm -f -- \"$3.part\"; exit 1; }; fi; "
+            + "exec themectl bg set \"$3\"",
             "_", dir, fullUrl, savePath
-        ]
-        downloadProc.running = true
+        ])
     }
 
     function copyPath(path: string): void {
@@ -269,22 +268,6 @@ Item {
             if (code !== 0) {
                 src.phase = "error"
                 src.statusText = "Offline or Wallhaven unreachable"
-            }
-        }
-    }
-
-    Process {
-        id: downloadProc
-        stdinEnabled: false
-        onExited: function(code) {
-            const target = src.pendingSavePath
-            src.busyId = ""
-            src.pendingSavePath = ""
-            if (code === 0 && target !== "") {
-                Services.WallpaperEngine.set(target)
-                src.statusText = "Applied Wallhaven wallpaper"
-            } else {
-                src.statusText = "Download failed"
             }
         }
     }

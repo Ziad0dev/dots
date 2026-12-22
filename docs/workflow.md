@@ -46,9 +46,14 @@ The boot menu keeps three generations (`configurationLimit = 3`, sized for the 2
 | `nh os switch -U chaotic` | Bump nixpkgs and the CachyOS bits together |
 | `flakeup` | `nix flake update --flake ~/dots`, no switch |
 
-`nixpkgs` follows `chaotic/nixpkgs`. `nix flake update nixpkgs` is therefore always a no-op — nixpkgs moves when chaotic moves.
+`nixpkgs` follows `chaotic/nixpkgs`. `nix flake update nixpkgs` is therefore always a no-op — nixpkgs moves when chaotic moves. Keeping `nixpkgs` coupled to `chaotic` preserves Chaotic's binary cache for the CachyOS kernel and NVIDIA driver.
 
 The bar's update indicator comes from two shims: `dots-updates` compares the locked chaotic rev against chaotic-nyx's `HEAD` (cached for an hour), and `dots-update-available` flags a `flake.lock` older than seven days. Clicking it runs `dots-update`, which opens a floating terminal with `nh os switch` — it rebuilds, it does not bump inputs.
+
+### Security updates & CVEs
+
+- **CVE audit**: `bash scripts/audit.sh vulns` runs an advisory `vulnix` scan (CVSS ≥ 7) against `/run/current-system`, or against the evaluated flake derivation before switching with `DOTS_VULNS_TARGET=flake bash scripts/audit.sh vulns`. CI runs the flake scan daily and on every `flake-update.yml` PR.
+- **Urgent CVE fast-path**: bump `chaotic` first (`nh os switch -U chaotic`). If a critical fix has landed in `nixos-unstable-small` or upstream before `chaotic/nixpkgs` advances, add a self-expiring version/hash override in `lib/overlays.nix` (or temporarily pull a leaf package from `nixos-unstable-small`) rather than decoupling the main `nixpkgs` input.
 
 ## Commit checks
 
@@ -97,7 +102,7 @@ The commit-msg hook runs the same privacy check on the commit message.
 
 | Thing | Source | Regenerate |
 |---|---|---|
-| Weekly `flake.lock` PR | `.github/workflows/flake-update.yml` | automatic on Mondays, or from the Actions tab. A PR the workflow opens can't trigger other workflows, so it runs `check.yml` and `security.yml` on the PR itself and comments the result there; merge only on a passing comment |
+| Twice-weekly `flake.lock` PR | `.github/workflows/flake-update.yml` | automatic on Mondays and Thursdays, or from the Actions tab (reuses the open PR branch). A PR the workflow opens can't trigger other workflows, so it runs `check.yml` and `security.yml` on the PR itself and comments the result there; merge only on a passing comment |
 | Wiki | `docs/*.md` | automatic — `.github/workflows/wiki.yml` runs on pushes touching `docs/`, and on demand from the Actions tab |
 | CodeQL scans | `.github/workflows/codeql.yml` | automatic on pushes, PRs and weekly. It replaces GitHub's default setup (switch that off under Settings › Code security, or the uploads clash) so it can skip the bar's QML JavaScript libraries: their `.pragma library` line isn't JavaScript. A new `.js` file starting with `.pragma` goes in its `paths-ignore` |
 | Banner and theme gallery | `config/themes/*/colors.sh` | `python3 .github/scripts/gen-assets.py` after adding or editing a theme, then commit `.github/assets/*.svg` |

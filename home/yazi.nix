@@ -29,6 +29,7 @@
       ouch
       poppler-utils
       ripgrep
+      starship
       zoxide
     ];
 

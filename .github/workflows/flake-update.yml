@@ -1,12 +1,13 @@
 name: flake-update
 
-# Weekly flake.lock bump as a pull request. A PR opened with GITHUB_TOKEN does
-# not trigger other workflows, so check.yml and security.yml never run on it:
-# both run here instead, on the PR's head, and the result is posted on the PR.
+# Twice-weekly flake.lock bump as a pull request (reuses the same PR branch if
+# an earlier bump is still open). A PR opened with GITHUB_TOKEN does not trigger
+# other workflows, so check.yml and security.yml never run on it: both run here
+# instead, on the PR's head, and the result is posted on the PR.
 # That avoids a long-lived token with write access just to trigger them.
 on:
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "0 6 * * 1,4"
   workflow_dispatch:
 
 permissions: {}

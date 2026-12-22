@@ -198,18 +198,65 @@ def _extract_vuln_row(entry: JsonValue) -> VulnRow | None:
     return VulnRow(pname=pname, version=OUT_SUFFIX_RE.sub("", version), score=top, cves=cves)
 
 
-def stage_vulns() -> int:
-    heading("vulns: CVEs in /run/current-system (advisory)")
+def _resolve_flake_drv(host: str) -> str | None:
+    if not HOST_RE.match(host):
+        print(f"bad DOTS_HOST: {host}", file=sys.stderr)
+        return None
+    attr = f".#nixosConfigurations.{host}.config.system.build.toplevel.drvPath"
     proc = subprocess.run(
-        ["vulnix", "--closure", "--json", "/run/current-system"],
+        ["nix", "eval", "--raw", attr],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
+    drv = proc.stdout.strip()
+    if proc.returncode != 0 or not drv:
+        sys.stderr.write(proc.stderr)
+        print(f"vulns: nix eval failed for {attr}", file=sys.stderr)
+        return None
+    return drv
+
+
+def _resolve_vulns_cmd() -> tuple[str, list[str]] | None:
+    default_target = "system" if Path("/run/current-system").exists() else "flake"
+    target = os.environ.get("DOTS_VULNS_TARGET") or default_target
+    if target == "system":
+        return ("/run/current-system", ["vulnix", "--closure", "--json", "/run/current-system"])
+    if target != "flake":
+        print(f"bad DOTS_VULNS_TARGET: {target} (expected 'system' or 'flake')", file=sys.stderr)
+        return None
+    host = os.environ.get("DOTS_HOST", "nixos")
+    drv = _resolve_flake_drv(host)
+    return (f"flake:{host} (.drv)", ["vulnix", "--json", drv]) if drv else None
+
+
+def _parse_vuln_items(proc: subprocess.CompletedProcess[str]) -> list[JsonValue] | None:
+    raw_out = proc.stdout.strip()
+    if not raw_out and proc.returncode != 0:
+        sys.stderr.write(proc.stderr)
+        print("vulns: vulnix returned no data (advisory; continuing)", file=sys.stderr)
+        return None
+    try:
+        loaded = parse_json(raw_out or "[]")
+    except json.JSONDecodeError:
+        sys.stderr.write(proc.stderr)
+        print("vulns: vulnix returned invalid JSON (advisory; continuing)", file=sys.stderr)
+        return None
+    return loaded if isinstance(loaded, list) else []
+
+
+def stage_vulns() -> int:
+    resolved = _resolve_vulns_cmd()
+    if resolved is None:
+        return 1
+    label, cmd = resolved
+    heading(f"vulns: CVEs in {label} (advisory)")
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+    items = _parse_vuln_items(proc)
+    if items is None:
+        return 0
     print("CVSS>=7, deduplicated. Verify before panicking (nixpkgs backports fixes).\n")
-    loaded = parse_json(proc.stdout or "[]")
-    items = loaded if isinstance(loaded, list) else []
     best: dict[str, VulnRow] = {}
     for raw in items:
         row = _extract_vuln_row(raw)

@@ -8,8 +8,8 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # weekly: new scanner rules can flag old code
-    - cron: "0 7 * * 1"
+    # daily: catch new scanner rules and newly disclosed CVEs promptly
+    - cron: "0 7 * * *"
   workflow_dispatch:
   # flake-update.yml runs this on its lock PR, which can't trigger it
   workflow_call:
@@ -73,3 +73,19 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
       - run: bash scripts/audit.sh policy
+
+  # Advisory CVE scan of the evaluated NixOS toplevel .drvPath (no build).
+  # Skipped on ordinary pushes/PRs to avoid hammering NVD feeds on every commit;
+  # flake-update.yml calls this under schedule/workflow_dispatch, so it runs there too.
+  vulns:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@bb0495a1086c46893eee56f32fd192dfe4a15bb9 # v32.0.0
+      - env:
+          DOTS_VULNS_TARGET: flake
+        run: bash scripts/audit.sh vulns

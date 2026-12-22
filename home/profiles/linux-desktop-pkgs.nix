@@ -206,8 +206,5 @@ in
     ]
     ++ lib.optionals (inputs.hyprland-preview-share-picker.packages ? ${system}) [
       inputs.hyprland-preview-share-picker.packages.${system}.default
-    ]
-    ++ lib.optionals (inputs.nix-software-center.packages ? ${system}) [
-      inputs.nix-software-center.packages.${system}.nix-software-center
     ];
 }
