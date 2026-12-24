@@ -64,6 +64,27 @@
         "resample.quality" = 10;
       };
     };
+    # Discord captures desktop audio by opening a PulseAudio record stream
+    # (`discord_capture`) per non-Discord sink-input. When any app has a
+    # paused/corked stream (e.g. a background browser tab), PipeWire leaves the
+    # capture stream suspended until pipewire-pulse hits its 30 s creation
+    # timeout, causing Discord's soundshare to drop all desktop audio while it
+    # retries in a 35 s on / 30 s off loop. Keep `discord_capture` processing so
+    # it negotiates immediately even against corked streams.
+    extraConfig.pipewire-pulse."93-discord-capture" = {
+      "pulse.rules" = [
+        {
+          matches = [
+            { "application.name" = "discord_capture"; }
+          ];
+          actions = {
+            update-props = {
+              "node.always-process" = true;
+            };
+          };
+        }
+      ];
+    };
     extraConfig.client."92-hifi-resample" = {
       "stream.properties" = {
         "resample.quality" = 10;

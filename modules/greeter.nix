@@ -62,6 +62,8 @@ let
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         disable_autoreload = true,
+        -- greetd supervises the greeter session directly instead of start-hyprland
+        disable_watchdog_warning = true,
         force_default_wallpaper = 0,
         background_color = 0x161616,
         vrr = 0,

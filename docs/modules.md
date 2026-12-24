@@ -57,7 +57,7 @@ The package test for the system list: root needs it, a system service needs it, 
 | `greeter.nix` | `greetd` + Quickshell greeter (`config/quickshell/greeter/`), Omarchy-style minimal login following the live `themectl` palette (`dots.greeter.*`), plus `/var/lib/dots-theme` tmpfiles and cursor theme. See [Desktop → login](desktop.md#login-greetd) |
 | `lockscreen.nix` | `security.pam.services.quickshell-lock` — the PAM stack the Quickshell lock screen authenticates against |
 | `osd.nix` | swayosd's libinput backend (system unit + dbus), started with `graphical.target` |
-| `audio.nix` | PipeWire (ALSA incl. 32-bit, Pulse, JACK, WirePlumber), rtkit; clock allowed at 44.1/48/88.2/96/176.4/192 kHz so bit-perfect playback doesn't resample; resample quality 10 |
+| `audio.nix` | PipeWire (ALSA incl. 32-bit, Pulse, JACK, WirePlumber), rtkit; clock allowed at 44.1/48/88.2/96/176.4/192 kHz so bit-perfect playback doesn't resample; resample quality 10; `node.always-process` rule for `discord_capture` so desktop-stream audio doesn't time out against corked streams |
 | `hdr.nix` | libplacebo; `DXVK_HDR=1`, `PROTON_ENABLE_WAYLAND=1`, `PROTON_ENABLE_HDR=1` |
 | `recording.nix` | gpu-screen-recorder (with the capability wrapper), GTK front-end, the `gsr-replay` user unit, `~/Videos/Replays`. See [Desktop → recording](desktop.md#recording) |
 | `flatpak.nix` | Flatpak itself + `flatpak-nvidia-gl`; apps are in `home/flatpak.nix`. See [Services → flatpak](services.md#flatpak) |
