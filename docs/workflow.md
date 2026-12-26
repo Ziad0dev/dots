@@ -53,6 +53,7 @@ The bar's update indicator comes from two shims: `dots-updates` compares the loc
 ### Security updates & CVEs
 
 - **CVE audit**: `bash scripts/audit.sh vulns` runs an advisory `vulnix` scan (CVSS ≥ 7) against `/run/current-system`, or against the evaluated flake derivation before switching with `DOTS_VULNS_TARGET=flake bash scripts/audit.sh vulns`. CI runs the flake scan daily and on every `flake-update.yml` PR.
+- **Third-party flake diff audit**: `python3 -I scripts/flake-audit.py` fetches GitHub compare diffs for changed non-nixpkgs inputs in `flake.lock`, runs a deterministic supply-chain heuristic scan, and reviews each diff via `agy` (`gemini-4-neon-medium` by default) or a local LLM (`--backend local`, e.g. `llama-sec` / `llama-coder`).
 - **Urgent CVE fast-path**: bump `chaotic` first (`nh os switch -U chaotic`). If a critical fix has landed in `nixos-unstable-small` or upstream before `chaotic/nixpkgs` advances, add a self-expiring version/hash override in `lib/overlays.nix` (or temporarily pull a leaf package from `nixos-unstable-small`) rather than decoupling the main `nixpkgs` input.
 
 ## Commit checks

@@ -156,12 +156,14 @@ def _write_real_file(path: Path, content: str) -> None:
 def _write_dconf(eff: dict[str, str]) -> None:
     if which("dconf") is None:
         return
-    writes = (
+    writes = [
         ("gtk-theme", _gv(eff["gtk"])),
         ("icon-theme", _gv(eff["icons"])),
         ("cursor-theme", _gv(eff["cursor"])),
         ("cursor-size", eff["cursor_size"]),
-    )
+    ]
+    if os.environ.get("CLEARSTEM_MODE", "") not in ("", "stock"):
+        writes.extend([("font-antialiasing", _gv("grayscale")), ("font-hinting", _gv("none"))])
     for key, val in writes:
         run_cmd(["dconf", "write", f"{DCONF_PREFIX}/{key}", val], check=False)
     for dkey, fam, sz in (
@@ -176,18 +178,19 @@ def _write_dconf(eff: dict[str, str]) -> None:
 
 def _write_gtk_ini(eff: dict[str, str]) -> None:
     dark = "0" if _scheme() == "light" else "1"
+    hintless = os.environ.get("CLEARSTEM_MODE", "") not in ("", "stock")
     cfg = xdg_config_home()
     for ver in ("3", "4"):
         lines = ["[Settings]", f"gtk-application-prefer-dark-theme={dark}"]
         if ver == "3":
             lines.append(f"gtk-theme-name={eff['gtk']}")
-        lines.extend([
-            f"gtk-icon-theme-name={eff['icons']}",
-            f"gtk-cursor-theme-name={eff['cursor']}",
-            f"gtk-cursor-theme-size={eff['cursor_size']}",
-        ])
+        lines.extend([f"gtk-icon-theme-name={eff['icons']}", f"gtk-cursor-theme-name={eff['cursor']}", f"gtk-cursor-theme-size={eff['cursor_size']}"])
         if eff["font"]:
             lines.append(f"gtk-font-name={eff['font']} {eff['font_size']}")
+        if hintless:
+            lines.extend(["gtk-xft-antialias=1", "gtk-xft-hinting=0", "gtk-xft-hintstyle=hintnone", "gtk-xft-rgba=none"])
+            if ver == "4":
+                lines.extend(["gtk-hint-font-metrics=0", "gtk-font-rendering=manual"])
         _write_real_file(cfg / f"gtk-{ver}.0" / "settings.ini", "\n".join(lines) + "\n")
 
 

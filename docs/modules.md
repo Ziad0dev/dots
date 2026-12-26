@@ -59,6 +59,7 @@ The package test for the system list: root needs it, a system service needs it, 
 | `osd.nix` | swayosd's libinput backend (system unit + dbus), started with `graphical.target` |
 | `audio.nix` | PipeWire (ALSA incl. 32-bit, Pulse, JACK, WirePlumber), rtkit; clock allowed at 44.1/48/88.2/96/176.4/192 kHz so bit-perfect playback doesn't resample; resample quality 10; `node.always-process` rule for `discord_capture` so desktop-stream audio doesn't time out against corked streams |
 | `hdr.nix` | libplacebo; `DXVK_HDR=1`, `PROTON_ENABLE_WAYLAND=1`, `PROTON_ENABLE_HDR=1` |
+| `clearstem.nix` | Opt-in (`dots.clearstem.*`, enabled on `nixos`) [Clearstem](https://github.com/aurora-silicon/clearstem) macOS-style text rendering: FreeType TrueType stem darkening + Cairo/GTK4 linear-light glyph blending swapped via `system.replaceDependencies.replacements` (no mass rebuild), hintless grayscale Fontconfig, and native FreeType outlines in Qt6/Quickshell (`QML_DISABLE_DISTANCEFIELD=1`) |
 | `recording.nix` | gpu-screen-recorder (with the capability wrapper), GTK front-end, the `gsr-replay` user unit, `~/Videos/Replays`. See [Desktop → recording](desktop.md#recording) |
 | `flatpak.nix` | Flatpak itself + `flatpak-nvidia-gl`; apps are in `home/flatpak.nix`. See [Services → flatpak](services.md#flatpak) |
 | `foreign.nix` | Running non-Nix binaries: nix-ld, AppImage binfmt, an `fhs` shell, distrobox, steam-run. See [Development → foreign binaries](development.md#foreign-binaries) |

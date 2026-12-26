@@ -416,7 +416,7 @@ From `home/desktop-tools/default.nix`:
 
 ## Screen sharing
 
-xdg-desktop-portal-hyprland with [hyprland-preview-share-picker](https://github.com/WhySoBad/hyprland-preview-share-picker) as its picker (`config/hypr/xdph.conf`), capped at 120 fps. Picker layout in `config/hyprland-preview-share-picker/`.
+xdg-desktop-portal-hyprland with [hyprland-preview-share-picker](https://github.com/WhySoBad/hyprland-preview-share-picker) as its picker (`config/hypr/xdph.conf`), capped at 120 fps and using `force_shm = true` so PipeWire/GStreamer consumers don't misread tiled DMA-BUF modifiers. Picker layout in `config/hyprland-preview-share-picker/`.
 
 ## Login (greetd)
 

@@ -28,10 +28,13 @@ type JsonValue = bool | int | float | str | list[JsonValue] | dict[str, JsonValu
 SOCK = os.environ.get("DOTS_CANARY_SOCKET", "/run/dots-canary/alerts")
 PORTS_ENV = os.environ.get("DOTS_CANARY_PORTS", "2222,8888,3389")
 AUDIT_KEY = os.environ.get("DOTS_CANARY_AUDIT_KEY", "dots_canary")
+PERSIST_AUDIT_KEY = os.environ.get("DOTS_CANARY_PERSIST_KEY", "dots_canary_persist")
+PERSIST_BIN = os.environ.get("DOTS_CANARY_PERSIST_BIN", "")
 WEBHOOK_FILE = os.environ.get("DOTS_CANARY_WEBHOOK_FILE", "")
 MAX_CLIENTS = 8
 MAX_READ_BYTES = 512
 ALERT_COOLDOWN_S = 5.0
+PERSIST_DEBOUNCE_S = 2.0
 AUDIT_FIELD_RE = re.compile(r'(\b\w+)=("([^"]*)"|(\S+))')
 AUDIT_ID_RE = re.compile(r"audit\(([^)]+)\)")
 
@@ -49,6 +52,50 @@ BANNERS: dict[int, bytes] = {
 
 clients: set[asyncio.StreamWriter] = set()
 last_alert: dict[str, float] = {}
+_persist_task: asyncio.Task[None] | None = None
+
+
+def _parse_persist_findings(stdout: bytes) -> list[dict[str, JsonValue]]:
+    try:
+        data: JsonValue = json.loads(stdout.decode("utf-8", errors="replace"))
+    except json.JSONDecodeError:
+        return []
+    raw = data.get("findings") if isinstance(data, dict) else None
+    return [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+
+
+async def _check_system_persistence() -> None:
+    if not PERSIST_BIN:
+        return
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            PERSIST_BIN, "--system-only", "--json",
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=10.0)
+    except (OSError, TimeoutError) as exc:
+        print(f"dots-canary: system persist check failed: {exc}", file=sys.stderr, flush=True)
+        return
+    for item in _parse_persist_findings(stdout):
+        path = str(item.get("path", "(unknown)"))
+        detail = str(item.get("detail", "unexpected system persistence entry"))
+        await emit_alert("persistence", f"syspersist:{path}", "System Persistence Tampering", f"{path}: {detail}")
+
+
+async def _debounced_persist_check() -> None:
+    await asyncio.sleep(PERSIST_DEBOUNCE_S)
+    event = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "kind": "persist_check", "title": "Persistence Directory Modified", "detail": "Kernel audit observed a write to a watched persistence path"}
+    _broadcast_line((json.dumps(event) + "\n").encode("utf-8"))
+    await _check_system_persistence()
+
+
+def schedule_persist_check() -> None:
+    global _persist_task
+    if _persist_task is not None and not _persist_task.done():
+        _persist_task.cancel()
+    _persist_task = asyncio.create_task(_debounced_persist_check())
 
 
 def parse_ports(raw: str) -> list[int]:
@@ -198,6 +245,9 @@ async def _process_audit_line(raw: bytes, pending: dict[str, dict[str, str]]) ->
         rec = pending.setdefault(ev_id, {})
         rec.update(fields)
         rec["__matched"] = "1"
+    elif fields.get("key") == PERSIST_AUDIT_KEY:
+        schedule_persist_check()
+        return
     elif ev_id and ev_id in pending and "name" in fields:
         pending[ev_id]["name"] = fields["name"]
     await _flush_matched_audit(ev_id, pending)

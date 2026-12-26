@@ -235,15 +235,18 @@ dots-daw status
 
 ## Canary tripwires
 
-`modules/canary.nix` (`dots.canary.*`) provides native Canarytokens / OpenCanary-style intrusion detection for the OS and LAN:
+`modules/canary.nix` (`dots.canary.*`) provides native Canarytokens / OpenCanary-style intrusion detection and persistence monitoring for the OS and LAN:
 
 - **OS file tripwires:** Kernel audit rules (`security.audit.rules`, key `dots_canary`) watch decoy files (`~/.ssh/id_rsa_prod`, `~/.config/dots-canary/aws-prod.env`, `~/.config/dots-canary/passwords.kdbx`, automatically excluded from Restic backups) and log the exact PID, UID, executable, and path to journald.
+- **Persistence integrity monitoring (`dots.canary.watchPersistence`):** Kernel audit rules (key `dots_canary_persist`) watch `~/.config/systemd/user`, `~/.local/share/systemd/user`, `~/.config/autostart`, `~/.config/fish/conf.d`, `/etc/systemd`, and `/var/lib/systemd/linger`. On any write (debounced), on login, and every 10 minutes, `dots-canary-persist` checks those directories, shell startup files, `/etc/cron*`, and the `/nix/store` read-only mount, alerting immediately on any regular file or non-`/nix/store` symlink. Intentional local entries can be allowlisted via `dots.canary.allowedPersistencePaths` or one path per line in `~/.config/dots-local/canary-persist-allow`.
 - **LAN honeypot:** `dots-canary.service` (sandboxed static system user `dots-canary`, LAN/loopback-only egress unless `webhookUrlFile` is set) listens on decoy TCP ports `2222` (fake SSH), `8888` (fake HTTP 401 admin), and `3389` (RDP) opened only on `dots.lanInterface`.
-- **Alerts:** Broadcast over `/run/dots-canary/alerts` to `dots-canary-notify.service` for urgent desktop notifications (`notify-send -u critical`), logged to `journalctl -u dots-canary`, and optionally POSTed to an ntfy or Discord webhook via `dots.canary.webhookUrlFile` (e.g. `/run/secrets/canary-webhook` loaded via `LoadCredential`).
+- **Alerts:** Broadcast over `/run/dots-canary/alerts` to `dots-canary-notify.service` for urgent desktop notifications (`notify-send -u critical`), logged to `journalctl -u dots-canary` (and `journalctl --user -u dots-canary-notify`), and optionally POSTed to an ntfy or Discord webhook via `dots.canary.webhookUrlFile` (e.g. `/run/secrets/canary-webhook` loaded via `LoadCredential`).
 
 ```fish
-dots-canary status    # show decoy files, LAN ports, service state, and recent alerts
-dots-canary test      # trip one file decoy and one port decoy to verify alerting
+dots-canary status        # show decoy files, persistence status, LAN ports, and recent alerts
+dots-canary audit         # run a full persistence & /nix/store read-only mount audit
+dots-canary verify-store  # run nix-store --verify --check-contents at idle priority
+dots-canary test          # trip one file decoy and one port decoy to verify alerting
 ```
 
 ## Containers and VMs

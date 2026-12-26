@@ -62,8 +62,6 @@ let
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         disable_autoreload = true,
-        -- greetd supervises the greeter session directly instead of start-hyprland
-        disable_watchdog_warning = true,
         force_default_wallpaper = 0,
         background_color = 0x161616,
         vrr = 0,
@@ -153,7 +151,9 @@ let
         export DOTS_GREETER_ALT_CMD=${lib.escapeShellArg (toString swaySessionCmd)}
         export DOTS_GREETER_ALT_LABEL="Sway"
       ''}
-      exec ${hyprPkg}/bin/Hyprland --config ${greeterHyprConf}
+      # Launch through start-hyprland so Hyprland has a watchdog FD and does
+      # not show the "debugging environment" warning on the login screen.
+      exec ${hyprPkg}/bin/start-hyprland --no-nixgl --path ${hyprPkg}/bin/Hyprland -- --config ${greeterHyprConf}
     '';
   };
 in

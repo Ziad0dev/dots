@@ -193,11 +193,12 @@ in
           # NVIDIA VA-API video decode (nvidia-vaapi-driver) so Twitch offers all qualities;
           # only set the NVIDIA env vars when the driver is loaded so non-NVIDIA hosts still work.
           # Chromium honours only ONE --enable-features / --disable-features switch, so keep each merged.
+          # Omit WaylandWindowDecorations: under Hyprland it leaves a white top bar in fullscreen.
           wrapProgram $out/bin/helium \
             --run 'if [ -d /sys/module/nvidia ]; then export LIBVA_DRIVER_NAME=nvidia NVD_BACKEND=direct; fi' \
             --add-flags "--ozone-platform-hint=auto --force-color-profile=srgb" \
-            --add-flags "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,VaapiOnNvidiaGPUs,WaylandWindowDecorations" \
-            --add-flags "--disable-features=WaylandWpColorManagerV1"
+            --add-flags "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,VaapiOnNvidiaGPUs" \
+            --add-flags "--disable-features=WaylandWpColorManagerV1,WaylandWindowDecorations"
         '';
       })
     ]

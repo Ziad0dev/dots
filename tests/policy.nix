@@ -193,6 +193,16 @@ let
       )
     ) "sshd is enabled with password/PAM auth or root login allowed")
     (when cfg.security.sudo.wheelNeedsPassword "sudo no longer asks wheel users for a password")
+    (when (cfg.security.sudo.execWheelOnly or false
+    ) "sudo is executable by non-wheel users (security.sudo.execWheelOnly is off)")
+    (when (
+      !(get [ "loader" "systemd-boot" "enable" ] false cfg.boot)
+      || !(get [ "loader" "systemd-boot" "editor" ] true cfg.boot)
+    ) "systemd-boot kernel command-line editor is enabled (allows init=/bin/sh boot bypass)")
+    (when (
+      !(cfg ? dots && cfg.dots ? canary)
+      || ((cfg.dots.canary.enable or false) && (cfg.dots.canary.watchPersistence or false))
+    ) "dots.canary or its persistence watcher is disabled")
     (when (
       !anyOf (
         r: anyOf (c: c.command == "ALL" && elem "NOPASSWD" (c.options or [ ])) (r.commands or [ ])

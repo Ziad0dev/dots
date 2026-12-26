@@ -65,6 +65,10 @@
     );
 
   dots.recording.monitor = "DP-1";
+  dots.clearstem = {
+    enable = true;
+    preset = "oled";
+  };
   dots.lanInterface = "enp5s0";
   # download bufferbloat (modules/sqm.nix): shaped here, since the gateway's
   # Smart Queues can't do a full gigabit

@@ -35,8 +35,14 @@ let
     text = ''exec ${pkgs.python3}/bin/python3 -I ${../scripts/dots-canary-notify.py} "$@"'';
   };
 
+  persistChecker = pkgs.writeShellApplication {
+    name = "dots-canary-persist";
+    text = ''exec ${pkgs.python3}/bin/python3 -I ${../scripts/dots-canary-persist.py} "$@"'';
+  };
+
   hasWebhook = cfg.webhookUrlFile ? file;
   portsCsv = lib.concatMapStringsSep "," toString cfg.lanPorts;
+  allowLines = lib.concatStringsSep "\n" cfg.allowedPersistencePaths;
   firstPort = if cfg.lanPorts == [ ] then "" else toString (builtins.head cfg.lanPorts);
   firstFile = if cfg.watchFiles == [ ] then "" else builtins.head cfg.watchFiles;
 
@@ -46,9 +52,12 @@ let
       coreutils
       gnugrep
       netcat-openbsd
+      nix
       systemd
+      util-linux
     ];
     text = ''
+      export DOTS_CANARY_PERSIST_ALLOW=${lib.escapeShellArg allowLines}
       case "''${1:-status}" in
         status)
           printf 'Service:  %s (notify: %s)\n' \
@@ -57,8 +66,17 @@ let
           printf 'LAN ports (%s): %s\n' ${lib.escapeShellArg config.dots.lanInterface} ${lib.escapeShellArg portsCsv}
           printf 'Decoy files:\n'
           ${lib.concatMapStringsSep "\n" (f: ''printf '  %s\n' ${lib.escapeShellArg f}'') cfg.watchFiles}
+          printf '\n'
+          ${persistChecker}/bin/dots-canary-persist || true
           printf '\nRecent alerts:\n'
           journalctl -u dots-canary -n 50 --no-pager 2>/dev/null | grep 'CANARY \[' | tail -n 15 || echo '  (none yet)'
+          ;;
+        audit)
+          exec ${persistChecker}/bin/dots-canary-persist "''${@:2}"
+          ;;
+        verify-store)
+          echo "Verifying /nix/store contents against the Nix DB at idle priority..."
+          exec nice -n 19 ionice -c 3 nix-store --verify --check-contents
           ;;
         test)
           ${lib.optionalString (firstFile != "") ''
@@ -73,7 +91,7 @@ let
           ''}
           ;;
         *)
-          echo "usage: dots-canary [status|test]" >&2
+          echo "usage: dots-canary [status|audit|verify-store|test]" >&2
           exit 2
           ;;
       esac
@@ -106,6 +124,18 @@ in
         "/home/${username}/.config/dots-canary/passwords.kdbx"
       ];
       description = "Decoy file paths watched by kernel audit (-p rwa -k dots_canary) and excluded from Restic backups.";
+    };
+
+    watchPersistence = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Watch user and system persistence paths (systemd units, autostart, fish conf.d, shell rc, linger, /nix/store ro mount) for non-/nix/store entries.";
+    };
+
+    allowedPersistencePaths = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "/.*");
+      default = [ ];
+      description = "Declarative allowlist of non-/nix/store persistence paths that should not trigger alerts. Machine-local entries can also be placed in ~/.config/dots-local/canary-persist-allow.";
     };
 
     webhookUrlFile = lib.mkOption {
@@ -144,18 +174,37 @@ in
     # Kernel audit rules emit straight to journald (_TRANSPORT=audit) with no
     # extra auditd daemon needed.
     security.audit.enable = true;
-    security.audit.rules = map (p: "-w ${p} -p rwa -k dots_canary") cfg.watchFiles;
+    security.audit.rules =
+      map (p: "-w ${p} -p rwa -k dots_canary") cfg.watchFiles
+      ++ lib.optionals cfg.watchPersistence [
+        "-w /home/${username}/.config/systemd/user -p wa -k dots_canary_persist"
+        "-w /home/${username}/.local/share/systemd/user -p wa -k dots_canary_persist"
+        "-w /home/${username}/.config/autostart -p wa -k dots_canary_persist"
+        "-w /home/${username}/.config/fish/conf.d -p wa -k dots_canary_persist"
+        "-w /etc/systemd -p wa -k dots_canary_persist"
+        "-w /var/lib/systemd/linger -p wa -k dots_canary_persist"
+      ];
 
     # Never let Restic trip the OS file decoys during daily backups.
     services.restic.backups.home.exclude = cfg.watchFiles;
 
-    # Seed realistic, collision-free decoy files once (mode 0600, never overwritten).
+    # Seed realistic, collision-free decoy files once (mode 0600, never overwritten),
+    # and ensure watched persistence directories exist so auditctl -w never fails.
     systemd.tmpfiles.rules = [
       "d /home/${username}/.ssh 0700 ${username} users -"
       "d /home/${username}/.config/dots-canary 0700 ${username} users -"
       "f /home/${username}/.ssh/id_rsa_prod 0600 ${username} users - # canary decoy SSH key — do not use\\n"
       "f /home/${username}/.config/dots-canary/aws-prod.env 0600 ${username} users - # canary decoy — do not use\\nAWS_PROFILE=prod-canary\\n"
       "f /home/${username}/.config/dots-canary/passwords.kdbx 0600 ${username} users - canary-decoy-vault\\n"
+    ]
+    ++ lib.optionals cfg.watchPersistence [
+      "d /home/${username}/.config/systemd 0755 ${username} users -"
+      "d /home/${username}/.config/systemd/user 0755 ${username} users -"
+      "d /home/${username}/.local/share/systemd 0755 ${username} users -"
+      "d /home/${username}/.local/share/systemd/user 0755 ${username} users -"
+      "d /home/${username}/.config/autostart 0755 ${username} users -"
+      "d /home/${username}/.config/fish 0700 ${username} users -"
+      "d /home/${username}/.config/fish/conf.d 0700 ${username} users -"
     ];
 
     # Open decoy ports on the LAN interface only, never globally.
@@ -165,7 +214,13 @@ in
       description = "OS and LAN canary tripwire daemon";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
-      environment.DOTS_CANARY_PORTS = portsCsv;
+      environment = {
+        DOTS_CANARY_PORTS = portsCsv;
+        DOTS_CANARY_PERSIST_ALLOW = allowLines;
+      }
+      // lib.optionalAttrs cfg.watchPersistence {
+        DOTS_CANARY_PERSIST_BIN = "${persistChecker}/bin/dots-canary-persist";
+      };
       serviceConfig =
         import ../lib/hardening.nix
         // {
@@ -218,6 +273,12 @@ in
       description = "Desktop alert notifier for dots-canary";
       partOf = [ "graphical-session.target" ];
       wantedBy = [ "graphical-session.target" ];
+      environment = {
+        DOTS_CANARY_PERSIST_ALLOW = allowLines;
+      }
+      // lib.optionalAttrs cfg.watchPersistence {
+        DOTS_CANARY_PERSIST_BIN = "${persistChecker}/bin/dots-canary-persist";
+      };
       serviceConfig = {
         ExecStart = "${notifier}/bin/dots-canary-notify";
         Restart = "on-failure";
