@@ -14,6 +14,7 @@ function actions() {
         { name: "Themes", comment: "theme / wallpaper drawer", glyph: "\uE40A", op: "popup", arg: "drawer" },
         { name: "Wallpapers", comment: "wallpaper picker", glyph: "\uE1BC", op: "picker", arg: "wallpaper" },
         { name: "Clipboard", comment: "clipboard history", glyph: "\uE14F", op: "popup", arg: "clipboard" },
+        { name: "All apps", comment: "fullscreen GNOME-style app grid (SUPER+CTRL+A)", glyph: "apps", op: "popup", arg: "appGrid" },
         { name: "Overview", comment: "all workspaces", glyph: "\uE9B0", op: "popup", arg: "overview" },
         { name: "Control panel", comment: "bar control panel", glyph: "\uE8B8", op: "popup", arg: "control" },
         { name: "Screenshot", comment: "select a region", glyph: "\uF7D2", op: "later", cmd: ["dots-shot", "region"] },

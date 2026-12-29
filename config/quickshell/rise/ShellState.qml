@@ -15,7 +15,7 @@ ShellAnchors {
     property string panelArg: ""
     readonly property bool anyPopupVisible: activePanel !== ""
     readonly property bool keyboardPopupVisible: [
-        "launcher", "clipboard", "aiDrawer", "wallpaperPicker", "keybinds",
+        "launcher", "appGrid", "clipboard", "aiDrawer", "wallpaperPicker", "keybinds",
         "notes", "settings", "network", "bluetooth", "reminder", "worldClock", "discover"
     ].indexOf(activePanel) >= 0
 

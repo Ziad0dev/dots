@@ -202,14 +202,19 @@ def _resolve_flake_drv(host: str) -> str | None:
     if not HOST_RE.match(host):
         print(f"bad DOTS_HOST: {host}", file=sys.stderr)
         return None
-    attr = f".#nixosConfigurations.{host}.config.system.build.toplevel.drvPath"
-    proc = subprocess.run(
-        ["nix", "eval", "--raw", attr],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
+    attr = f".#nixosConfigurations.{host}"
+    # Strip system.replaceDependencies.replacements to avoid IFD forcing a full
+    # system build at eval time (which fails in CI on requireFile packages).
+    apply_expr = (
+        "cfg: (cfg.extendModules { modules = [ "
+        "({ lib, ... }: { system.replaceDependencies.replacements = lib.mkForce [ ]; }) "
+        "]; }).config.system.build.toplevel.drvPath"
     )
+    cmd = [
+        "nix", "eval", "--raw", "--option", "allow-import-from-derivation", "false",
+        attr, "--apply", apply_expr,
+    ]
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     drv = proc.stdout.strip()
     if proc.returncode != 0 or not drv:
         sys.stderr.write(proc.stderr)

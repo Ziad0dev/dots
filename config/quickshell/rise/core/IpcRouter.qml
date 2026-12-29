@@ -80,6 +80,7 @@ Item {
     }
 
     IpcHandler { target: "overview"; function toggle(): void { router.theme.togglePanel("overview", "") } }
+    IpcHandler { target: "apps"; function toggle(): void { router.theme.togglePanel("appGrid", "") } }
     IpcHandler { target: "clipboard"; function toggle(): void { router.theme.togglePanel("clipboard", "") } }
     IpcHandler {
         target: "notifications"

@@ -176,8 +176,8 @@ PanelWindow {
                 dock: dock
                 slot: 0
                 glyph: "apps"
-                label: "Apps"
-                onPicked: Quickshell.execDetached(["qs", "-c", "rise", "ipc", "call", "launcher", "toggle"])
+                label: "All apps"
+                onPicked: Quickshell.execDetached(["qs", "-c", "rise", "ipc", "call", "apps", "toggle"])
             }
             Item {
                 width: dock.iconSize; height: 1

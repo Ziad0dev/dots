@@ -204,32 +204,63 @@ def run_python_checks() -> int:
     return fail
 
 
+NIXOS_EVAL_APPLY = (
+    "cfg: let base = cfg.extendModules { modules = [ "
+    "({ lib, ... }: { system.replaceDependencies.replacements = lib.mkForce [ ]; }) ]; }; "
+    "in { toplevel = base.config.system.build.toplevel.drvPath; "
+    "replacements = map (r: { old = r.oldDependency.drvPath; new = r.newDependency.drvPath; }) "
+    "cfg.config.system.replaceDependencies.replacements; }"
+)
+
+
+def _eval_target(label: str, cmd: list[str]) -> int:
+    print(f"pre-commit: evaluating {label}", flush=True)
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        print(f"pre-commit: EVAL FAILED for {label}")
+        print("\n".join(proc.stderr.splitlines()[-15:]))
+        return 1
+    return 0
+
+
 def run_nix_evals() -> int:
     if shutil.which("nix") is None:
         return 0
     user = os.environ.get("DOTS_USERNAME") or getpass.getuser()
-    targets = (
-        "nixosConfigurations.nixos.config.system.build.toplevel",
-        f'homeConfigurations."{user}@linux".activationPackage',
-        f'homeConfigurations."{user}@linux-desktop".activationPackage',
-        "nixosConfigurations.vm.config.system.build.toplevel",
-        "checks.x86_64-linux.vm",
+    base = [
+        "nix",
+        "eval",
+        "--no-warn-dirty",
+        "--option",
+        "abort-on-warn",
+        "true",
+        "--option",
+        "allow-import-from-derivation",
+        "false",
+    ]
+    # system.replaceDependencies triggers IFD on toplevel.drvPath, forcing a
+    # full system build at eval time (which fails in CI on requireFile pkgs).
+    # Evaluate baseSystem + each replacement's drvPath directly instead.
+    checks = (
+        (
+            "nixosConfigurations.nixos.config.system.build.toplevel",
+            [*base, "--json", ".#nixosConfigurations.nixos", "--apply", NIXOS_EVAL_APPLY],
+        ),
+        (
+            f'homeConfigurations."{user}@linux".activationPackage',
+            [*base, f'.#homeConfigurations."{user}@linux".activationPackage.drvPath'],
+        ),
+        (
+            f'homeConfigurations."{user}@linux-desktop".activationPackage',
+            [*base, f'.#homeConfigurations."{user}@linux-desktop".activationPackage.drvPath'],
+        ),
+        (
+            "nixosConfigurations.vm.config.system.build.toplevel",
+            [*base, "--json", ".#nixosConfigurations.vm", "--apply", NIXOS_EVAL_APPLY],
+        ),
+        ("checks.x86_64-linux.vm", [*base, ".#checks.x86_64-linux.vm.drvPath"]),
     )
-    fail = 0
-    for out in targets:
-        print(f"pre-commit: evaluating {out}", flush=True)
-        proc = subprocess.run(
-            ["nix", "eval", "--no-warn-dirty", "--option", "abort-on-warn", "true", f".#{out}.drvPath"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if proc.returncode != 0:
-            print(f"pre-commit: EVAL FAILED for {out}")
-            print("\n".join(proc.stderr.splitlines()[-15:]))
-            fail = 1
-    return fail
+    return 1 if sum(_eval_target(label, cmd) for label, cmd in checks) else 0
 
 
 def run_linters() -> int:

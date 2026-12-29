@@ -131,6 +131,7 @@ ShellRoot {
             overview: "panels/OverviewPanel.qml",
             control: "panels/ControlPanel.qml",
             launcher: "panels/AppLauncher.qml",
+            appGrid: "panels/AppGridPanel.qml",
             clipboard: "panels/ClipboardPanel.qml",
             wallpaperPicker: "panels/WallpaperPicker.qml",
             network: "panels/NetworkPanel.qml",
