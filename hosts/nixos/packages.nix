@@ -80,7 +80,7 @@
       libimobiledevice
       ifuse
       # Pairs with programs.coolercontrol
-      coolercontrol.coolercontrol-gui
+      coolercontrol-gui
       kdePackages.ark
       kdePackages.qt6ct
     ]

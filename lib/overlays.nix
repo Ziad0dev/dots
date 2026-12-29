@@ -32,27 +32,6 @@
       else
         prev.feather;
   })
-  # nixpkgs ships a stale pnpm deps hash for 6.0.2. Only applies while upstream
-  # still has the broken hash, so it goes inert once nixpkgs is fixed.
-  (final: prev: {
-    typescript-language-server =
-      if
-        (prev.typescript-language-server.pnpmDeps.outputHash or null)
-        == "sha256-MUSxDMlbG21KSesGdEvqa2kEpuVfLlXRUX1qV/FGsSo="
-      then
-        prev.typescript-language-server.overrideAttrs (
-          finalAttrs: _old: {
-            pnpmDeps = final.fetchPnpmDeps {
-              inherit (finalAttrs) pname version src;
-              pnpm = final.pnpm_12;
-              fetcherVersion = 4;
-              hash = "sha256-xR/EF60lVBsITKgH7wCM2wHM46PFQevD51KfCENSUH4=";
-            };
-          }
-        )
-      else
-        prev.typescript-language-server;
-  })
   # pyopenjtalk-plus 0.4.1-post9 changed two TypeError messages without
   # updating the corresponding test expectations.
   (_final: prev: {
@@ -108,65 +87,26 @@
             });
       in
       {
-        calibre = prev.calibre.overrideAttrs (old: {
-          postInstall = (old.postInstall or "") + ''
-            mkdir -p "$out/lib/calibre"
-            cp -a ${speechdWithPython}/${calibrePy.python.sitePackages}/speechd \
-              "$out/lib/calibre/"
+        # Wrap the cached nixpkgs calibre instead of overrideAttrs so calibre
+        # itself stays on cache.nixos.org while still finding speechd at runtime.
+        calibre = final.symlinkJoin {
+          name = "${prev.calibre.pname}-${prev.calibre.version}";
+          inherit (prev.calibre) pname version meta;
+          paths = [ prev.calibre ];
+          nativeBuildInputs = [ final.makeWrapper ];
+          postBuild = ''
+            for bin in "$out"/bin/*; do
+              [ -f "$bin" ] || continue
+              case "$(basename "$bin")" in
+                .*) continue ;;
+              esac
+              wrapProgram "$bin" \
+                --prefix PYTHONPATH : "${speechdWithPython}/${calibrePy.python.sitePackages}"
+            done
           '';
-
-          preInstallCheck = (old.preInstallCheck or "") + ''
-            export PYTHONPATH="$out/lib/calibre''${PYTHONPATH:+:$PYTHONPATH}"
-          '';
-
-          preFixup = ''
-            qtWrapperArgs+=(--prefix PYTHONPATH : "$out/lib/calibre")
-          ''
-          + (old.preFixup or "");
-        });
+        };
       }
     )
-  )
-  # Ollama 0.40.18 bumps its bundled llama.cpp to b12651 (PR #19865), enabling
-  # Inkling 2 Mini GGUF (inkling2_loop) on Linux. Inert once nixpkgs >= 0.40.18.
-  (
-    final: prev:
-    let
-      bumpOllama =
-        pkg:
-        if prev.lib.versionOlder (pkg.version or "0") "0.40.18" then
-          pkg.overrideAttrs (
-            finalAttrs: old:
-            let
-              llamaCppVersion = "b12651";
-              llamaCppSrc = final.fetchFromGitHub {
-                owner = "ggml-org";
-                repo = "llama.cpp";
-                tag = llamaCppVersion;
-                hash = "sha256-GNdA6CFxrkFNSocjHhZT2ML53WkdvTSQBMieitPR1ts=";
-              };
-            in
-            {
-              version = "0.40.18";
-              src = final.fetchFromGitHub {
-                owner = "ollama";
-                repo = "ollama";
-                tag = "v${finalAttrs.version}";
-                hash = "sha256-MO0AsCSNmrjf63NrdYzBDBL/xEftrHAacsf4gSXZf8g=";
-              };
-              vendorHash = "sha256-1mzJrZUHH2ouP6I+LVojHbft7No5AumqKZVq0I/Ubsg=";
-              passthru = (old.passthru or { }) // {
-                inherit llamaCppSrc llamaCppVersion;
-              };
-            }
-          )
-        else
-          pkg;
-    in
-    {
-      ollama = bumpOllama prev.ollama;
-      ollama-vulkan = bumpOllama prev.ollama-vulkan;
-    }
   )
   # nixpkgs' fetch 2.3.0 predates show_title=0 and custom_* static fields,
   # which we use in config/fetch/config to hide user@host and hardware specs.
@@ -227,3 +167,4 @@
     }
   )
 ]
+++ import ./overlays-nixpkgs-fixes.nix

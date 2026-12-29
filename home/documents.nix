@@ -51,7 +51,12 @@ let
       "osd"
     ];
   };
-  ocrmypdf = pkgs.ocrmypdf.override { inherit tesseract; };
+  ocrmypdf = (pkgs.ocrmypdf.override { inherit tesseract; }).overridePythonAttrs {
+    # Upstream tests already run on pkgs.ocrmypdf in Hydra; re-running ~2,700
+    # OCR tests just for a trimmed tessdata set takes ~20 min and flakes with
+    # tesseract timeouts under concurrent builds.
+    doCheck = false;
+  };
 
   dotsPdfsign = pkgs.writeShellApplication {
     name = "dots-pdfsign";

@@ -139,7 +139,6 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 | `gpu-free` | stop every `llama-*` unit and unload Ollama's models |
 | `omp-local` | OMP with local Qwen3.5 9B via Ollama; normal `omp` keeps its configured model |
 | `omp-inkling` | OMP with local Inkling 2 Mini (`inkling-2-mini`, 16k VRAM-safe wrapper over `hf.co/ggml-org/Inkling-2-Mini-GGUF:IQ4_NL`) via Ollama |
-| `ladybird-gpu` | Launch `Ladybird --disable-sandbox` so Vulkan/ANGLE/Fontconfig work on NixOS while keeping `pkgs.ladybird` on the binary cache |
 
 Fish starts in vi mode and sources the themed fzf colours.
 

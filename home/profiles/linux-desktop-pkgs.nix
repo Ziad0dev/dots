@@ -153,7 +153,6 @@ in
 
       tor
       tor-browser
-      ladybird
       feather
       sparrow
       signal-desktop

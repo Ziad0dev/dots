@@ -75,11 +75,9 @@ in
   };
 
   nix.settings = {
-
-    # nix-daemon already runs at idle CPU/IO priority (modules/quality.nix)
-    # with MemoryHigh/MemoryMax caps above, so builds can safely use all cores.
-    max-jobs = "auto";
-    cores = 0;
+    # Build parallelism is capped in hosts/common/desktop.nix (max-jobs = 2,
+    # cores = 4) alongside idle CPU/IO scheduling (modules/quality.nix) so
+    # local compiles never saturate the desktop.
 
     # Avoid the 1 MiB default bottlenecking gigabit binary-cache downloads.
     download-buffer-size = 256 * 1024 * 1024;

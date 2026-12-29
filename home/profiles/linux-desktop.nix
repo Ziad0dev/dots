@@ -85,9 +85,6 @@
   programs.fish.shellAliases = {
     omp-local = "omp --model ollama/qwen3.5:9b";
     omp-inkling = "omp --model ollama/inkling-2-mini";
-    # Ladybird's Landlock sandbox blocks /nix/store and /run/opengl-driver on NixOS,
-    # causing Vulkan/ANGLE/Fontconfig to fall back to CPU; keep pkgs.ladybird cached.
-    ladybird-gpu = "Ladybird --disable-sandbox";
   };
 
   programs.fish.functions.docker = {

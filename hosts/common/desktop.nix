@@ -149,14 +149,12 @@
       ];
       max-jobs = lib.mkDefault 2;
       cores = lib.mkDefault 4;
-      # cache.nixos.org and its key are NixOS defaults (added after these);
-      # listing them here too gave Nix two substituters for the one cache
+      # cache.nixos.org is a NixOS default and nix-community.cachix.org is added
+      # in modules/quality.nix; keep only desktop-specific caches here.
       substituters = [
-        "https://nix-community.cachix.org"
         "https://hyprland.cachix.org"
       ];
       trusted-public-keys = [
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
       ];
     };

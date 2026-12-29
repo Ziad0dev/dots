@@ -221,6 +221,46 @@
             scriptsSrc = ./scripts;
           };
         }
+        // lib.optionalAttrs (sys == system) (
+          let
+            nixosCfg = self.nixosConfigurations.nixos;
+            p = nixosCfg.pkgs;
+            clearstemDeps = map (r: r.newDependency) nixosCfg.config.system.replaceDependencies.replacements;
+          in
+          {
+            # Curated list of heavy free custom/overlaid packages for CI binary
+            # caching (Cachix). Never includes unfree apps or personal config.
+            cache-targets = p.linkFarm "dots-cache-targets" (
+              map
+                (drv: {
+                  inherit (drv) name;
+                  path = drv;
+                })
+                (
+                  [
+                    p.binwalk
+                    p.calibre
+                    p.calibre-web
+                    p.devenv
+                    p.dots-cli
+                    p.jrnl
+                    p.kiwix
+                    p.ranger
+                    p.rquickshare
+                    p.soulseek-rs
+                    p.python3Packages.chromadb
+                    p.python3Packages.pyopenjtalk-plus
+                    p.python3Packages.tables
+                    (p.callPackage ./pkgs/nyxt { })
+                    inputs.bootvine.packages.${sys}.default
+                    inputs.vm-curator.packages.${sys}.default
+                    inputs.hyprland-preview-share-picker.packages.${sys}.default
+                  ]
+                  ++ clearstemDeps
+                )
+            );
+          }
+        )
       );
 
       apps = lib.genAttrs hostHelpers.installerSystems (sys: {
