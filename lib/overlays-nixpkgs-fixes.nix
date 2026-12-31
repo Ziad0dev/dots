@@ -98,32 +98,10 @@ in
 
     # jrnl 4.6 pins python-dateutil<3.0 while nixpkgs ships 4.0.0.
     jrnl = relaxPyDep "4.6" "python-dateutil" prev.jrnl;
-
-    # calibre-web 0.6.27 caps sqlalchemy<2.1.0 (nixpkgs ships 2.1.10) and its
-    # dist-info is `calibreweb` while pname is `calibre-web`.
-    calibre-web = whenVersion "0.6.27" (
-      p:
-      p.overridePythonAttrs (old: {
-        pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "sqlalchemy" ];
-        dontCheckPythonMetadata = true;
-      })
-    ) prev.calibre-web;
   })
   (_final: prev: {
     pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
       (_pyFinal: pyPrev: {
-        # opentelemetry-instrumentation-sqlalchemy 0.64b0 caps sqlalchemy at
-        # <2.1.0 while nixpkgs ships 2.1.10.
-        opentelemetry-instrumentation-sqlalchemy = whenVersion "0.64b0" (
-          p:
-          p.overridePythonAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace pyproject.toml src/opentelemetry/instrumentation/sqlalchemy/package.py \
-                --replace-fail "sqlalchemy >= 1.0.0, < 2.1.0" "sqlalchemy >= 1.0.0, < 3.0.0"
-            '';
-          })
-        ) pyPrev.opentelemetry-instrumentation-sqlalchemy;
-
         # opentelemetry-instrumentation-fastapi 0.64b0 has 7 test failures
         # against fastapi 0.162.0.
         opentelemetry-instrumentation-fastapi = whenVersion "0.64b0" (
@@ -136,30 +114,6 @@ in
 
         # comicapi 3.2.0 caps importlib-metadata<=9.0.0 while nixpkgs ships 10.1.0.
         comicapi = relaxPyDep "3.2.0" "importlib-metadata" pyPrev.comicapi;
-
-        # flask-dance 7.1.0 caps flit_core<4 while nixpkgs ships 4.2.0.
-        flask-dance = whenVersion "7.1.0" (
-          p:
-          p.overridePythonAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace pyproject.toml \
-                --replace-fail 'flit_core >=3.2,<4' 'flit_core >=3.2'
-            '';
-          })
-        ) pyPrev.flask-dance;
-
-        # flask-principal 0.5.0 caps flit_core<4 and uses invalid `author`
-        # instead of `authors` in [project], rejected by flit-core 4.2.0.
-        flask-principal = whenVersion "0.5.0" (
-          p:
-          p.overridePythonAttrs (old: {
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace pyproject.toml \
-                --replace-fail 'flit_core<4' 'flit_core' \
-                --replace-fail 'author = [' 'authors = ['
-            '';
-          })
-        ) pyPrev.flask-principal;
 
         # PyTables 3.11.1 fails Blosc2 chunk optimization tests against
         # nixpkgs' c-blosc2.

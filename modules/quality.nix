@@ -25,8 +25,12 @@
       # no keep-outputs: with it (and keep-derivations, Nix's default) every
       # build-time input of every live generation stayed out of the GC's
       # reach. nix-direnv roots its own shells.
-      substituters = [ "https://nix-community.cachix.org" ];
+      substituters = [
+        "https://ziad0dev-dots.cachix.org"
+        "https://nix-community.cachix.org"
+      ];
       trusted-public-keys = [
+        "ziad0dev-dots.cachix.org-1:gDAKCr6iVrI87u0Q11hEjzyEKnK/J7G65AtRKhG/oaw="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       ];
     };

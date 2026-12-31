@@ -48,6 +48,7 @@
         "mail-proton-password"
         "mail-custom-password"
         "aoc-session" # Advent of Code login cookie for ~/Ziad0dev/aoc2026's ./aoc fetch
+        "lyber-api-key" # Lyber AI API key for pi (~/.pi/agent/models.json)
       ];
     in
     lib.mkIf config.dots.secrets.enable (

@@ -149,8 +149,8 @@
       ];
       max-jobs = lib.mkDefault 2;
       cores = lib.mkDefault 4;
-      # cache.nixos.org is a NixOS default and nix-community.cachix.org is added
-      # in modules/quality.nix; keep only desktop-specific caches here.
+      # cache.nixos.org is a NixOS default and ziad0dev-dots / nix-community are
+      # added in modules/quality.nix; keep only desktop-specific caches here.
       substituters = [
         "https://hyprland.cachix.org"
       ];

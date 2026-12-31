@@ -230,35 +230,53 @@
           {
             # Curated list of heavy free custom/overlaid packages for CI binary
             # caching (Cachix). Never includes unfree apps or personal config.
-            cache-targets = p.linkFarm "dots-cache-targets" (
-              map
-                (drv: {
+            cache-targets =
+              let
+                isFreeAndRedistributable =
+                  drv:
+                  let
+                    lic = drv.meta.license or [ ];
+                    lics = if builtins.isList lic then lic else [ lic ];
+                  in
+                  builtins.all (l: (l.free or true) && (l.redistributable or true)) lics;
+                targets = [
+                  p.beets
+                  p.binwalk
+                  p.calibre
+                  p.calibre-web
+                  p.devenv
+                  p.dots-cli
+                  p.feather
+                  p.fetch
+                  p.jrnl
+                  p.kiwix
+                  p.ranger
+                  p.rquickshare
+                  p.soulseek-rs
+                  p.uefi-firmware-parser
+                  p.python3Packages.chromadb
+                  p.python3Packages.comicapi
+                  p.python3Packages.opentelemetry-instrumentation-fastapi
+                  p.python3Packages.pyopenjtalk-plus
+                  p.python3Packages.tables
+                  (p.callPackage ./pkgs/nyxt { })
+                  inputs.bootvine.packages.${sys}.default
+                  inputs.vm-curator.packages.${sys}.default
+                  inputs.hyprland-preview-share-picker.packages.${sys}.default
+                ]
+                ++ clearstemDeps;
+                badTargets = builtins.filter (drv: !(isFreeAndRedistributable drv)) targets;
+              in
+              assert lib.assertMsg (badTargets == [ ])
+                "cache-targets must only contain free, redistributable packages; found: ${
+                  lib.concatMapStringsSep ", " (d: d.name) badTargets
+                }";
+              p.linkFarm "dots-cache-targets" (
+                map (drv: {
                   inherit (drv) name;
                   path = drv;
-                })
-                (
-                  [
-                    p.binwalk
-                    p.calibre
-                    p.calibre-web
-                    p.devenv
-                    p.dots-cli
-                    p.jrnl
-                    p.kiwix
-                    p.ranger
-                    p.rquickshare
-                    p.soulseek-rs
-                    p.python3Packages.chromadb
-                    p.python3Packages.pyopenjtalk-plus
-                    p.python3Packages.tables
-                    (p.callPackage ./pkgs/nyxt { })
-                    inputs.bootvine.packages.${sys}.default
-                    inputs.vm-curator.packages.${sys}.default
-                    inputs.hyprland-preview-share-picker.packages.${sys}.default
-                  ]
-                  ++ clearstemDeps
-                )
-            );
+                }) targets
+              );
           }
         )
       );

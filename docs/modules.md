@@ -29,7 +29,7 @@ The package test for the system list: root needs it, a system service needs it, 
 
 | Module | Owns |
 |---|---|
-| `quality.nix` | The NixOS `dots.repoPath` option; nix-daemon at idle CPU/IO priority; `sudo` exec restricted to wheel; `allowed-users = @wheel` (no extra `trusted-users`); `keep-outputs` / `keep-derivations`; nix-community cache; `/tmp` wiped on boot; `vm.max_map_count`, `split_lock_mitigate = 0`; weekly fstrim; plocate (pruned of `/nix/store`, `/mnt`, …); smartd; fwupd; Avahi mDNS |
+| `quality.nix` | The NixOS `dots.repoPath` option; nix-daemon at idle CPU/IO priority; `sudo` exec restricted to wheel; `allowed-users = @wheel` (no extra `trusted-users`); `keep-outputs` / `keep-derivations`; `ziad0dev-dots.cachix.org` and `nix-community` caches; `/tmp` wiped on boot; `vm.max_map_count`, `split_lock_mitigate = 0`; weekly fstrim; plocate (pruned of `/nix/store`, `/mnt`, …); smartd; fwupd; Avahi mDNS |
 | `kernel.nix` | **The kernel** (`linuxPackages_cachyos-bore`); sched_ext (`scx_lavd`, currently **disabled**); ananicy-cpp with CachyOS rules, minus the ones for shells (they gave every shell-script job nice −4, defeating `Nice=19`; terminals keep theirs) |
 | `performance.nix` | 8 GiB swapfile + zram at priority 100, `swappiness 180` / `page-cluster 0` (zram tuning), dirty-bytes caps, inotify limits, TCP BBR + `fq` pacing + network sysctls, NVMe `none` I/O scheduler udev rule, systemd-oomd on user slices, nix-daemon `MemoryMax 75%` + OOM score 500, 256 MiB `download-buffer-size` (parallelism capped in `hosts/common/desktop.nix`), journald caps, CPU profile (below), RAPL limits, cpupower + turbostat |
 | `dev.nix` | `programs.nh` (flake = `dots.repoPath`), nh's GC timer `--keep 3 --keep-since 4d`, `warn-dirty = false` |

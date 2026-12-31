@@ -2,8 +2,8 @@ name: flake-update
 
 # Twice-weekly flake.lock bump as a pull request (reuses the same PR branch if
 # an earlier bump is still open). A PR opened with GITHUB_TOKEN does not trigger
-# other workflows, so check.yml and security.yml never run on it: both run here
-# instead, on the PR's head, and the result is posted on the PR.
+# other workflows, so check.yml, security.yml and cache.yml never run on it:
+# they run here instead, on the PR's head, and the result is posted on the PR.
 # That avoids a long-lived token with write access just to trigger them.
 on:
   schedule:
@@ -50,8 +50,19 @@ jobs:
     permissions:
       contents: read
 
-  report:
+  cache:
     needs: [update, check, security]
+    if: needs.update.outputs.pull-request-number != ''
+    uses: ./.github/workflows/cache.yml
+    with:
+      ref: refs/pull/${{ needs.update.outputs.pull-request-number }}/head
+    permissions:
+      contents: read
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+  report:
+    needs: [update, check, security, cache]
     if: always() && needs.update.outputs.pull-request-number != ''
     runs-on: ubuntu-latest
     permissions:
@@ -65,12 +76,13 @@ jobs:
           PR: ${{ needs.update.outputs.pull-request-number }}
           CHECK: ${{ needs.check.result }}
           SECURITY: ${{ needs.security.result }}
+          CACHE: ${{ needs.cache.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ "$CHECK" = success ] && [ "$SECURITY" = success ]; then
-            body="Build, VM test and security audit all pass with the new lock ([run]($RUN))."
+            body="Build, VM test and security audit all pass with the new lock (cache: $CACHE; [run]($RUN))."
           else
-            body="**Checks failed** with the new lock (check: $CHECK, security: $SECURITY; [run]($RUN)) — do not merge as is."
+            body="**Checks failed** with the new lock (check: $CHECK, security: $SECURITY, cache: $CACHE; [run]($RUN)) — do not merge as is."
           fi
           gh pr comment "$PR" --body "$body"
           [ "$CHECK" = success ] && [ "$SECURITY" = success ]
