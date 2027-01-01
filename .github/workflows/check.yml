@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ inputs.ref || github.ref }}
+  group: check-${{ github.event_name }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:

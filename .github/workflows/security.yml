@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: security-${{ inputs.ref || github.ref }}
+  group: security-${{ github.event_name }}-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
