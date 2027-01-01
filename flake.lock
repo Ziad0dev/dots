@@ -821,11 +821,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1798831516,
-        "narHash": "sha256-XxGNXxnF5nVGKK1EXVlzUdLzGtycorig7nnEBdYa9Lo=",
+        "lastModified": 1798832528,
+        "narHash": "sha256-mPLETSGEjXEsBV3AodQu0B1Ugm1dP8HCF5uTNRvvPns=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "7793eedddd72132a8d03b7b86d5a7110ad99a2c3",
+        "rev": "605732404a1e24c464e9baf81a73950f8044c90c",
         "type": "github"
       },
       "original": {
@@ -928,11 +928,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798829459,
-        "narHash": "sha256-tdHc4lLT+vs8FnaLevTfiJUP89hdLk5LoOJ3TTJv+Bk=",
+        "lastModified": 1798832299,
+        "narHash": "sha256-ldof24vV2VWAtYWYVy8HMHIZb4xiUy8/hJaXkVuyHLQ=",
         "owner": "4evy",
         "repo": "nixcord",
-        "rev": "23506605c9e0e8974e8ccbbc8f5972481cb5fcd8",
+        "rev": "0d5c6dcd74a5e5ec56931ad20a7f9afc09e93f7d",
         "type": "github"
       },
       "original": {
