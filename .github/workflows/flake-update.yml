@@ -3,7 +3,9 @@ name: flake-update
 # Twice-weekly flake.lock bump as a pull request (reuses the same PR branch if
 # an earlier bump is still open). A PR opened with GITHUB_TOKEN does not trigger
 # other workflows, so check.yml, security.yml and cache.yml never run on it:
-# they run here instead, on the PR's head, and the result is posted on the PR.
+# they run here instead, on the PR's head. When all three pass, the PR is
+# auto-merged into main so local `git pull && nh os switch` pulls prebuilt
+# binaries from Cachix; otherwise the failure is posted on the PR.
 # That avoids a long-lived token with write access just to trigger them.
 on:
   schedule:
@@ -66,9 +68,10 @@ jobs:
     if: always() && needs.update.outputs.pull-request-number != ''
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pull-requests: write
     steps:
-      - name: report on the PR
+      - name: report and auto-merge if green
         env:
           GH_TOKEN: ${{ github.token }}
           # no checkout in this job, so gh can't infer the repo from .git
@@ -79,10 +82,12 @@ jobs:
           CACHE: ${{ needs.cache.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ "$CHECK" = success ] && [ "$SECURITY" = success ]; then
-            body="Build, VM test and security audit all pass with the new lock (cache: $CACHE; [run]($RUN))."
+          if [ "$CHECK" = success ] && [ "$SECURITY" = success ] && [ "$CACHE" = success ]; then
+            gh pr comment "$PR" --body "Build, VM test, security audit and binary cache all passed — auto-merging ([run]($RUN))."
+            gh pr merge "$PR" --squash --delete-branch
+          elif [ "$CHECK" = success ] && [ "$SECURITY" = success ]; then
+            gh pr comment "$PR" --body "Build, VM test and security audit pass, but binary cache did not succeed (cache: $CACHE; [run]($RUN)) — leaving open for manual merge."
           else
-            body="**Checks failed** with the new lock (check: $CHECK, security: $SECURITY, cache: $CACHE; [run]($RUN)) — do not merge as is."
+            gh pr comment "$PR" --body "**Checks failed** with the new lock (check: $CHECK, security: $SECURITY, cache: $CACHE; [run]($RUN)) — do not merge as is."
+            exit 1
           fi
-          gh pr comment "$PR" --body "$body"
-          [ "$CHECK" = success ] && [ "$SECURITY" = success ]

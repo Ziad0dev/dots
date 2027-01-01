@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -31,6 +30,7 @@ from .compat_ops import (
     systemctl_active,
     try_cmd,
 )
+from .update_check import shim_update_available
 
 type ShimHandler = Callable[[list[str]], int]
 
@@ -150,17 +150,18 @@ def _shim_hw_display(_args: list[str]) -> int:
 
 
 def _shim_update(_args: list[str]) -> int:
-    script = 'cd -- "$1" && nh os switch; echo; echo "done - press enter"; read -r _'
+    script = (
+        'cd -- "$1" && '
+        'if [ "$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)" -gt 0 ]; then '
+        "  git pull --ff-only origin main && nh os switch; "
+        "else "
+        "  gh pr list --state open 2>/dev/null || true; "
+        "  echo; "
+        "  nh os switch; "
+        "fi; "
+        'echo; echo "done - press enter"; read -r _'
+    )
     return launch_float(["sh", "-c", script, "_", str(dots_dir())])
-
-
-def _shim_update_available(_args: list[str]) -> int:
-    lock = dots_dir() / "flake.lock"
-    if lock.is_file():
-        age_days = int((time.time() - lock.stat().st_mtime) // 86400)
-        if age_days > 7:
-            print("1")
-    return 0
 
 
 def _shim_voxtype_config(_args: list[str]) -> int:
@@ -195,7 +196,7 @@ SHIM_HANDLERS: dict[str, ShimHandler] = {
     "dots-toggle-notification-silencing": _shim_toggle_dnd,
     "dots-tz-select": _shim_tz_select,
     "dots-update": _shim_update,
-    "dots-update-available": _shim_update_available,
+    "dots-update-available": shim_update_available,
     "dots-updates": shim_updates,
     "dots-voxtype-config": _shim_voxtype_config,
     "dots-voxtype-model": _shim_voxtype_model,

@@ -253,6 +253,7 @@
                   p.ranger
                   p.rquickshare
                   p.soulseek-rs
+                  p.speechd
                   p.uefi-firmware-parser
                   p.python3Packages.chromadb
                   p.python3Packages.comicapi
@@ -260,6 +261,7 @@
                   p.python3Packages.pyopenjtalk-plus
                   p.python3Packages.tables
                   (p.callPackage ./pkgs/nyxt { })
+                  nixosCfg.config.home-manager.users.${username}.programs.nixcord.discord.phoenix.sunbird.package
                   inputs.bootvine.packages.${sys}.default
                   inputs.vm-curator.packages.${sys}.default
                   inputs.hyprland-preview-share-picker.packages.${sys}.default

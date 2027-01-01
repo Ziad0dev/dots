@@ -36,7 +36,7 @@ Every `dots-*` name below is a symlink to `dots-compat`, which invokes `pkgs/dot
 | Command | Prints |
 |---|---|
 | `dots-updates` | `1` if the locked chaotic rev differs from chaotic-nyx `HEAD`, else `0` (cached 1 h in `~/.cache/dots-updates`) |
-| `dots-update-available` | `1` if `flake.lock` is older than 7 days, else nothing |
+| `dots-update-available` | One-line summary (and exit 0) when `origin/main` has commits ahead of `HEAD` or an open PR is ready to merge; else prints nothing and exits 1 |
 | `dots-mounts` | Space-separated names of unhealthy mounts among `/mnt/media /mnt/backup /mnt/pool1`; empty means all fine |
 | `dots-qbt` | `<downloading> <dl B/s> <up B/s>` from the qBittorrent API, or `off` |
 | `dots-weather`, `dots-weather-status` | One-line wttr.in summary |
@@ -51,7 +51,7 @@ These open a floating terminal (`$DOTS_TERMINAL`, default ghostty) with window c
 
 | Command | Opens |
 |---|---|
-| `dots-update` | `nh os switch` in `~/dots`, waits for Enter |
+| `dots-update` | Fast-forward `git pull --ff-only origin main` (if ahead) + `nh os switch` in `~/dots`, waits for Enter |
 | `dots-launch-wifi` | impala |
 | `dots-launch-bluetooth` | bluetui |
 | `dots-launch-audio` | wiremix |

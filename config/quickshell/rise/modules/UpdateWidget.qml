@@ -8,7 +8,8 @@ Item {
     id: rootMod
     required property QtObject root
 
-    property bool updateAvailable: false
+    property string updateSummary: ""
+    readonly property bool updateAvailable: updateSummary.length > 0
     onUpdateAvailableChanged: root.dotsUpdateAvail = updateAvailable   // mirror for the swarm reactor
 
     visible: updateAvailable
@@ -16,7 +17,7 @@ Item {
     implicitHeight: 28
 
 
-    readonly property string tooltipText: "NixOS rebuild available"
+    readonly property string tooltipText: updateSummary.length > 0 ? updateSummary : "NixOS rebuild available"
 
     IconText {
         anchors.centerIn: parent
@@ -27,10 +28,10 @@ Item {
 
     Process {
         id: updateProc
-        command: ["bash", "-c", "dots-update-available >/dev/null 2>&1 && echo YES || echo NO"]
+        command: ["dots-update-available"]
         running: false
         stdout: StdioCollector {
-            onStreamFinished: { rootMod.updateAvailable = this.text.trim() === "YES" }
+            onStreamFinished: { rootMod.updateSummary = this.text.trim() }
         }
     }
 
@@ -40,7 +41,7 @@ Item {
     }
 
     Timer {
-        interval: 21600000   // 6h
+        interval: 900000   // 15m
         running: true; repeat: true; triggeredOnStart: true
         onTriggered: { updateProc.running = false; updateProc.running = true }
     }
